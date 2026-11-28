@@ -5,12 +5,18 @@ declare(strict_types=1);
 // Проверка демо файлового менеджера (bin/demo/fm-demo.php) с настоящим пакетом simflex-file-manager: загрузчик демо
 // находит классы пакета без composer, корень и вложенная папка отдают файлы, выход из корня — отказ.
 // Пакет не найден — проверка пропускается.
-// Папка пакета: переменная TED_DEMO_FILE_MANAGER или «Документы\GitHub\simflex-file-manager» (как bin/demo.php).
+// Папка пакета: переменная TED_DEMO_FILE_MANAGER, vendor/simflex/file-manager (composer install) или
+// «Документы\GitHub\simflex-file-manager» (как bin/demo.php).
 
 $package = getenv('TED_DEMO_FILE_MANAGER') ?: '';
 if ($package === '') {
     $home = getenv('USERPROFILE') ?: (getenv('HOME') ?: '');
-    foreach ([$home . '/OneDrive/Документы/GitHub/simflex-file-manager', $home . '/Documents/GitHub/simflex-file-manager'] as $dir) {
+    $candidates = [
+        dirname(__DIR__, 2) . '/vendor/simflex/file-manager',   // composer install (require-dev)
+        $home . '/OneDrive/Документы/GitHub/simflex-file-manager',
+        $home . '/Documents/GitHub/simflex-file-manager',
+    ];
+    foreach ($candidates as $dir) {
         if (is_file($dir . '/src/FileManager/Manager.php')) {
             $package = $dir;
             break;
