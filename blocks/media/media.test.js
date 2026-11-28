@@ -831,6 +831,27 @@ group('Медиа: удаление файлов с сервера после с
       ok(!ed.getInnerHTML().includes('a.pdf'), 'внешняя корзина убирает файл');
     } finally { ed.destroy(); }
   });
+
+  test('корзина убирает только свою плитку: остальные фото и файлы не пересоздаются, страницу не уводит; Undo возвращает (29.11)', () => {
+    const ed = make(fig('gallery', '<figure><img src="/a.webp" alt="А"></figure><figure><img src="/b.webp" alt="Б"></figure><figure><img src="/c.webp" alt="В"></figure>')
+      + fig('file', '<a href="/uf/files/company/a.pdf" download>А</a><a href="/uf/files/company/b.pdf" download>Б</a>'), { mediaSource: 'manager', pickFile: () => [] });
+    try {
+      const [gal, file] = ed.editable.querySelectorAll('.ted-ui-media');
+      const imgs = [...gal.querySelectorAll('img')];
+      gal.querySelectorAll('[data-act="media-delete"]')[1].click();
+      const left = [...gal.querySelectorAll('img')];
+      eq(left.map((i) => i.alt).join(), 'А,В', 'удалено второе фото');
+      ok(left[0] === imgs[0] && left[1] === imgs[2], 'оставшиеся картинки — те же элементы (не грузятся заново)');
+      eq(gal.querySelectorAll('[data-act="media-delete"]').length, 2, 'кнопки плиток пересобраны');
+      gal.querySelectorAll('[data-act="media-delete"]')[1].click();
+      eq([...gal.querySelectorAll('img')].map((i) => i.alt).join(), 'А', 'новые кнопки удаляют свою плитку');
+      const a = file.querySelectorAll('.ted-media--file > a')[1];
+      file.querySelectorAll('[data-act="media-delete"]')[0].click();
+      ok(file.querySelector('.ted-media--file > a') === a, 'у файлов то же самое');
+      ed.exec('undo');
+      ok(ed.getInnerHTML().includes('a.pdf'), 'Undo возвращает файл');
+    } finally { ed.destroy(); }
+  });
 });
 
 group('Медиа: цвет значков кнопок плитки (раунд 19)', () => {
