@@ -1,4 +1,4 @@
-/*! Ted 1.1.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-28 17:46 */
+/*! Ted 1.1.2 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-28 19:29 */
 (function () {
 'use strict';
 
@@ -8771,10 +8771,7 @@ class MediaBlocks {
         block.querySelectorAll('.ted-ui-media__tile-tools button:first-child')[index + step]?.focus();
       });
       const settings = smallButton({ name: 'media-settings', label: kind === 'gallery' ? 'Описание (alt)' : 'Переименовать', iconName: 'edit', onClick: (event) => this.settings(block, index, event.currentTarget) });
-      const remove = smallButton({ name: 'media-delete', label: kind === 'gallery' ? 'Удалить фото' : 'Удалить файл', iconName: 'trash', onClick: () => {
-        const { kind: current, items, caption } = this.state(block);
-        items.splice(index, 1); this.update(block, current, items, caption);
-      } });
+      const remove = smallButton({ name: 'media-delete', label: kind === 'gallery' ? 'Удалить фото' : 'Удалить файл', iconName: 'trash', onClick: () => this.removeItem(block, index) });
       tools.append(grip, settings);
       tools.append(remove);   // внешняя корзина у фото и у файла; в окне карандаша удаления нет
       tile.appendChild(tools);
@@ -8800,6 +8797,25 @@ class MediaBlocks {
     figure.insertBefore(moving, rest[to] || (rest.length ? rest[rest.length - 1].nextSibling : null));
     this.render(block);
     editor.afterChange({ immediate: true });
+  }
+
+  /** Удаление фото / файла корзиной: убирается только сама плитка — остальные картинки не пересоздаются, галерея не теряет
+   *  высоту на время их загрузки, и страницу не уводит (29.11). Фокус с клавиатуры переходит к корзине соседней плитки. */
+  removeItem(block, index) {
+    const { kind, items, figure } = this.state(block);
+    const tag = kind === 'gallery' ? 'figure' : 'a';
+    const tiles = [...figure.querySelectorAll(':scope > ' + tag)];
+    if (tiles.length !== items.length || !tiles[index]) { const { caption } = this.state(block); items.splice(index, 1); this.update(block, kind, items, caption); return; }
+    const { editor } = this;
+    const keyboard = tiles[index].contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    editor.history.commit();
+    tiles[index].remove();
+    this.render(block);
+    editor.afterChange({ immediate: true });
+    if (!keyboard) return;
+    const left = [...figure.querySelectorAll(':scope > ' + tag)];
+    const next = left[Math.min(index, left.length - 1)]?.querySelector('[data-act="media-delete"]') || block.querySelector('.ted-ui-media__panel button');
+    next?.focus({ preventScroll: true });
   }
 
   /** Сервер умеет скачивать картинки по ссылке (прямая загрузка и upload.fromUrl из createUpload). */
@@ -18262,7 +18278,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 
 const Ted = {
   version: VERSION,
