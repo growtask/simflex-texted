@@ -281,6 +281,28 @@ group('Галерея: кнопки и перетаскивание как у д
     } finally { ed.destroy(); }
   });
 
+  test('Tab с ручки плитки переходит к следующей кнопке: редактор его не перехватывает (Firefox, 28.11)', async () => {
+    const { ed, tiles } = await gallery();
+    try {
+      const grip = tiles()[0].querySelector('[data-act="media-grip"]');
+      grip.focus();
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      grip.dispatchEvent(ev);
+      ok(!ev.defaultPrevented, 'Tab остаётся браузеру');
+      const p = document.createElement('p');
+      p.textContent = 'текст';
+      ed.editable.appendChild(p);
+      ed.editable.focus();
+      const r = document.createRange();
+      r.setStart(p.firstChild, 2);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+      const ev2 = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      ed.editable.dispatchEvent(ev2);
+      ok(ev2.defaultPrevented, 'в тексте Tab по-прежнему не уводит курсор');
+    } finally { ed.destroy(); }
+  });
+
   test('перетаскивание ручкой: рамка 2 px, кнопки остаются, соседи сдвигаются, порядок меняется, Undo возвращает', async () => {
     const { ed, block, tiles } = await gallery();
     try {
@@ -807,6 +829,27 @@ group('Медиа: удаление файлов с сервера после с
       ed.popover.close();
       b[1].querySelector('[data-act="media-delete"]').click();
       ok(!ed.getInnerHTML().includes('a.pdf'), 'внешняя корзина убирает файл');
+    } finally { ed.destroy(); }
+  });
+
+  test('корзина убирает только свою плитку: остальные фото и файлы не пересоздаются, страницу не уводит; Undo возвращает (29.11)', () => {
+    const ed = make(fig('gallery', '<figure><img src="/a.webp" alt="А"></figure><figure><img src="/b.webp" alt="Б"></figure><figure><img src="/c.webp" alt="В"></figure>')
+      + fig('file', '<a href="/uf/files/company/a.pdf" download>А</a><a href="/uf/files/company/b.pdf" download>Б</a>'), { mediaSource: 'manager', pickFile: () => [] });
+    try {
+      const [gal, file] = ed.editable.querySelectorAll('.ted-ui-media');
+      const imgs = [...gal.querySelectorAll('img')];
+      gal.querySelectorAll('[data-act="media-delete"]')[1].click();
+      const left = [...gal.querySelectorAll('img')];
+      eq(left.map((i) => i.alt).join(), 'А,В', 'удалено второе фото');
+      ok(left[0] === imgs[0] && left[1] === imgs[2], 'оставшиеся картинки — те же элементы (не грузятся заново)');
+      eq(gal.querySelectorAll('[data-act="media-delete"]').length, 2, 'кнопки плиток пересобраны');
+      gal.querySelectorAll('[data-act="media-delete"]')[1].click();
+      eq([...gal.querySelectorAll('img')].map((i) => i.alt).join(), 'А', 'новые кнопки удаляют свою плитку');
+      const a = file.querySelectorAll('.ted-media--file > a')[1];
+      file.querySelectorAll('[data-act="media-delete"]')[0].click();
+      ok(file.querySelector('.ted-media--file > a') === a, 'у файлов то же самое');
+      ed.exec('undo');
+      ok(ed.getInnerHTML().includes('a.pdf'), 'Undo возвращает файл');
     } finally { ed.destroy(); }
   });
 });

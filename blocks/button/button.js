@@ -7,6 +7,7 @@
 
 import BUTTON_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { setPlaceholder } from '../../resources/js/core/blocks.js';
 import { ButtonUI } from './button.editor.js';
 import { urlOk } from '../../resources/js/core/urls.js';
 
@@ -157,9 +158,9 @@ registerBlock({
   },
   /** «Текст кнопки» в пустой кнопке (макет block-button, empty); у баннера — «Заголовок» и «Текст». */
   placeholders: (editor, root) => {
-    for (const a of root.querySelectorAll('div.ted-button > a')) if (!a.textContent.trim()) a.setAttribute('data-tedui-ph', 'Текст кнопки');
+    for (const a of root.querySelectorAll('div.ted-button > a')) if (!a.textContent.trim()) setPlaceholder(a, 'Текст кнопки');
     for (const t of root.querySelectorAll('div.ted-button > .ted-button__text > p')) {
-      if (!t.textContent.replace(BUTTON_ZW, '').trim()) t.setAttribute('data-tedui-ph', t.classList.contains('ted-button__title') ? 'Заголовок' : 'Текст');
+      if (!t.textContent.replace(BUTTON_ZW, '').trim()) setPlaceholder(t, t.classList.contains('ted-button__title') ? 'Заголовок' : 'Текст');
     }
   },
 });
