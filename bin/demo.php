@@ -9,7 +9,7 @@ declare(strict_types=1);
  *
  * Нужен PHP 8.4+ с gd и fileinfo (PHP без php.ini — расширения подключаются из папки ext). Папка файлов и настройки —
  * ted.config.php рядом с папкой пакета или TED_CONFIG. Файловый менеджер SimflexCMS в админке («Из библиотеки») —
- * если найден пакет simflex-file-manager (по умолчанию — Документы/GitHub/simflex-file-manager).
+ * если найден пакет simflex-file-manager (vendor/simflex/file-manager после composer install, иначе — Документы/GitHub/simflex-file-manager).
  */
 
 namespace Simflex\Texted\Tools;
@@ -26,9 +26,16 @@ $phpArgs = [...getPhpArgs(), '-d', 'upload_max_filesize=500M', '-d', 'post_max_s
 $home = (string) (getenv('USERPROFILE') ?: getenv('HOME'));
 $fileManager = is_string($options['file-manager'] ?? null) ? $options['file-manager'] : '';
 if ($fileManager === '') {
-    foreach ([$home . '/OneDrive/Документы/GitHub', $home . '/Documents/GitHub', $home . '/growtask'] as $dir) {
-        if (is_file($dir . '/simflex-file-manager/src/FileManager/Manager.php')) {
-            $fileManager = $dir . '/simflex-file-manager';
+    // composer install ставит его в vendor/ (require-dev), иначе — клон рядом
+    $candidates = [
+        $root . '/vendor/simflex/file-manager',
+        $home . '/OneDrive/Документы/GitHub/simflex-file-manager',
+        $home . '/Documents/GitHub/simflex-file-manager',
+        $home . '/growtask/simflex-file-manager',
+    ];
+    foreach ($candidates as $dir) {
+        if (is_file($dir . '/src/FileManager/Manager.php')) {
+            $fileManager = $dir;
             break;
         }
     }
