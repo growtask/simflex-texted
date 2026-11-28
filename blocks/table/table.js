@@ -3,7 +3,7 @@
 import TABLE_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { cleanInlineChildren } from '../../resources/js/core/sanitize.js';
-import { normalizeRoot } from '../../resources/js/core/blocks.js';
+import { normalizeRoot, setPlaceholder } from '../../resources/js/core/blocks.js';
 import { h, menuItem } from '../../resources/js/ui/widgets.js';
 import { TableUI } from './table.editor.js';
 // Блок «Таблица» (этап 6.1, макет block-table, библиотека Table/table).
@@ -430,7 +430,7 @@ registerBlock({
     for (const fig of root.querySelectorAll(':scope > figure.ted-table')) {
       for (const c of fig.querySelectorAll('th, td, :scope > figcaption')) {
         if (c.textContent.replace(/\u200b/g, '').trim() || c.querySelector('img')) continue;
-        c.setAttribute('data-tedui-ph', c.tagName === 'TH' ? 'Заголовок' : c.tagName === 'TD' ? 'Текст' : 'Описание');
+        setPlaceholder(c, c.tagName === 'TH' ? 'Заголовок' : c.tagName === 'TD' ? 'Текст' : 'Описание');
       }
     }
   },

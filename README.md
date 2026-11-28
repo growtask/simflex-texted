@@ -47,7 +47,9 @@ echo $ted->clean($page['content']);                       // при выводе
 ```
 
 4. Загрузка файлов — `$ted->respondToUpload($pagePath, $preset, $canEdit)` за авторизацией CMS; в браузере
-`Ted.init({ selector: '#content', upload: Ted.createUpload('/admin/ted-upload', { headers }) })`. Проверка сервера: `php bin/check.php`.
+`Ted.init({ selector: '#content', upload: Ted.createUpload('/admin/ted-upload', { headers }) })`. Папку файлов закройте от выполнения скриптов: Apache — скопируйте `resources/uf.htaccess` пакета в неё как `.htaccess`,
+nginx — правило в [docs/security.md](docs/security.md). Проверка сервера: `php vendor/simflex/texted/bin/check.php ted.config.php`
+(путь к настройкам; если они заданы массивом в коде, сохраните их в `ted.config.php` по образцу `ted.config.example.php`).
 
 ## Документация
 

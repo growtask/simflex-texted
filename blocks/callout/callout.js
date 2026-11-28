@@ -3,7 +3,7 @@
 // заглушки, JSON. В наборе без выноски — её абзацы (block.json → degrade: children; так же на сервере).
 import CALLOUT_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
-import { emptyBlock, isEmptyBlock, normalizeRoot } from '../../resources/js/core/blocks.js';
+import { emptyBlock, isEmptyBlock, normalizeRoot, setPlaceholder, clearPlaceholder } from '../../resources/js/core/blocks.js';
 import { getRange, placeCaret } from '../../resources/js/core/selection.js';
 import { bjEsc, bjLines } from '../../resources/js/core/blocks-json.js';
 
@@ -39,8 +39,8 @@ registerBlock({
       const textEmpty = ps.slice(1).every((p) => isEmptyBlock(p));
       ps.forEach((p, i) => {
         const show = isEmptyBlock(p) && (i === 0 || (i === 1 && textEmpty));
-        if (show) p.setAttribute('data-tedui-ph', i === 0 ? 'Заголовок выноски' : 'Текст выноски');
-        else p.removeAttribute('data-tedui-ph');
+        if (show) setPlaceholder(p, i === 0 ? 'Заголовок выноски' : 'Текст выноски');
+        else clearPlaceholder(p);
       });
     }
   },

@@ -10,7 +10,7 @@ import { History } from './history.js';
 import { chooseMedia, mediaPagePath } from './upload.js';
 import {
   bgAllowed, alignAllowed, blockCanConvert, resolveBlocks, blockAllowed, restrictBlocks, ZWSP, emptyStepItem, convertBlocks, setAlign, alignOfBlock, setBg, bgOfBlock, setTc, tcOfBlock, tcAllowed, TC_NAMES, BG_NAMES, blockType, kindOf, normalizeRoot, emptyBlock, isEmptyBlock,
-  withMarkers, placeholderOf,
+  withMarkers, placeholderOf, normalizeTyped, setPlaceholder, clearPlaceholder, hasPlaceholder, stagePlaceholders,
 } from './blocks.js';
 import { serverOptions } from './server.js';
 import { presetOf, presetNames } from './presets.js';
@@ -1040,8 +1040,7 @@ export class Editor {
 
   updatePlaceholders() {
     const ed = this.editable;
-    for (const el of ed.querySelectorAll('[data-tedui-ph]')) el.removeAttribute('data-tedui-ph');
-    for (const el of ed.querySelectorAll('[data-tedui-phline]')) el.removeAttribute('data-tedui-phline');
+    // выделение — до любых правок: чтение выделения заставляет браузер пересчитать стили
     const r = getRange(ed);
     let current = null;
     if (r) {
@@ -1053,76 +1052,79 @@ export class Editor {
       current = (n.closest && n.closest('li, blockquote > p')) || inHost || topBlockOf(ed, r.startContainer);
       if (current && !ed.contains(current)) current = null;
     }
-    // До ввода показываем подсказку в единственном абзаце пустого документа.
-    // Если курсор уже в абзаце, подсказка следует за ним.
-    const paragraphs = ed.querySelectorAll(':scope > p');
-    const only = !current && paragraphs.length === 1 && !ed.textContent.trim() ? paragraphs[0] : null;
-    // блок кода: заглушки «Выберите язык» (шапка) и «// Вставьте или напишите код» (тело) рисует CSS по признаку data-tedui-empty
-    for (const pre of ed.querySelectorAll(':scope > pre')) pre.toggleAttribute('data-tedui-empty', isEmptyBlock(pre));
-    for (const el of ed.children) {
-      const t = blockType(el);
-      if (t === 'pre') continue;
-      if (!isEmptyBlock(el)) continue;
-      // у списка и цитаты подсказка ставится на пункт / абзац внутри, а не на весь блок
-      if (t === 'ul' || t === 'ol' || t === 'blockquote') continue;
-      if (/^h[2-6]$/.test(t) || el === current || el === only) {
-        const bgText = /ted-bg-/.test(el.className) ? 'Текст на цветном фоне' : null;
-        const text = bgText || (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')));
-        el.setAttribute('data-tedui-ph', text);
+    stagePlaceholders(ed, (stage) => {
+      // До ввода показываем подсказку в единственном абзаце пустого документа.
+      // Если курсор уже в абзаце, подсказка следует за ним.
+      const paragraphs = ed.querySelectorAll(':scope > p');
+      const only = !current && paragraphs.length === 1 && !ed.textContent.trim() ? paragraphs[0] : null;
+      // блок кода: заглушки «Выберите язык» (шапка) и «// Вставьте или напишите код» (тело) рисует CSS по признаку data-tedui-empty
+      for (const pre of ed.querySelectorAll(':scope > pre')) pre.toggleAttribute('data-tedui-empty', isEmptyBlock(pre));
+      for (const el of ed.children) {
+        const t = blockType(el);
+        if (t === 'pre') continue;
+        if (!isEmptyBlock(el)) continue;
+        // у списка и цитаты подсказка ставится на пункт / абзац внутри, а не на весь блок
+        if (t === 'ul' || t === 'ol' || t === 'blockquote') continue;
+        if (/^h[2-6]$/.test(t) || el === current || el === only) {
+          const bgText = /ted-bg-/.test(el.className) ? 'Текст на цветном фоне' : null;
+          const text = bgText || (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')));
+          setPlaceholder(el, text);
+        }
       }
-    }
-    // шаги: заглушки «Шаг» / «Описание шага», пока заголовок или описание пусты
-    for (const li of ed.querySelectorAll('ol.ted-steps > li, ul.ted-facts > li, blockquote > p.ted-author')) {
-      const title = li.firstElementChild;
-      const noTitle = !(title && title.textContent.replace(/​/g, '').trim());
-      li.removeAttribute('data-tedui-ph');
-      li.toggleAttribute('data-tedui-notitle', noTitle);
-      li.toggleAttribute('data-tedui-nodesc', !this.stepDescription(li).trim() && !li.querySelector('br:nth-of-type(2)'));
-    }
-    // плюсы и минусы: заглушки в пустых заголовках и пунктах
-    for (const card of ed.querySelectorAll('ul.ted-proscons > li')) {
-      const title = card.firstElementChild;
-      card.toggleAttribute('data-tedui-notitle', !(title && title.textContent.replace(/​/g, '').trim()));
-      // заглушка «Пункт» — пока в карточке нет ни одного заполненного пункта или курсор стоит в этом пункте;
-      // пустые «хвосты» после заполненных пунктов не светятся серым (при сохранении они отбрасываются)
-      const items = Array.from(card.querySelectorAll(':scope > ul > li'));
-      const filled = items.some((i) => i.textContent.replace(/​/g, '').trim());
-      for (const item of items) {
-        item.removeAttribute('data-tedui-ph');
-        const isEmpty = !item.textContent.replace(/​/g, '').trim();
-        item.toggleAttribute('data-tedui-empty', isEmpty && (!filled || item === current));
-        item.toggleAttribute('data-tedui-tail', isEmpty && filled && item !== current);
+      // шаги: заглушки «Шаг» / «Описание шага», пока заголовок или описание пусты
+      for (const li of ed.querySelectorAll('ol.ted-steps > li, ul.ted-facts > li, blockquote > p.ted-author')) {
+        const title = li.firstElementChild;
+        const noTitle = !(title && title.textContent.replace(/​/g, '').trim());
+        clearPlaceholder(li);
+        li.toggleAttribute('data-tedui-notitle', noTitle);
+        li.toggleAttribute('data-tedui-nodesc', !this.stepDescription(li).trim() && !li.querySelector('br:nth-of-type(2)'));
       }
-    }
-    // заглушки пустых частей блоков из реестра (block.js → placeholders(editor, root))
-    for (const d of registeredBlocks()) if (d.placeholders) d.placeholders(this, ed);
-    this.refreshCode();
-    // «Добавить блок» — только если последний блок уже заполнен
-    const last = ed.lastElementChild;
-    // строка скрывается плавно (высота и прозрачность), а не пропадает рывком
-    // под пустой строкой (абзац, заголовок) «+» не нужен — в ней и так пишут; под пустыми вкладками, аккордеоном, колонками,
-    // медиа — нужен: иначе после них блок не добавить (сайт texted 27.11, 1.0.4)
-    const hideAdd = !last || (isEmptyBlock(last) && /^(P|H[2-6])$/.test(last.tagName));
-    this.addBlock.classList.toggle('is-hidden', hideAdd);
-    this.addBlock.setAttribute('aria-hidden', hideAdd ? 'true' : 'false');
-    this.addBlock.tabIndex = hideAdd ? -1 : 0;
-    // новая пустая строка внутри блока, где стоит курсор, — тоже с заглушкой (решение 22.11): блок внутри контейнера — как
-    // абзац документа (там работает «/»); абзац выноски — block.json → linePlaceholder; пункт — «Пункт»
-    if (current && current.parentNode !== ed && isEmptyBlock(current) && !current.hasAttribute('data-tedui-ph')) {   // topBlockOf видит блок в теле контейнера блоком
-      const host = current.parentNode && isHost(current.parentNode);
-      const top = rootBlockOf(ed, current);
-      const def = top ? defOf(top) : null;
-      const skip = !host && current.closest(['ol.ted-steps, ul.ted-facts, ul.ted-proscons, p.ted-author', ...registeredBlocks().filter((d) => d.placeholders && !d.container && !d.linePlaceholder).map((d) => d.selector)].join(', '));
-      if (!skip) {
-        const t = blockType(current);
-        const text = current.tagName === 'LI' ? (current.closest('ul.ted-checklist') ? 'Пункт' : placeholderOf('li'))
-          : host ? (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')))
-          : (def && def.linePlaceholder) || placeholderOf('blockquote');
-        current.setAttribute('data-tedui-ph', text);
+      // плюсы и минусы: заглушки в пустых заголовках и пунктах
+      for (const card of ed.querySelectorAll('ul.ted-proscons > li')) {
+        const title = card.firstElementChild;
+        card.toggleAttribute('data-tedui-notitle', !(title && title.textContent.replace(/​/g, '').trim()));
+        // заглушка «Пункт» — пока в карточке нет ни одного заполненного пункта или курсор стоит в этом пункте;
+        // пустые «хвосты» после заполненных пунктов не светятся серым (при сохранении они отбрасываются)
+        const items = Array.from(card.querySelectorAll(':scope > ul > li'));
+        const filled = items.some((i) => i.textContent.replace(/​/g, '').trim());
+        for (const item of items) {
+          clearPlaceholder(item);
+          const isEmpty = !item.textContent.replace(/​/g, '').trim();
+          item.toggleAttribute('data-tedui-empty', isEmpty && (!filled || item === current));
+          item.toggleAttribute('data-tedui-tail', isEmpty && filled && item !== current);
+        }
       }
-    }
-    // заглушки блоков записаны по-русски — показываем на языке редактора (1.0.2)
-    if (getLang() !== 'ru') for (const el of ed.querySelectorAll('[data-tedui-ph]')) el.setAttribute('data-tedui-ph', t(el.getAttribute('data-tedui-ph')));
+      // заглушки пустых частей блоков из реестра (block.js → placeholders(editor, root))
+      for (const d of registeredBlocks()) if (d.placeholders) d.placeholders(this, ed);
+      this.refreshCode();
+      // «Добавить блок» — только если последний блок уже заполнен
+      const last = ed.lastElementChild;
+      // строка скрывается плавно (высота и прозрачность), а не пропадает рывком
+      // под пустой строкой (абзац, заголовок) «+» не нужен — в ней и так пишут; под пустыми вкладками, аккордеоном, колонками,
+      // медиа — нужен: иначе после них блок не добавить (сайт texted 27.11, 1.0.4)
+      const hideAdd = !last || (isEmptyBlock(last) && /^(P|H[2-6])$/.test(last.tagName));
+      this.addBlock.classList.toggle('is-hidden', hideAdd);
+      this.addBlock.setAttribute('aria-hidden', hideAdd ? 'true' : 'false');
+      this.addBlock.tabIndex = hideAdd ? -1 : 0;
+      // новая пустая строка внутри блока, где стоит курсор, — тоже с заглушкой (решение 22.11): блок внутри контейнера — как
+      // абзац документа (там работает «/»); абзац выноски — block.json → linePlaceholder; пункт — «Пункт»
+      if (current && current.parentNode !== ed && isEmptyBlock(current) && !hasPlaceholder(current)) {   // topBlockOf видит блок в теле контейнера блоком
+        const host = current.parentNode && isHost(current.parentNode);
+        const top = rootBlockOf(ed, current);
+        const def = top ? defOf(top) : null;
+        const skip = !host && current.closest(['ol.ted-steps, ul.ted-facts, ul.ted-proscons, p.ted-author', ...registeredBlocks().filter((d) => d.placeholders && !d.container && !d.linePlaceholder).map((d) => d.selector)].join(', '));
+        if (!skip) {
+          const t = blockType(current);
+          const text = current.tagName === 'LI' ? (current.closest('ul.ted-checklist') ? 'Пункт' : placeholderOf('li'))
+            : host ? (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')))
+            : (def && def.linePlaceholder) || placeholderOf('blockquote');
+          setPlaceholder(current, text);
+        }
+      }
+      // заглушки блоков записаны по-русски — показываем на языке редактора (1.0.2)
+      if (getLang() !== 'ru') for (const [el, text] of stage) stage.set(el, t(text));
+    });
+    for (const el of ed.querySelectorAll('[data-tedui-phline]')) el.removeAttribute('data-tedui-phline');
     this.lineHolder(r, current);
   }
 
@@ -1889,7 +1891,9 @@ export class Editor {
   onInput(e) {
     if (this.fromField(e)) return;   // поле правки внутри блока (подпись, поля карточки товара) — не текст документа
     if (this.composing) return;
-    normalizeRoot(this.editable);
+    // буква в обычном абзаце или заголовке — порядок только в нём; остальное — во всей статье
+    const typed = e && e.inputType === 'insertText' && e.data && !/\n/.test(e.data) && getRange(this.editable);
+    if (!(typed && typed.collapsed && normalizeTyped(this.editable, topBlockOf(this.editable, typed.startContainer)))) normalizeRoot(this.editable);
     if (e && e.inputType === 'insertText' && e.data === ' ' && this.blockMenu.mode !== 'slash' && this.maybeMarkdown('space')) return;
     if (this.blockMenu.mode === 'slash') this.blockMenu.syncWithEditor();
     else if (e && e.inputType === 'insertText' && e.data === '/') this.maybeOpenSlash();
@@ -2875,6 +2879,8 @@ export class Editor {
   }
 
   onTab(e) {
+    // фокус на кнопке или поле внутри статьи (кнопки плитки галереи, поля товара): Tab переходит к следующему, как обычно
+    if (e.target !== this.editable && e.target.closest && e.target.closest('button, input, select, textarea, [contenteditable="false"] [tabindex]')) return;
     const r = getRange(this.editable);
     if (!r) return;
     const n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;

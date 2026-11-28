@@ -74,7 +74,7 @@ $add(
     str_starts_with(realpath($uf) ?: $uf, (realpath(dirname(__DIR__)) ?: dirname(__DIR__)) . DIRECTORY_SEPARATOR) ? 'да' : 'нет',
     'Обновление пакета затрёт файлы — вынесите папку из пакета'
 );
-$add('.htaccess в папке файлов', is_file($uf . DIRECTORY_SEPARATOR . '.htaccess') ? 'ok' : 'warn', is_file($uf . DIRECTORY_SEPARATOR . '.htaccess') ? 'есть' : 'нет', 'Скопируйте resources/uf.htaccess пакета в папку файлов как .htaccess (Apache); nginx — правило в README');
+$add('.htaccess в папке файлов', is_file($uf . DIRECTORY_SEPARATOR . '.htaccess') ? 'ok' : 'warn', is_file($uf . DIRECTORY_SEPARATOR . '.htaccess') ? 'есть' : 'нет', 'Скопируйте resources/uf.htaccess пакета в папку файлов как .htaccess (Apache); nginx — правило в docs/security.md');
 $add('Карточки по ссылке', 'ok', $config->isOpenGraphEnabled() ? 'включены' : 'выключены');
 $add('Сайты для iFrame', 'ok', $config->getIframeHosts() === null ? 'любой https' : implode(', ', $config->getIframeHosts()));
 $add('Лимит частоты', 'ok', 'загрузка ' . ($config->getRates()['upload'] ?: 'без лимита') . ', запросы наружу ' . ($config->getRates()['fetch'] ?: 'без лимита') . ' в минуту');

@@ -3,7 +3,7 @@ import TABS_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks, cleanInlineChildren } from '../../resources/js/core/sanitize.js';
-import { normalizeRoot } from '../../resources/js/core/blocks.js';
+import { normalizeRoot, setPlaceholder } from '../../resources/js/core/blocks.js';
 import { TabsUI } from './tabs.editor.js';
 
 // Сайт: <div class="ted-tabs"><div class="ted-tabs__panel"><p class="ted-tabs__title">Название</p><div class="ted-tabs__body">блоки</div></div>…</div>
@@ -200,7 +200,7 @@ registerBlock({
   /** «Вкладка» в пустом названии (макет block-tabs, empty). */
   placeholders: (editor, root) => {
     for (const t of root.querySelectorAll('.ted-tabs > .ted-tabs__bar > .ted-tabs__title')) {
-      if (!t.textContent.replace(/\u200b/g, '').trim()) t.setAttribute('data-tedui-ph', 'Вкладка');
+      if (!t.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(t, 'Вкладка');
     }
   },
   /** В наборе без вкладок — название жирным, за ним блоки вкладки; так же на сервере — tabs.php. */

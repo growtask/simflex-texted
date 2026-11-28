@@ -1,6 +1,7 @@
 // Блок «Содержание» — полностью в папке (этап 5).
 import TOC_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { setPlaceholder } from '../../resources/js/core/blocks.js';
 import { TocUI } from './toc.editor.js';
 
 // Содержание (этап 6.3, макет block-navigation): заголовок и главы — ссылки на якоря страницы.
@@ -129,7 +130,7 @@ registerBlock({
   /** «Заголовок» в пустом заголовке (макет block-navigation). */
   placeholders: (editor, root) => {
     for (const t of root.querySelectorAll('.ted-toc > .ted-toc__panel > .ted-toc__title')) {
-      if (!t.textContent.replace(/\u200b/g, '').trim()) t.setAttribute('data-tedui-ph', 'Заголовок');
+      if (!t.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(t, 'Заголовок');
     }
   },
   /** В наборе без содержания — заголовок жирным и список ссылок на главы; так же на сервере — toc.php. */

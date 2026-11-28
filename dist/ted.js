@@ -1,4 +1,4 @@
-/*! Ted 1.1.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-28 16:24 */
+/*! Ted 1.1.2 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-28 19:29 */
 (function () {
 'use strict';
 
@@ -4109,6 +4109,33 @@ function placeholderOf(type) {
   return t((d && d.placeholder) || PLACEHOLDERS[type] || '');   // на языке редактора (i18n)
 }
 
+// Заглушки пустых мест (data-tedui-ph). На каждый ввод редактор пересчитывает их во всей статье: сначала собирает,
+// какие нужны, и только потом меняет атрибуты, которые правда изменились. Иначе на большой статье каждая буква снимала
+// и снова ставила сотни заглушек, и браузер заново считал стили (300 блоков — ~40 мс на символ, 28.11).
+let phStage = null;
+/** Поставить заглушку: во время пересчёта — в список, иначе — сразу. */
+function setPlaceholder(el, text) {
+  if (phStage) phStage.set(el, text);
+  else if (el.getAttribute('data-tedui-ph') !== text) el.setAttribute('data-tedui-ph', text);
+}
+/** Убрать заглушку. */
+function clearPlaceholder(el) {
+  if (phStage) phStage.delete(el);
+  else el.removeAttribute('data-tedui-ph');
+}
+/** Стоит ли заглушка (во время пересчёта — по новому списку). */
+function hasPlaceholder(el) {
+  return phStage ? phStage.has(el) : el.hasAttribute('data-tedui-ph');
+}
+/** Пересчёт заглушек в root: fn(stage) ставит нужные (с чистого листа), потом меняются только отличия. */
+function stagePlaceholders(root, fn) {
+  const stage = new Map();
+  phStage = stage;
+  try { fn(stage); } finally { phStage = null; }
+  for (const el of root.querySelectorAll('[data-tedui-ph]')) if (!stage.has(el)) el.removeAttribute('data-tedui-ph');
+  for (const [el, text] of stage) if (el.getAttribute('data-tedui-ph') !== text) el.setAttribute('data-tedui-ph', text);
+}
+
 /** «Превратить в…» есть у блока, если в списке блоков у него нет convert: false (меню общее, наполнение — из списка). */
 function blockCanConvert(el) {
   if (!el || blockType(el) === 'raw') return false;
@@ -4605,6 +4632,27 @@ function splitCodeLines(code, doc) {
   const parts = text.split(/(?<=\n)/);
   if (nodes.length === parts.length && parts.every((p, i) => nodes[i].data === p)) return;
   code.replaceChildren(...parts.map((p) => doc.createTextNode(p)));
+}
+
+/**
+ * Порядок после набора буквы в обычном абзаце или заголовке: только этот блок, а не вся статья (на 300 блоках полный
+ * проход — ~4,5 мс на символ, 28.11). Возвращает false, если короткого пути нет — тогда нужен normalizeRoot.
+ */
+function normalizeTyped(root, block) {
+  if (!block || block.parentNode !== root || !/^(P|H[2-6])$/.test(block.tagName) || block.classList.contains('ted-ui-raw')) return false;
+  if (defOf(block) && defOf(block).normalize) return false;
+  // строчное содержимое или комментарий прямо в корне — это полный проход
+  for (let n = root.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 8 || (n.nodeType === 3 && n.data.trim()) || (n.nodeType === 1 && INLINE_ROOT.test(n.nodeName.toUpperCase()))) return false;
+  }
+  for (const el of Array.from(block.querySelectorAll('span, font'))) {
+    if (el.closest('[contenteditable="false"]') || el.hasAttribute('data-tedui-m')) continue;
+    el.replaceWith(...el.childNodes);
+  }
+  for (const el of Array.from(block.querySelectorAll('[style]'))) if (!el.closest('[contenteditable="false"]')) el.removeAttribute('style');
+  if (block.hasAttribute('style')) block.removeAttribute('style');
+  if (!block.firstChild) block.appendChild(root.ownerDocument.createElement('br'));
+  return true;
 }
 
 function normalizeRoot(root) {
@@ -6007,8 +6055,8 @@ registerBlock({
       const textEmpty = ps.slice(1).every((p) => isEmptyBlock(p));
       ps.forEach((p, i) => {
         const show = isEmptyBlock(p) && (i === 0 || (i === 1 && textEmpty));
-        if (show) p.setAttribute('data-tedui-ph', i === 0 ? 'Заголовок выноски' : 'Текст выноски');
-        else p.removeAttribute('data-tedui-ph');
+        if (show) setPlaceholder(p, i === 0 ? 'Заголовок выноски' : 'Текст выноски');
+        else clearPlaceholder(p);
       });
     }
   },
@@ -6373,6 +6421,7 @@ const BUTTON_BLOCK = {
 
 
 
+
 const BUTTON_ZW = new RegExp(String.fromCharCode(0x200b), 'g');
 
 /** Ссылка кнопки допустима: http(s), mailto, tel, путь или якорь; javascript: и прочие схемы — нет (общее правило core/urls.js). */
@@ -6520,9 +6569,9 @@ registerBlock({
   },
   /** «Текст кнопки» в пустой кнопке (макет block-button, empty); у баннера — «Заголовок» и «Текст». */
   placeholders: (editor, root) => {
-    for (const a of root.querySelectorAll('div.ted-button > a')) if (!a.textContent.trim()) a.setAttribute('data-tedui-ph', 'Текст кнопки');
+    for (const a of root.querySelectorAll('div.ted-button > a')) if (!a.textContent.trim()) setPlaceholder(a, 'Текст кнопки');
     for (const t of root.querySelectorAll('div.ted-button > .ted-button__text > p')) {
-      if (!t.textContent.replace(BUTTON_ZW, '').trim()) t.setAttribute('data-tedui-ph', t.classList.contains('ted-button__title') ? 'Заголовок' : 'Текст');
+      if (!t.textContent.replace(BUTTON_ZW, '').trim()) setPlaceholder(t, t.classList.contains('ted-button__title') ? 'Заголовок' : 'Текст');
     }
   },
 });
@@ -8722,10 +8771,7 @@ class MediaBlocks {
         block.querySelectorAll('.ted-ui-media__tile-tools button:first-child')[index + step]?.focus();
       });
       const settings = smallButton({ name: 'media-settings', label: kind === 'gallery' ? 'Описание (alt)' : 'Переименовать', iconName: 'edit', onClick: (event) => this.settings(block, index, event.currentTarget) });
-      const remove = smallButton({ name: 'media-delete', label: kind === 'gallery' ? 'Удалить фото' : 'Удалить файл', iconName: 'trash', onClick: () => {
-        const { kind: current, items, caption } = this.state(block);
-        items.splice(index, 1); this.update(block, current, items, caption);
-      } });
+      const remove = smallButton({ name: 'media-delete', label: kind === 'gallery' ? 'Удалить фото' : 'Удалить файл', iconName: 'trash', onClick: () => this.removeItem(block, index) });
       tools.append(grip, settings);
       tools.append(remove);   // внешняя корзина у фото и у файла; в окне карандаша удаления нет
       tile.appendChild(tools);
@@ -8751,6 +8797,25 @@ class MediaBlocks {
     figure.insertBefore(moving, rest[to] || (rest.length ? rest[rest.length - 1].nextSibling : null));
     this.render(block);
     editor.afterChange({ immediate: true });
+  }
+
+  /** Удаление фото / файла корзиной: убирается только сама плитка — остальные картинки не пересоздаются, галерея не теряет
+   *  высоту на время их загрузки, и страницу не уводит (29.11). Фокус с клавиатуры переходит к корзине соседней плитки. */
+  removeItem(block, index) {
+    const { kind, items, figure } = this.state(block);
+    const tag = kind === 'gallery' ? 'figure' : 'a';
+    const tiles = [...figure.querySelectorAll(':scope > ' + tag)];
+    if (tiles.length !== items.length || !tiles[index]) { const { caption } = this.state(block); items.splice(index, 1); this.update(block, kind, items, caption); return; }
+    const { editor } = this;
+    const keyboard = tiles[index].contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    editor.history.commit();
+    tiles[index].remove();
+    this.render(block);
+    editor.afterChange({ immediate: true });
+    if (!keyboard) return;
+    const left = [...figure.querySelectorAll(':scope > ' + tag)];
+    const next = left[Math.min(index, left.length - 1)]?.querySelector('[data-act="media-delete"]') || block.querySelector('.ted-ui-media__panel button');
+    next?.focus({ preventScroll: true });
   }
 
   /** Сервер умеет скачивать картинки по ссылке (прямая загрузка и upload.fromUrl из createUpload). */
@@ -9440,7 +9505,7 @@ registerBlock({
     for (const fig of root.querySelectorAll(':scope > figure.ted-table')) {
       for (const c of fig.querySelectorAll('th, td, :scope > figcaption')) {
         if (c.textContent.replace(/\u200b/g, '').trim() || c.querySelector('img')) continue;
-        c.setAttribute('data-tedui-ph', c.tagName === 'TH' ? 'Заголовок' : c.tagName === 'TD' ? 'Текст' : 'Описание');
+        setPlaceholder(c, c.tagName === 'TH' ? 'Заголовок' : c.tagName === 'TD' ? 'Текст' : 'Описание');
       }
     }
   },
@@ -10221,10 +10286,10 @@ registerBlock({
   placeholders: (editor, root) => {
     for (const item of root.querySelectorAll('.ted-accordion > .ted-accordion__item')) {
       const q = item.querySelector(':scope > .ted-accordion__q');
-      if (q && !q.textContent.replace(/\u200b/g, '').trim()) q.setAttribute('data-tedui-ph', 'Вопрос');
+      if (q && !q.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(q, 'Вопрос');
       const body = item.querySelector(':scope > .ted-accordion__body');
       const only = body && body.children.length === 1 ? body.firstElementChild : null;
-      if (only && only.tagName === 'P' && isEmptyBlock(only)) only.setAttribute('data-tedui-ph', 'Ответ');
+      if (only && only.tagName === 'P' && isEmptyBlock(only)) setPlaceholder(only, 'Ответ');
     }
   },
   /** В наборе без аккордеона — вопрос жирным, за ним блоки ответа; так же на сервере — accordion.php. */
@@ -10661,7 +10726,7 @@ registerBlock({
   /** «Вкладка» в пустом названии (макет block-tabs, empty). */
   placeholders: (editor, root) => {
     for (const t of root.querySelectorAll('.ted-tabs > .ted-tabs__bar > .ted-tabs__title')) {
-      if (!t.textContent.replace(/\u200b/g, '').trim()) t.setAttribute('data-tedui-ph', 'Вкладка');
+      if (!t.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(t, 'Вкладка');
     }
   },
   /** В наборе без вкладок — название жирным, за ним блоки вкладки; так же на сервере — tabs.php. */
@@ -10917,6 +10982,7 @@ const TOC_BLOCK = {
 };
 
 
+
 // Сайт: <nav class="ted-toc"><div class="ted-toc__progress"><div class="ted-toc__bar"></div></div>
 //        <div class="ted-toc__panel"><p class="ted-toc__title">Заголовок</p><ul class="ted-toc__list"><li><a href="#glava-1">Глава</a></li></ul></div></nav>
 // content.js: полоса прогресса чтения идёт за читателем (прилипает к верху окна), список свёрнут — «Показать» / «Скрыть».
@@ -11042,7 +11108,7 @@ registerBlock({
   /** «Заголовок» в пустом заголовке (макет block-navigation). */
   placeholders: (editor, root) => {
     for (const t of root.querySelectorAll('.ted-toc > .ted-toc__panel > .ted-toc__title')) {
-      if (!t.textContent.replace(/\u200b/g, '').trim()) t.setAttribute('data-tedui-ph', 'Заголовок');
+      if (!t.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(t, 'Заголовок');
     }
   },
   /** В наборе без содержания — заголовок жирным и список ссылок на главы; так же на сервере — toc.php. */
@@ -11492,7 +11558,7 @@ registerBlock({
     const text = editor.options.placeholder || 'Введите «/» или текст';
     for (const col of root.querySelectorAll('.ted-columns > .ted-columns__col')) {
       const only = col.children.length === 1 ? col.firstElementChild : null;
-      if (only && only.tagName === 'P' && isEmptyBlock(only)) only.setAttribute('data-tedui-ph', text);
+      if (only && only.tagName === 'P' && isEmptyBlock(only)) setPlaceholder(only, text);
     }
   },
   /** В наборе без колонок — блоки колонок подряд; так же на сервере — columns.php. */
@@ -16105,8 +16171,7 @@ class Editor {
 
   updatePlaceholders() {
     const ed = this.editable;
-    for (const el of ed.querySelectorAll('[data-tedui-ph]')) el.removeAttribute('data-tedui-ph');
-    for (const el of ed.querySelectorAll('[data-tedui-phline]')) el.removeAttribute('data-tedui-phline');
+    // выделение — до любых правок: чтение выделения заставляет браузер пересчитать стили
     const r = getRange(ed);
     let current = null;
     if (r) {
@@ -16118,76 +16183,79 @@ class Editor {
       current = (n.closest && n.closest('li, blockquote > p')) || inHost || topBlockOf(ed, r.startContainer);
       if (current && !ed.contains(current)) current = null;
     }
-    // До ввода показываем подсказку в единственном абзаце пустого документа.
-    // Если курсор уже в абзаце, подсказка следует за ним.
-    const paragraphs = ed.querySelectorAll(':scope > p');
-    const only = !current && paragraphs.length === 1 && !ed.textContent.trim() ? paragraphs[0] : null;
-    // блок кода: заглушки «Выберите язык» (шапка) и «// Вставьте или напишите код» (тело) рисует CSS по признаку data-tedui-empty
-    for (const pre of ed.querySelectorAll(':scope > pre')) pre.toggleAttribute('data-tedui-empty', isEmptyBlock(pre));
-    for (const el of ed.children) {
-      const t = blockType(el);
-      if (t === 'pre') continue;
-      if (!isEmptyBlock(el)) continue;
-      // у списка и цитаты подсказка ставится на пункт / абзац внутри, а не на весь блок
-      if (t === 'ul' || t === 'ol' || t === 'blockquote') continue;
-      if (/^h[2-6]$/.test(t) || el === current || el === only) {
-        const bgText = /ted-bg-/.test(el.className) ? 'Текст на цветном фоне' : null;
-        const text = bgText || (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')));
-        el.setAttribute('data-tedui-ph', text);
+    stagePlaceholders(ed, (stage) => {
+      // До ввода показываем подсказку в единственном абзаце пустого документа.
+      // Если курсор уже в абзаце, подсказка следует за ним.
+      const paragraphs = ed.querySelectorAll(':scope > p');
+      const only = !current && paragraphs.length === 1 && !ed.textContent.trim() ? paragraphs[0] : null;
+      // блок кода: заглушки «Выберите язык» (шапка) и «// Вставьте или напишите код» (тело) рисует CSS по признаку data-tedui-empty
+      for (const pre of ed.querySelectorAll(':scope > pre')) pre.toggleAttribute('data-tedui-empty', isEmptyBlock(pre));
+      for (const el of ed.children) {
+        const t = blockType(el);
+        if (t === 'pre') continue;
+        if (!isEmptyBlock(el)) continue;
+        // у списка и цитаты подсказка ставится на пункт / абзац внутри, а не на весь блок
+        if (t === 'ul' || t === 'ol' || t === 'blockquote') continue;
+        if (/^h[2-6]$/.test(t) || el === current || el === only) {
+          const bgText = /ted-bg-/.test(el.className) ? 'Текст на цветном фоне' : null;
+          const text = bgText || (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')));
+          setPlaceholder(el, text);
+        }
       }
-    }
-    // шаги: заглушки «Шаг» / «Описание шага», пока заголовок или описание пусты
-    for (const li of ed.querySelectorAll('ol.ted-steps > li, ul.ted-facts > li, blockquote > p.ted-author')) {
-      const title = li.firstElementChild;
-      const noTitle = !(title && title.textContent.replace(/​/g, '').trim());
-      li.removeAttribute('data-tedui-ph');
-      li.toggleAttribute('data-tedui-notitle', noTitle);
-      li.toggleAttribute('data-tedui-nodesc', !this.stepDescription(li).trim() && !li.querySelector('br:nth-of-type(2)'));
-    }
-    // плюсы и минусы: заглушки в пустых заголовках и пунктах
-    for (const card of ed.querySelectorAll('ul.ted-proscons > li')) {
-      const title = card.firstElementChild;
-      card.toggleAttribute('data-tedui-notitle', !(title && title.textContent.replace(/​/g, '').trim()));
-      // заглушка «Пункт» — пока в карточке нет ни одного заполненного пункта или курсор стоит в этом пункте;
-      // пустые «хвосты» после заполненных пунктов не светятся серым (при сохранении они отбрасываются)
-      const items = Array.from(card.querySelectorAll(':scope > ul > li'));
-      const filled = items.some((i) => i.textContent.replace(/​/g, '').trim());
-      for (const item of items) {
-        item.removeAttribute('data-tedui-ph');
-        const isEmpty = !item.textContent.replace(/​/g, '').trim();
-        item.toggleAttribute('data-tedui-empty', isEmpty && (!filled || item === current));
-        item.toggleAttribute('data-tedui-tail', isEmpty && filled && item !== current);
+      // шаги: заглушки «Шаг» / «Описание шага», пока заголовок или описание пусты
+      for (const li of ed.querySelectorAll('ol.ted-steps > li, ul.ted-facts > li, blockquote > p.ted-author')) {
+        const title = li.firstElementChild;
+        const noTitle = !(title && title.textContent.replace(/​/g, '').trim());
+        clearPlaceholder(li);
+        li.toggleAttribute('data-tedui-notitle', noTitle);
+        li.toggleAttribute('data-tedui-nodesc', !this.stepDescription(li).trim() && !li.querySelector('br:nth-of-type(2)'));
       }
-    }
-    // заглушки пустых частей блоков из реестра (block.js → placeholders(editor, root))
-    for (const d of registeredBlocks()) if (d.placeholders) d.placeholders(this, ed);
-    this.refreshCode();
-    // «Добавить блок» — только если последний блок уже заполнен
-    const last = ed.lastElementChild;
-    // строка скрывается плавно (высота и прозрачность), а не пропадает рывком
-    // под пустой строкой (абзац, заголовок) «+» не нужен — в ней и так пишут; под пустыми вкладками, аккордеоном, колонками,
-    // медиа — нужен: иначе после них блок не добавить (сайт texted 27.11, 1.0.4)
-    const hideAdd = !last || (isEmptyBlock(last) && /^(P|H[2-6])$/.test(last.tagName));
-    this.addBlock.classList.toggle('is-hidden', hideAdd);
-    this.addBlock.setAttribute('aria-hidden', hideAdd ? 'true' : 'false');
-    this.addBlock.tabIndex = hideAdd ? -1 : 0;
-    // новая пустая строка внутри блока, где стоит курсор, — тоже с заглушкой (решение 22.11): блок внутри контейнера — как
-    // абзац документа (там работает «/»); абзац выноски — block.json → linePlaceholder; пункт — «Пункт»
-    if (current && current.parentNode !== ed && isEmptyBlock(current) && !current.hasAttribute('data-tedui-ph')) {   // topBlockOf видит блок в теле контейнера блоком
-      const host = current.parentNode && isHost(current.parentNode);
-      const top = rootBlockOf(ed, current);
-      const def = top ? defOf(top) : null;
-      const skip = !host && current.closest(['ol.ted-steps, ul.ted-facts, ul.ted-proscons, p.ted-author', ...registeredBlocks().filter((d) => d.placeholders && !d.container && !d.linePlaceholder).map((d) => d.selector)].join(', '));
-      if (!skip) {
-        const t = blockType(current);
-        const text = current.tagName === 'LI' ? (current.closest('ul.ted-checklist') ? 'Пункт' : placeholderOf('li'))
-          : host ? (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')))
-          : (def && def.linePlaceholder) || placeholderOf('blockquote');
-        current.setAttribute('data-tedui-ph', text);
+      // плюсы и минусы: заглушки в пустых заголовках и пунктах
+      for (const card of ed.querySelectorAll('ul.ted-proscons > li')) {
+        const title = card.firstElementChild;
+        card.toggleAttribute('data-tedui-notitle', !(title && title.textContent.replace(/​/g, '').trim()));
+        // заглушка «Пункт» — пока в карточке нет ни одного заполненного пункта или курсор стоит в этом пункте;
+        // пустые «хвосты» после заполненных пунктов не светятся серым (при сохранении они отбрасываются)
+        const items = Array.from(card.querySelectorAll(':scope > ul > li'));
+        const filled = items.some((i) => i.textContent.replace(/​/g, '').trim());
+        for (const item of items) {
+          clearPlaceholder(item);
+          const isEmpty = !item.textContent.replace(/​/g, '').trim();
+          item.toggleAttribute('data-tedui-empty', isEmpty && (!filled || item === current));
+          item.toggleAttribute('data-tedui-tail', isEmpty && filled && item !== current);
+        }
       }
-    }
-    // заглушки блоков записаны по-русски — показываем на языке редактора (1.0.2)
-    if (getLang() !== 'ru') for (const el of ed.querySelectorAll('[data-tedui-ph]')) el.setAttribute('data-tedui-ph', t(el.getAttribute('data-tedui-ph')));
+      // заглушки пустых частей блоков из реестра (block.js → placeholders(editor, root))
+      for (const d of registeredBlocks()) if (d.placeholders) d.placeholders(this, ed);
+      this.refreshCode();
+      // «Добавить блок» — только если последний блок уже заполнен
+      const last = ed.lastElementChild;
+      // строка скрывается плавно (высота и прозрачность), а не пропадает рывком
+      // под пустой строкой (абзац, заголовок) «+» не нужен — в ней и так пишут; под пустыми вкладками, аккордеоном, колонками,
+      // медиа — нужен: иначе после них блок не добавить (сайт texted 27.11, 1.0.4)
+      const hideAdd = !last || (isEmptyBlock(last) && /^(P|H[2-6])$/.test(last.tagName));
+      this.addBlock.classList.toggle('is-hidden', hideAdd);
+      this.addBlock.setAttribute('aria-hidden', hideAdd ? 'true' : 'false');
+      this.addBlock.tabIndex = hideAdd ? -1 : 0;
+      // новая пустая строка внутри блока, где стоит курсор, — тоже с заглушкой (решение 22.11): блок внутри контейнера — как
+      // абзац документа (там работает «/»); абзац выноски — block.json → linePlaceholder; пункт — «Пункт»
+      if (current && current.parentNode !== ed && isEmptyBlock(current) && !hasPlaceholder(current)) {   // topBlockOf видит блок в теле контейнера блоком
+        const host = current.parentNode && isHost(current.parentNode);
+        const top = rootBlockOf(ed, current);
+        const def = top ? defOf(top) : null;
+        const skip = !host && current.closest(['ol.ted-steps, ul.ted-facts, ul.ted-proscons, p.ted-author', ...registeredBlocks().filter((d) => d.placeholders && !d.container && !d.linePlaceholder).map((d) => d.selector)].join(', '));
+        if (!skip) {
+          const t = blockType(current);
+          const text = current.tagName === 'LI' ? (current.closest('ul.ted-checklist') ? 'Пункт' : placeholderOf('li'))
+            : host ? (t === 'p' && this.options.placeholder ? this.options.placeholder : (placeholderOf(t) || placeholderOf('p')))
+            : (def && def.linePlaceholder) || placeholderOf('blockquote');
+          setPlaceholder(current, text);
+        }
+      }
+      // заглушки блоков записаны по-русски — показываем на языке редактора (1.0.2)
+      if (getLang() !== 'ru') for (const [el, text] of stage) stage.set(el, t(text));
+    });
+    for (const el of ed.querySelectorAll('[data-tedui-phline]')) el.removeAttribute('data-tedui-phline');
     this.lineHolder(r, current);
   }
 
@@ -16954,7 +17022,9 @@ class Editor {
   onInput(e) {
     if (this.fromField(e)) return;   // поле правки внутри блока (подпись, поля карточки товара) — не текст документа
     if (this.composing) return;
-    normalizeRoot(this.editable);
+    // буква в обычном абзаце или заголовке — порядок только в нём; остальное — во всей статье
+    const typed = e && e.inputType === 'insertText' && e.data && !/\n/.test(e.data) && getRange(this.editable);
+    if (!(typed && typed.collapsed && normalizeTyped(this.editable, topBlockOf(this.editable, typed.startContainer)))) normalizeRoot(this.editable);
     if (e && e.inputType === 'insertText' && e.data === ' ' && this.blockMenu.mode !== 'slash' && this.maybeMarkdown('space')) return;
     if (this.blockMenu.mode === 'slash') this.blockMenu.syncWithEditor();
     else if (e && e.inputType === 'insertText' && e.data === '/') this.maybeOpenSlash();
@@ -17940,6 +18010,8 @@ class Editor {
   }
 
   onTab(e) {
+    // фокус на кнопке или поле внутри статьи (кнопки плитки галереи, поля товара): Tab переходит к следующему, как обычно
+    if (e.target !== this.editable && e.target.closest && e.target.closest('button, input, select, textarea, [contenteditable="false"] [tabindex]')) return;
     const r = getRange(this.editable);
     if (!r) return;
     const n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
@@ -18206,7 +18278,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 
 const Ted = {
   version: VERSION,
