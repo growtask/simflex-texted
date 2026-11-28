@@ -15,6 +15,9 @@
     "ext-dom": "*",
     "ext-libxml": "*"
   },
+  "require-dev": {
+    "simflex/file-manager": "^1.0"
+  },
   "suggest": {
     "ext-gd": "Сжатие загруженных изображений в WebP",
     "ext-fileinfo": "Тип загруженного файла по содержимому",
