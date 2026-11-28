@@ -3,7 +3,7 @@ import COLUMNS_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks } from '../../resources/js/core/sanitize.js';
-import { normalizeRoot, isEmptyBlock } from '../../resources/js/core/blocks.js';
+import { normalizeRoot, isEmptyBlock, setPlaceholder } from '../../resources/js/core/blocks.js';
 import { ColumnsUI } from './columns.editor.js';
 
 // Сайт: <div class="ted-columns ted-columns--2"><div class="ted-columns__col">блоки</div>…</div> — 2–4 колонки;
@@ -119,7 +119,7 @@ registerBlock({
     const text = editor.options.placeholder || 'Введите «/» или текст';
     for (const col of root.querySelectorAll('.ted-columns > .ted-columns__col')) {
       const only = col.children.length === 1 ? col.firstElementChild : null;
-      if (only && only.tagName === 'P' && isEmptyBlock(only)) only.setAttribute('data-tedui-ph', text);
+      if (only && only.tagName === 'P' && isEmptyBlock(only)) setPlaceholder(only, text);
     }
   },
   /** В наборе без колонок — блоки колонок подряд; так же на сервере — columns.php. */

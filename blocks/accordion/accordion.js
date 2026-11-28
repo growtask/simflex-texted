@@ -4,7 +4,7 @@ import ACCORDION_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks, cleanInlineChildren } from '../../resources/js/core/sanitize.js';
-import { normalizeRoot, isEmptyBlock } from '../../resources/js/core/blocks.js';
+import { normalizeRoot, isEmptyBlock, setPlaceholder } from '../../resources/js/core/blocks.js';
 import { AccordionUI } from './accordion.editor.js';
 
 
@@ -172,10 +172,10 @@ registerBlock({
   placeholders: (editor, root) => {
     for (const item of root.querySelectorAll('.ted-accordion > .ted-accordion__item')) {
       const q = item.querySelector(':scope > .ted-accordion__q');
-      if (q && !q.textContent.replace(/\u200b/g, '').trim()) q.setAttribute('data-tedui-ph', 'Вопрос');
+      if (q && !q.textContent.replace(/\u200b/g, '').trim()) setPlaceholder(q, 'Вопрос');
       const body = item.querySelector(':scope > .ted-accordion__body');
       const only = body && body.children.length === 1 ? body.firstElementChild : null;
-      if (only && only.tagName === 'P' && isEmptyBlock(only)) only.setAttribute('data-tedui-ph', 'Ответ');
+      if (only && only.tagName === 'P' && isEmptyBlock(only)) setPlaceholder(only, 'Ответ');
     }
   },
   /** В наборе без аккордеона — вопрос жирным, за ним блоки ответа; так же на сервере — accordion.php. */
