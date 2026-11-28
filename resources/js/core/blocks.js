@@ -72,6 +72,33 @@ export function placeholderOf(type) {
   return t((d && d.placeholder) || PLACEHOLDERS[type] || '');   // на языке редактора (i18n)
 }
 
+// Заглушки пустых мест (data-tedui-ph). На каждый ввод редактор пересчитывает их во всей статье: сначала собирает,
+// какие нужны, и только потом меняет атрибуты, которые правда изменились. Иначе на большой статье каждая буква снимала
+// и снова ставила сотни заглушек, и браузер заново считал стили (300 блоков — ~40 мс на символ, 28.11).
+let phStage = null;
+/** Поставить заглушку: во время пересчёта — в список, иначе — сразу. */
+export function setPlaceholder(el, text) {
+  if (phStage) phStage.set(el, text);
+  else if (el.getAttribute('data-tedui-ph') !== text) el.setAttribute('data-tedui-ph', text);
+}
+/** Убрать заглушку. */
+export function clearPlaceholder(el) {
+  if (phStage) phStage.delete(el);
+  else el.removeAttribute('data-tedui-ph');
+}
+/** Стоит ли заглушка (во время пересчёта — по новому списку). */
+export function hasPlaceholder(el) {
+  return phStage ? phStage.has(el) : el.hasAttribute('data-tedui-ph');
+}
+/** Пересчёт заглушек в root: fn(stage) ставит нужные (с чистого листа), потом меняются только отличия. */
+export function stagePlaceholders(root, fn) {
+  const stage = new Map();
+  phStage = stage;
+  try { fn(stage); } finally { phStage = null; }
+  for (const el of root.querySelectorAll('[data-tedui-ph]')) if (!stage.has(el)) el.removeAttribute('data-tedui-ph');
+  for (const [el, text] of stage) if (el.getAttribute('data-tedui-ph') !== text) el.setAttribute('data-tedui-ph', text);
+}
+
 /** «Превратить в…» есть у блока, если в списке блоков у него нет convert: false (меню общее, наполнение — из списка). */
 export function blockCanConvert(el) {
   if (!el || blockType(el) === 'raw') return false;
@@ -568,6 +595,27 @@ function splitCodeLines(code, doc) {
   const parts = text.split(/(?<=\n)/);
   if (nodes.length === parts.length && parts.every((p, i) => nodes[i].data === p)) return;
   code.replaceChildren(...parts.map((p) => doc.createTextNode(p)));
+}
+
+/**
+ * Порядок после набора буквы в обычном абзаце или заголовке: только этот блок, а не вся статья (на 300 блоках полный
+ * проход — ~4,5 мс на символ, 28.11). Возвращает false, если короткого пути нет — тогда нужен normalizeRoot.
+ */
+export function normalizeTyped(root, block) {
+  if (!block || block.parentNode !== root || !/^(P|H[2-6])$/.test(block.tagName) || block.classList.contains('ted-ui-raw')) return false;
+  if (defOf(block) && defOf(block).normalize) return false;
+  // строчное содержимое или комментарий прямо в корне — это полный проход
+  for (let n = root.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 8 || (n.nodeType === 3 && n.data.trim()) || (n.nodeType === 1 && INLINE_ROOT.test(n.nodeName.toUpperCase()))) return false;
+  }
+  for (const el of Array.from(block.querySelectorAll('span, font'))) {
+    if (el.closest('[contenteditable="false"]') || el.hasAttribute('data-tedui-m')) continue;
+    el.replaceWith(...el.childNodes);
+  }
+  for (const el of Array.from(block.querySelectorAll('[style]'))) if (!el.closest('[contenteditable="false"]')) el.removeAttribute('style');
+  if (block.hasAttribute('style')) block.removeAttribute('style');
+  if (!block.firstChild) block.appendChild(root.ownerDocument.createElement('br'));
+  return true;
 }
 
 export function normalizeRoot(root) {

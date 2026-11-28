@@ -281,6 +281,28 @@ group('Галерея: кнопки и перетаскивание как у д
     } finally { ed.destroy(); }
   });
 
+  test('Tab с ручки плитки переходит к следующей кнопке: редактор его не перехватывает (Firefox, 28.11)', async () => {
+    const { ed, tiles } = await gallery();
+    try {
+      const grip = tiles()[0].querySelector('[data-act="media-grip"]');
+      grip.focus();
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      grip.dispatchEvent(ev);
+      ok(!ev.defaultPrevented, 'Tab остаётся браузеру');
+      const p = document.createElement('p');
+      p.textContent = 'текст';
+      ed.editable.appendChild(p);
+      ed.editable.focus();
+      const r = document.createRange();
+      r.setStart(p.firstChild, 2);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+      const ev2 = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      ed.editable.dispatchEvent(ev2);
+      ok(ev2.defaultPrevented, 'в тексте Tab по-прежнему не уводит курсор');
+    } finally { ed.destroy(); }
+  });
+
   test('перетаскивание ручкой: рамка 2 px, кнопки остаются, соседи сдвигаются, порядок меняется, Undo возвращает', async () => {
     const { ed, block, tiles } = await gallery();
     try {
