@@ -23,7 +23,8 @@ node bin/font-subset.mjs               # fonts/InterVariable-core.woff2 и unico
 
 ```
 php bin/test.php                       # сборка, все наборы tests/run.html и PHP-проверки — после каждой правки
-php bin/test.php --full                # + dist/ в git = сборка из исходников, загрузка файлов на демо-сервере
+php bin/test.php --full                # + dist/ в git = сборка из исходников, загрузка файлов на демо-сервере,
+                                       #   обход всех блоков (walkthrough.html) на ted.js и ted.min.js
 php bin/test.php --suite=blocks        # один набор
 php bin/test.php --only="слово"        # только тесты с этим словом в названии
 ```

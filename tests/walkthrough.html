@@ -313,10 +313,11 @@
   await scenario('Шаги · кнопка «Жирный» скрыта в заголовке, курсив в описании', async function () {
     var s = await insert('steps'); caretAt(s.querySelector('li > strong')); typeText('Заголовок'); ed.updateState(); var bold = btnState('bold'); key('Enter'); typeText('Описание ' + WORD); await fin(); selectWord(s, WORD); var it = await press('italic'); return 'жирный в заголовке: ' + bold + ', курсив: ' + it;
   });
-  await scenario('Шаги · цветной фон и выравнивание недоступны', async function () {
+  await scenario('Шаги · «Цвет» есть, выравнивания нет', async function () {
+    // решение 28.11: заголовок и описание шага красятся меню «Цвет»; выравнивания у шагов нет
     var s = await insert('steps'); caretAt(s.querySelector('li > strong')); typeText('Шаг'); ed.updateState();
     var bg = btnState('color'), al = btnState('align');
-    expect(bg !== 'есть', 'кнопка фона у шагов убрана'); expect(al !== 'есть', 'кнопка выравнивания у шагов убрана');
+    expect(bg === 'есть', 'меню «Цвет» у шагов есть'); expect(al !== 'есть', 'кнопка выравнивания у шагов убрана');
     ed.exec('align:right'); await fin(); expect(!s.className.includes('ted-align'), 'команда выравнивания не действует');
     return 'фон: ' + bg + ', выравнивание: ' + al;
   });
@@ -485,12 +486,14 @@
   await scenario('Колонки', async function () {
     await insert('columns');
     var all = E.querySelectorAll('.ted-columns'); var el = all[all.length - 1];
-    var hs = el.querySelectorAll('.ted-columns__col > h6');
-    caretAt(hs[0], true); await fin(); document.execCommand('insertText', false, 'Доставка по всей России'); await fin();
-    caretAt(hs[1], true); await fin(); document.execCommand('insertText', false, 'Возврат'); await fin();
-    caretAt(el.querySelectorAll('.ted-columns__col > p')[0], true); await fin();
-    document.execCommand('insertText', false, 'От одного до трёх рабочих дней, курьером или в пункт выдачи.'); await fin();
-    ed.columns.addBtn.click(); await fin();
+    // пустые колонки — абзацы с заглушкой «Введите «/»…», без заголовка (решение 22.11)
+    var ps = el.querySelectorAll('.ted-columns__col > p');
+    expect(ps.length === 2, 'две пустые колонки с абзацем');
+    caretAt(ps[0], true); await fin(); document.execCommand('insertText', false, 'Доставка по всей России: от одного до трёх рабочих дней.'); await fin();
+    caretAt(ps[1], true); await fin(); document.execCommand('insertText', false, 'Возврат в течение 14 дней.'); await fin();
+    var add = document.querySelector('.ted-ui-coladd');
+    expect(add && add.classList.contains('is-visible'), 'кнопка «Добавить колонку» видна');
+    add.click(); await fin();
     expect(el.querySelectorAll('.ted-columns__col').length === 3, 'колонка добавлена');
     expect(/<div class="ted-columns ted-columns--3">/.test(ed.getInnerHTML()), 'на сайте — колонки');
     var t = tail(); caretAt(t); await fin();
@@ -517,8 +520,9 @@
     input.value = '<iframe src="https://example.com/widget" height="360"></iframe>';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await fin();
     all = E.querySelectorAll('figure.ted-iframe'); fig = all[all.length - 1];
-    expect(fig.querySelector('iframe[height="360"]'), 'фрейм с высотой');
-    expect(/<figure class="ted-iframe"><iframe src="https:\/\/example.com\/widget" height="360"/.test(ed.getInnerHTML()), 'на сайте — фрейм');
+    // высоты в окне нет — пропорции (решение 22.11): фрейм встаёт, адрес сохраняется
+    expect(fig.querySelector('iframe[src="https://example.com/widget"]'), 'фрейм вставлен');
+    expect(/<figure class="ted-iframe[^"]*"[^>]*><iframe src="https:\/\/example.com\/widget"/.test(ed.getInnerHTML()), 'на сайте — фрейм');
     var t = tail(); caretAt(t); await fin();
     return Math.round(fig.getBoundingClientRect().height) + ' px';
   });
@@ -541,13 +545,12 @@
   });
   await scenario('Товар', async function () {
     await insert('product');
-    var pops = document.querySelectorAll('.ted-ui-pop--link'); var pop = pops[pops.length - 1];
-    expect(ed.popover.isOpen, 'окно «Настройки товара» открыто');
-    var set = function (label, val) { var i = pop.querySelector('input[aria-label="' + label + '"]'); if (i) i.value = val; };
-    var manual = pop.querySelector('.ted-ui-toggle input'); if (manual && !manual.checked) { manual.click(); }
-    set('Название', 'Беспроводные наушники Studio 5 с шумоподавлением'); set('Цена', '12900'); set('Старая цена', '16900'); set('Ссылка', '/catalog/studio-5/');
-    pop.querySelector('.ted-ui-action--primary').click(); await fin();
+    // без каталога CMS окна нет: название и цены — поля прямо в карточке, курсор в названии (решение 28.11)
     var all = E.querySelectorAll('div.ted-product'); var el = all[all.length - 1];
+    expect(!ed.popover.isOpen, 'окна нет — поля в карточке');
+    expect(document.activeElement && document.activeElement.matches('.ted-ui-prodfield--name'), 'курсор в названии товара');
+    var set = function (label, val) { var i = el.querySelector('.ted-ui-prodfield[aria-label="' + label + '"]'); if (!i) return; i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('Название', 'Беспроводные наушники Studio 5 с шумоподавлением'); set('Цена', '12900'); set('Старая цена', '16900'); await fin();
     expect(el && !el.hasAttribute('data-tedui-empty'), 'товар заполнен');
     expect(/<div class="ted-product"><span class="ted-product__img"><\/span>/.test(ed.getInnerHTML()), 'на сайте — товар');
     expect(el.getBoundingClientRect().right <= E.getBoundingClientRect().right + 2, 'товар не шире колонки');
