@@ -218,4 +218,22 @@ foreach (ASSET_DIRS as $dir) {
 printf("dist/ted.js      %6.1f КБ\n", strlen($js) / 1024);
 printf("dist/ted.css     %6.1f КБ\n", strlen($css) / 1024);
 printf("dist/ted.vw.css  %6.1f КБ\n", filesize("$root/dist/ted.vw.css") / 1024);
+
+// сжатые копии (ted.min.js, ted.min.css, content.min.js) — node bin/minify.mjs, если установлен esbuild (npm install);
+// без него сжатые файлы не трогаем, а php bin/test.php скажет, если они отстали от сборки
+if (is_file("$root/node_modules/esbuild/package.json")) {
+    $minify = @proc_open(['node', "$root/bin/minify.mjs"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+    if (is_resource($minify)) {
+        $minOut = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        if (proc_close($minify) !== 0) {
+            fwrite(STDERR, "Сжатие (bin/minify.mjs) не прошло:\n$minOut");
+            exit(1);
+        }
+        echo $minOut;
+    } else {
+        echo "node не найден — сжатые файлы dist/*.min.* не обновлены\n";
+    }
+} else {
+    echo "esbuild не установлен (npm install) — сжатые файлы dist/*.min.* не обновлены\n";
+}
 echo "Готово: Ted $version\n";

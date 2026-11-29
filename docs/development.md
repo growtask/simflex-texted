@@ -4,14 +4,20 @@
 
 ## Для разработчиков
 
-Все инструменты — PHP-скрипты в `bin/`, одинаково на Windows, Linux и macOS (Node.js не нужен). Нужен PHP 8.4+,
-для тестов — ещё Chrome, Chromium или Edge (путь можно задать в `TED_BROWSER`).
+Все инструменты — PHP-скрипты в `bin/`, одинаково на Windows, Linux и macOS. Нужен PHP 8.4+,
+для тестов — ещё Chrome, Chromium или Edge (путь можно задать в `TED_BROWSER`). Node.js нужен только для сжатых
+файлов и урезанного шрифта (`npm install` ставит esbuild и subset-font; в пакет они не входят).
 
 **Сборка.** Список модулей, стилей и блоков — `bin/build.json`.
 
 ```
 php bin/build.php                      # dist/: ted.js, ted.css, ted.vw.css, content.js, fonts/, tiles/, icons/
+                                       #   + ted.min.js, ted.min.css, content.min.js, если установлен esbuild
+node bin/font-subset.mjs               # fonts/InterVariable-core.woff2 и unicode-range в resources/css/fonts.css
 ```
+
+Сжатые файлы и шрифт лежат в git: без Node сборка их не трогает, а `php bin/test.php` сообщит, если сжатые
+файлы отстали от `ted.js` (тогда `npm install` и снова `php bin/build.php`).
 
 **Автотесты:**
 
