@@ -268,3 +268,42 @@ group("Выделение после отмены", () => {
     ed.destroy();
   });
 });
+
+group('Выход из блока двойным Enter с клавиатуры (заказчик 30.11)', () => {
+  // Текст в конце блока, Enter, Enter — курсор в абзаце под блоком (решение 22.11: одна пустая строка выводит из блока).
+  // Колонки — три Enter (две пустые строки можно), отдельный тест в blocks/columns/containers.test.js.
+  const CASES = {
+    'цитата': ['<blockquote><p>цитата</p></blockquote><p>после</p>', 'blockquote > p'],
+    'список': ['<ul><li>пункт</li></ul><p>после</p>', 'li'],
+    'нумерованный список': ['<ol><li>пункт</li></ol><p>после</p>', 'li'],
+    'чек-лист': ['<ul class="ted-checklist"><li>пункт</li></ul><p>после</p>', 'li'],
+    'выноска': ['<blockquote class="ted-callout"><p><strong>Заголовок</strong></p><p>текст</p></blockquote><p>после</p>', 'blockquote > p:last-child'],
+    // аккордеон — как шаги: Enter, Enter в ответе — новый вопрос, Enter в пустом вопросе — выход (три Enter)
+    'аккордеон': ['<div class="ted-accordion"><details class="ted-accordion__item" open><summary class="ted-accordion__q">Вопрос</summary><div class="ted-accordion__body"><p>ответ</p></div></details></div><p>после</p>', '.ted-accordion__body > p', 3],
+    'вкладки': ['<div class="ted-tabs"><div class="ted-tabs__panel"><p class="ted-tabs__title">Один</p><div class="ted-tabs__body"><p>текст</p></div></div></div><p>после</p>', '.ted-tabs__body > p'],
+    'код': ['<pre><code>x = 1</code></pre><p>после</p>', 'pre > code'],
+  };
+  for (const [name, [html, sel, times = 2]] of Object.entries(CASES)) {
+    test(`${name}: текст и Enter ×${times} — курсор под блоком`, async () => {
+      const ed = make(html, {}, { width: 1000 });
+      try {
+        const field = ed.editable.querySelector(sel);
+        ok(field, 'поле найдено: ' + ed.getInnerHTML().slice(0, 120));
+        ed.focus();
+        const r = document.createRange(); r.selectNodeContents(field); r.collapse(false);
+        getSelection().removeAllRanges(); getSelection().addRange(r); ed.updateState();
+        const block = [...ed.editable.children].find((b) => b.contains(field));
+        for (let i = 0; i < times; i++) {
+          const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+          ed.editable.dispatchEvent(e);
+          if (!e.defaultPrevented) document.execCommand('insertParagraph');
+          await wait(10);
+        }
+        const a = getSelection().anchorNode;
+        const top = [...ed.editable.children].find((b) => b === a || b.contains(a));
+        ok(top && top !== block && !block.contains(a), `курсор вне блока, сейчас в: ${top ? top.outerHTML.slice(0, 80) : a && a.nodeName}`);
+        ok(top && top.previousElementSibling === block, 'сразу под блоком');
+      } finally { ed.destroy(); }
+    });
+  }
+});

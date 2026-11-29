@@ -437,7 +437,12 @@ export function convertBlocks(root, blocks, type) {
       // каждая строка — шаг: заголовок жирным (описание добавляется Shift+Enter)
       // пустой абзац → блок как в макете state=empty: четыре шага с заглушками
       if (lines.every((l) => !l.some((n) => (n.textContent || '').trim()))) {
-        created.push(emptyStepsBlock(doc));
+        // курсор (метки выделения) — в заголовок шага, а не в конец блока: иначе он вставал в описание (заказчик 30.11)
+        const steps = emptyStepsBlock(doc);
+        const title = steps.querySelector('li > strong');
+        const marks = lines.flat().flatMap((n) => (n.nodeType === 1 ? (n.hasAttribute('data-tedui-m') ? [n] : [...n.querySelectorAll('[data-tedui-m]')]) : []));
+        for (const m of marks.reverse()) title.insertBefore(m, title.firstChild);
+        created.push(steps);
       } else {
       const ol = doc.createElement('ol');
       ol.classList.add('ted-steps');

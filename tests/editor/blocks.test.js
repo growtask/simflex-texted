@@ -212,3 +212,56 @@ group("Ограничения вставки и оформление блоко�
     ok(!t('В-1 и 2026-11-22').includes('−'), t('В-1 и 2026-11-22'));
   });
 });
+
+group('Курсор в первом поле нового блока (заказчик 30.11)', () => {
+  // Блок с несколькими полями (шаги, чек-лист, выноска, аккордеон…) вставлен любым путём — курсор в первом поле с заглушкой,
+  // а не в последнем: «Стиль текста» (block:тип) на пустом абзаце и меню «/» / «Все блоки» / «+» (insertBlock — общий путь).
+  const caretIn = (ed) => { const s = getSelection(); return s.rangeCount ? s.getRangeAt(0).startContainer : null; };
+  // первое место для ввода в блоке: первый <br> или непустой текст вне нередактируемых частей (у шагов — заголовок)
+  const firstSpot = (block) => {
+    const w = document.createTreeWalker(block, NodeFilter.SHOW_ALL);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.nodeType === 1 && n.closest('[contenteditable="false"]')) continue;
+      if (n.nodeType === 1 && n.tagName === 'BR') return n.parentElement;
+      if (n.nodeType === 3 && n.data.replace(/\u200B/g, '').trim() && !n.parentElement.closest('[contenteditable="false"]')) return n.parentElement;
+    }
+    return null;
+  };
+  const check = (ed, how, type, bad) => {
+    const n = caretIn(ed);
+    if (n === ed.editable) { bad.push(`${how} ${type}: курсор между блоками, а не в поле блока`); return; }   // браузер покажет его в последнем поле
+    const top = n && [...ed.editable.children].find((b) => b.contains(n));
+    if (!top) return;
+    const first = firstSpot(top);
+    if (!first) return;
+    const el = n.nodeType === 1 ? n : n.parentElement;
+    if (!(first === el || first.contains(el) || el.contains(first) && el !== top)) bad.push(`${how} ${type}: курсор в <${el.tagName.toLowerCase()}>, а первое поле — <${first.tagName.toLowerCase()}>`);
+  };
+  test('«Стиль текста», «/», «Все блоки», «+»: курсор в первом поле (шаги — в заголовке шага)', async () => {
+    const { registeredBlocks } = await import('../../resources/js/core/registry.js');
+    const { styleTypes } = await import('../../resources/js/core/blocks.js');
+    const bad = [];
+    for (const t of styleTypes().map((x) => x.type)) {
+      const ed = make('<p><br></p>', {}, { width: 1000 });
+      try {
+        const p = ed.editable.querySelector('p'); ed.focus();
+        const r = document.createRange(); r.setStart(p, 0); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); ed.updateState();
+        ed.exec('block:' + t);
+        await wait(20);
+        check(ed, '«Стиль текста» →', t, bad);
+      } finally { ed.popover.close(); ed.destroy(); }
+    }
+    for (const d of registeredBlocks().filter((x) => x.create || x.text)) {
+      const ed = make('<p><br></p>', {}, { width: 1000 });
+      try {
+        const p = ed.editable.querySelector('p'); ed.focus();
+        const r = document.createRange(); r.setStart(p, 0); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); ed.updateState();
+        ed.insertBlock(d.type);
+        await wait(30);
+        if (ed.popover.isOpen && ed.popover.el.querySelector('input')) continue;   // блок с окном настроек (медиа, встраивание) — фокус в окне
+        check(ed, 'вставка (/, «Все блоки», +)', d.type, bad);
+      } finally { ed.popover.close(); ed.destroy(); }
+    }
+    eq(bad.join('\n'), '');
+  });
+});

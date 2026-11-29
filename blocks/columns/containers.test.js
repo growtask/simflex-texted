@@ -100,3 +100,34 @@ group("Навигация и перенос в контейнерах", () => {
     ed.destroy();
   });
 });
+
+group('Колонки: выход Enter с клавиатуры (заказчик 30.11)', () => {
+  const press = (ed, k) => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }); ed.editable.dispatchEvent(e); return e; };
+  const end = (ed, el) => { ed.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); ed.updateState(); };
+  const COLS = '<div class="ted-columns ted-columns--2"><div class="ted-columns__col"><p>Лево</p></div><div class="ted-columns__col"><p>Право</p></div></div><p>после</p>';
+  test('первая колонка: текст, Enter, Enter, Enter — курсор в начале второй колонки, пустые строки убраны', () => {
+    const ed = make(COLS, {}, { width: 1000 });
+    try {
+      const [c1, c2] = ed.editable.querySelectorAll('.ted-columns__col');
+      end(ed, c1.querySelector('p'));
+      press(ed, 'Enter'); press(ed, 'Enter');
+      eq(c1.children.length, 3, 'две пустые строки поставить можно');
+      press(ed, 'Enter');
+      eq(c1.children.length, 1, 'пустые строки убраны: ' + c1.innerHTML);
+      const a = getSelection().anchorNode;
+      ok(c2.contains(a), 'курсор во второй колонке');
+      eq(getSelection().getRangeAt(0).startOffset, 0, 'в начале');
+    } finally { ed.destroy(); }
+  });
+  test('последняя колонка: текст, Enter, Enter, Enter — новый абзац под колонками', () => {
+    const ed = make(COLS, {}, { width: 1000 });
+    try {
+      const c2 = ed.editable.querySelectorAll('.ted-columns__col')[1];
+      end(ed, c2.querySelector('p'));
+      press(ed, 'Enter'); press(ed, 'Enter'); press(ed, 'Enter');
+      eq(c2.children.length, 1);
+      const after = ed.editable.querySelector('.ted-columns').nextElementSibling;
+      ok(after.contains(getSelection().anchorNode) || getSelection().anchorNode === after, 'курсор под колонками');
+    } finally { ed.destroy(); }
+  });
+});
