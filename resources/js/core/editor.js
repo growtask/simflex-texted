@@ -117,7 +117,11 @@ export class Editor {
     // открытие: панель и блоки появляются по очереди сверху вниз (motion.css → .is-appearing), без сдвигов раскладки
     if (this.options.appear !== false) {
       this.ui.classList.add('is-appearing');
-      setTimeout(() => this.ui.classList.remove('is-appearing'), 1000);
+      this.markAppear();
+      setTimeout(() => {
+        this.ui.classList.remove('is-appearing');
+        for (const el of this.editable.querySelectorAll(':scope > [data-tedui-appear]')) el.removeAttribute('data-tedui-appear');
+      }, 1000);
     }
     this.updateState();
     if (this.options.autosave) this.restoreDraft();
@@ -317,6 +321,13 @@ export class Editor {
     }), 0);
   }
 
+  /** Очередь появления (motion.css): метка у первых 16 блоков, а не :nth-child — тот замедлял вставку блоков в длинной
+   *  статье (29.11). Ставится при открытии и при загрузке текста, пока идёт появление (сайт texted грузит текст после create). */
+  markAppear() {
+    if (!this.ui.classList.contains('is-appearing')) return;
+    Array.from(this.editable.children).slice(0, 16).forEach((el, i) => el.setAttribute('data-tedui-appear', String(i + 1)));
+  }
+
   setHTML(html, { silent = false, undoable = false } = {}) {
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
@@ -327,6 +338,7 @@ export class Editor {
       this.editable.appendChild(emptyBlock(document, 'p'));
     }
     normalizeRoot(this.editable);
+    this.markAppear();
     this.seenBlocks = new WeakSet(this.editable.children);   // загруженные блоки — не «новые» для revealCaret
     if (!undoable) this.history.reset();
     this.refreshBlockUis();

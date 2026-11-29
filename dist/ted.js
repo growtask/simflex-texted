@@ -1,4 +1,4 @@
-/*! Ted 1.1.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 08:19 */
+/*! Ted 1.1.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 08:32 */
 (function () {
 'use strict';
 
@@ -2146,10 +2146,36 @@ class History {
     return true;
   }
 
+  /**
+   * Снимок → документ. Меняются только блоки между общим началом и общим концом (29.11): раньше заменялось всё
+   * содержимое, и браузер заново считал стили всех блоков — отмена на статье из 1000 блоков шла ~300 мс; заодно не
+   * перезагружаются картинки и не теряются обёртки медиа у блоков, которых отмена не касается.
+   */
   apply(snap) {
-    this.root.innerHTML = snap.html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = snap.html;
+    const next = Array.from(tpl.content.childNodes);
+    const cur = Array.from(this.root.childNodes);
+    const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType === 1 ? this.cleanHtml(a) === b.outerHTML : a.nodeValue === b.nodeValue);
+    let head = 0;
+    while (head < cur.length && head < next.length && same(cur[head], next[head])) head += 1;
+    let tail = 0;
+    while (tail < cur.length - head && tail < next.length - head && same(cur[cur.length - 1 - tail], next[next.length - 1 - tail])) tail += 1;
+    const anchor = cur[cur.length - tail] || null;
+    for (const node of cur.slice(head, cur.length - tail)) node.remove();
+    for (const node of next.slice(head, next.length - tail)) this.root.insertBefore(node, anchor);
     restoreSelection(this.root, snap.sel);
     if (this.onRestore) this.onRestore();
+  }
+
+  /** HTML блока верхнего уровня так, как его записывает snapshot(): без панелей медиа, служебных полей и атрибутов. */
+  cleanHtml(el) {
+    let node = el;
+    if (el.querySelector('[data-tedui-media-panel], [data-tedui-m]') || el.matches(wrapSelector())) {
+      node = el.cloneNode(true);
+      node.querySelectorAll('[data-tedui-media-panel], [data-tedui-m]').forEach((n) => n.remove());
+    }
+    return node.outerHTML.replace(UI_ATTRS, '');
   }
 }
 
@@ -15248,7 +15274,11 @@ class Editor {
     // открытие: панель и блоки появляются по очереди сверху вниз (motion.css → .is-appearing), без сдвигов раскладки
     if (this.options.appear !== false) {
       this.ui.classList.add('is-appearing');
-      setTimeout(() => this.ui.classList.remove('is-appearing'), 1000);
+      this.markAppear();
+      setTimeout(() => {
+        this.ui.classList.remove('is-appearing');
+        for (const el of this.editable.querySelectorAll(':scope > [data-tedui-appear]')) el.removeAttribute('data-tedui-appear');
+      }, 1000);
     }
     this.updateState();
     if (this.options.autosave) this.restoreDraft();
@@ -15448,6 +15478,13 @@ class Editor {
     }), 0);
   }
 
+  /** Очередь появления (motion.css): метка у первых 16 блоков, а не :nth-child — тот замедлял вставку блоков в длинной
+   *  статье (29.11). Ставится при открытии и при загрузке текста, пока идёт появление (сайт texted грузит текст после create). */
+  markAppear() {
+    if (!this.ui.classList.contains('is-appearing')) return;
+    Array.from(this.editable.children).slice(0, 16).forEach((el, i) => el.setAttribute('data-tedui-appear', String(i + 1)));
+  }
+
   setHTML(html, { silent = false, undoable = false } = {}) {
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
@@ -15458,6 +15495,7 @@ class Editor {
       this.editable.appendChild(emptyBlock(document, 'p'));
     }
     normalizeRoot(this.editable);
+    this.markAppear();
     this.seenBlocks = new WeakSet(this.editable.children);   // загруженные блоки — не «новые» для revealCaret
     if (!undoable) this.history.reset();
     this.refreshBlockUis();
