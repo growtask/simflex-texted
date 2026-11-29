@@ -1,4 +1,4 @@
-/*! Ted 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 17:20 */
+/*! Ted 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 18:15 */
 (function () {
 'use strict';
 
@@ -752,6 +752,8 @@ function cleanAttributes(el, tag) {
       continue;
     }
     if (name === 'id') { if (!ID_PATTERN.test(value)) el.removeAttribute(attr.name); continue; }
+    // направление письма (29.11): у любого тега, только auto / rtl / ltr — абзац на иврите или арабском, статья справа налево
+    if (name === 'dir') { if (!/^(?:auto|rtl|ltr)$/.test(value)) el.removeAttribute(attr.name); continue; }
     if (!allowed.includes(name)) { el.removeAttribute(attr.name); continue; }
     if (ALLOW_URL_ATTRS.includes(name)) {
       const kind = name === 'href' ? 'link' : (name === 'src' && (tag === 'img' || (tag === 'source' && el.parentElement && el.parentElement.tagName === 'PICTURE'))) ? 'image' : 'media';
@@ -1505,7 +1507,7 @@ function tidySteps(list, doc) {
 }
 
 function cleanListItem(node, doc) {
-  const li = doc.createElement('li');
+  const li = keepDir(doc.createElement('li'), node);
   for (const cls of ['ted-checked', 'ted-pros', 'ted-cons']) {
     if (node.classList && node.classList.contains(cls)) li.classList.add(cls);
   }
@@ -1698,7 +1700,15 @@ function applyCodeMeta(pre, lang, nums) {
   if (nums) pre.removeAttribute('data-nonums'); else pre.setAttribute('data-nonums', '');
 }
 
+/** Направление письма (29.11): dir="auto" / "rtl" / "ltr" переносится в очищенный блок (абзац на иврите, статья справа налево). */
+function keepDir(el, src) {
+  const dir = src.getAttribute && src.getAttribute('dir');
+  if (dir === 'auto' || dir === 'rtl' || dir === 'ltr') el.setAttribute('dir', dir);
+  return el;
+}
+
 function withAlign(el, src) {
+  keepDir(el, src);
   const align = (src.style && src.style.textAlign) || src.getAttribute('align') || '';
   let cls = '';
   let bg = '';
@@ -1856,10 +1866,11 @@ function serializeBlocks(frag) {
 
 function serializeList(list, indent) {
   const tag = list.tagName.toLowerCase();
-  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '');
+  const dirOf = (el) => (/^(?:auto|rtl|ltr)$/.test(el.getAttribute('dir') || '') ? ` dir="${el.getAttribute('dir')}"` : '');   // направление письма (29.11)
+  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '') + dirOf(list);
   const items = [];
   for (const li of list.children) {
-    const liCls = li.className ? ` class="${li.className}"` : '';
+    const liCls = (li.className ? ` class="${li.className}"` : '') + dirOf(li);
     let inline = '';
     const nested = [];
     for (const c of li.childNodes) {
@@ -4184,6 +4195,36 @@ function splitCodeLines(code, doc) {
  * Порядок после набора буквы в обычном абзаце или заголовке: только этот блок, а не вся статья (на 300 блоках полный
  * проход — ~4,5 мс на символ, 28.11). Возвращает false, если короткого пути нет — тогда нужен normalizeRoot.
  */
+// Письмо справа налево (29.11, «само по тексту»): блок с ивритом, арабским, персидским получает dir="auto" — браузер
+// сам берёт направление по первой сильной букве (абзац на иврите — справа, русский — как был). Без таких букв атрибута нет:
+// у русских и английских статей HTML не меняется. dir="rtl" / "ltr", поставленные вручную или опцией, не трогаем.
+const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFE]/;   // иврит, арабский, сирийский, тана и их формы
+const DIR_TARGETS = ':scope > :is(p, h2, h3, h4, h5, h6, blockquote, ul, ol, figure), li, td, th, summary, dt, dd, figcaption, blockquote > p';
+
+/**
+ * dir у блока с буквами письма справа налево; у остальных снимаем. Цитата и список: dir="auto" у них не смотрит в абзацы
+ * и пункты со своим dir, поэтому направление считаем сами по первой букве текста: иврит или арабский первым — dir="rtl"
+ * (линия цитаты и маркеры списка — справа), иначе атрибута нет.
+ */
+function markDirection(el) {
+  const dir = el.getAttribute('dir');
+  if (/^(BLOCKQUOTE|UL|OL|FIGURE)$/.test(el.tagName)) {   // FIGURE — таблица: столбцы справа налево
+    const first = /\p{L}/u.exec(el.textContent);
+    const rtl = !!first && RTL_CHARS.test(first[0]);
+    if (rtl && dir !== 'rtl') el.setAttribute('dir', 'rtl');
+    else if (!rtl && dir) el.removeAttribute('dir');
+    return;
+  }
+  const rtl = RTL_CHARS.test(el.textContent);
+  if (rtl && !dir) el.setAttribute('dir', 'auto');
+  else if (!rtl && dir === 'auto') el.removeAttribute('dir');
+}
+
+function markDirections(root) {
+  if (!RTL_CHARS.test(root.textContent) && !root.querySelector('[dir="auto"], :scope > :is(blockquote, ul, ol, figure)[dir]')) return;   // обычная статья — без прохода
+  for (const el of root.querySelectorAll(DIR_TARGETS)) if (!el.closest('.ted-ui-raw, pre, [contenteditable="false"]')) markDirection(el);
+}
+
 function normalizeTyped(root, block) {
   if (!block || block.parentNode !== root || !/^(P|H[2-6])$/.test(block.tagName) || block.classList.contains('ted-ui-raw')) return false;
   if (defOf(block) && defOf(block).normalize) return false;
@@ -4198,6 +4239,7 @@ function normalizeTyped(root, block) {
   for (const el of Array.from(block.querySelectorAll('[style]'))) if (!el.closest('[contenteditable="false"]')) el.removeAttribute('style');
   if (block.hasAttribute('style')) block.removeAttribute('style');
   if (!block.firstChild) block.appendChild(root.ownerDocument.createElement('br'));
+  markDirection(block);
   return true;
 }
 
@@ -4277,6 +4319,8 @@ function normalizeRoot(root) {
     el.removeAttribute('style');
     changed = true;
   }
+
+  markDirections(root);
 
   // пустые блоки должны содержать <br>, чтобы в них можно было поставить курсор
   for (const el of root.querySelectorAll(':scope > p, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > pre, li, blockquote > p')) {
@@ -8823,6 +8867,9 @@ function cleanTableNode(node, doc, cleanInline, idOk) {
   // цвет текста и фон (меню «Цвет», 1.0.4)
   if (ours) for (const c of node.classList) if (/^ted-(tc|bg)-(gray|color1|color2|error|alert|success)$/.test(c) && c !== 'ted-tc-gray') fig.classList.add(c);
   if (idOk && idOk(node.id)) fig.id = node.id;
+  // направление письма (29.11): таблица на иврите или арабском — столбцы справа налево, ячейки — по своему тексту
+  const dirOk = (el) => /^(?:auto|rtl|ltr)$/.test((el && el.getAttribute('dir')) || '');
+  if (dirOk(node)) fig.setAttribute('dir', node.getAttribute('dir'));
   const wrap = doc.createElement('div');
   wrap.className = 'ted-table__wrap';
   const out = doc.createElement('table');
@@ -8841,6 +8888,7 @@ function cleanTableNode(node, doc, cleanInline, idOk) {
         // формула ячейки (этап 6.1б): только допустимые знаки, иначе отбрасывается — на сайте остаётся число
         const f = from.getAttribute('data-formula');
         if (f && formulaAllowed(f)) cell.setAttribute('data-formula', f);
+        if (dirOk(from)) cell.setAttribute('dir', from.getAttribute('dir'));
       }
       tr.appendChild(cell);
     }
@@ -14378,7 +14426,7 @@ class FramePreview {
 ${links}
 <style>${this.pageCss()}</style>
 </head><body>
-<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}">
+<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}"${this.editor.options.dir ? ` dir="${this.editor.options.dir}"` : ''}>
 ${innerHTML}${empty}
 </div></div>
 </body></html>`;
@@ -14476,6 +14524,7 @@ class InlineView {
 
   render(innerHTML) {
     this.content.innerHTML = innerHTML;
+    if (this.editor.options.dir) this.content.setAttribute('dir', this.editor.options.dir); else this.content.removeAttribute('dir');   // статья справа налево (29.11)
     globalThis.TedContent?.mount(this.content);
   }
 
@@ -14883,6 +14932,7 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
   presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
   autosave: false,        // true или строка-ключ: черновик в localStorage, восстанавливается после перезагрузки, пока не сохранён
@@ -14930,6 +14980,7 @@ class Editor {
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
     this.setTheme(this.options.theme);
+    this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
       const key = this.draftKey() || `${location.pathname}#${this.target.id || this.target.getAttribute('name') || ''}`;
@@ -15150,6 +15201,9 @@ class Editor {
   }
 
   setHTML(html, { silent = false, undoable = false } = {}) {
+    // статья, сохранённая справа налево (<div class="ted-content" dir="rtl">), так и открывается, если опция dir не задана (29.11)
+    const wrapDir = /^\s*<div class="ted-content"[^>]*\sdir="(rtl|ltr)"/.exec(html || '');
+    if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
     const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
@@ -15206,6 +15260,12 @@ class Editor {
   }
 
   /** Итоговый HTML для сохранения. */
+  /** Направление письма всей статьи (29.11): 'rtl' — справа налево, 'ltr' или null — как обычно (блоки — по тексту). */
+  setDir(dir) {
+    this.options.dir = dir === 'rtl' || dir === 'ltr' ? dir : null;
+    if (this.options.dir) this.editable.setAttribute('dir', this.options.dir); else this.editable.removeAttribute('dir');   // просмотр берёт из опции при показе
+  }
+
   getHTML() {
     const inner = this.getInnerHTML();
     if (!inner) return '';
@@ -15215,6 +15275,7 @@ class Editor {
       const s = this.getStats();
       attrs = ` data-words="${s.words}" data-chars="${s.chars}" data-minutes="${s.minutes}" data-blocks="${s.blocks}"`;
     }
+    if (this.options.dir === 'rtl' || this.options.dir === 'ltr') attrs = ` dir="${this.options.dir}"${attrs}`;   // статья справа налево (29.11)
     return `<div class="ted-content"${attrs}>\n${inner}\n</div>`;
   }
 
@@ -16922,7 +16983,9 @@ class Editor {
   }
 
   onKeyDown(e) {
-    if (e.isComposing || this.composing) return;
+    // ввод через IME (китайский, японский, корейский): клавиши во время набора иероглифа — его, не редактора. Safari шлёт
+    // Enter подтверждения уже после compositionend, но с keyCode 229 (29.11)
+    if (e.isComposing || this.composing || e.keyCode === 229) return;
     // таблица: Enter (перенос / двойной — выход), Tab, ↑ ↓ между строками, края ячеек
     if (!e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKeyFirst && u.onKeyFirst(e))) return;   // ячейки таблицы
     if (['Enter', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKey && u.onKey(e))) return;

@@ -121,5 +121,6 @@
  "<figure class=\"ted-iframe\"><iframe src=\"https://forms.example.com/\" srcdoc=\"<script>alert(1)</script>\" sandbox=\"allow-top-navigation\"></iframe></figure>",
  "<div class=\"ted-button\"><a class=\"ted-button__btn\" href=\"&#106;avascript:alert(1)\">Купить</a></div>",
  "<div class=\"ted-embed\"><span class=\"ted-embed__img\"><img src=\"javascript:alert(1)\" alt=\"\"></span><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"data:text/html,x\">Открыть</a></div></div>",
- "<div class=\"ted-product\"><p class=\"ted-product__name\">Товар</p><a class=\"ted-product__btn\" href=\"vbscript:msgbox(1)\">Купить</a></div>"
+ "<div class=\"ted-product\"><p class=\"ted-product__name\">Товар</p><a class=\"ted-product__btn\" href=\"vbscript:msgbox(1)\">Купить</a></div>",
+ "<p dir=\"rtl\" onclick=\"alert(1)\">שלום</p><p dir=\"javascript:alert(1)\">x</p><h2 dir=\"auto\">مرحبا</h2><div class=\"ted-content\" dir=\"rtl\"><p dir=\"ltr \">y</p></div>"
 ]

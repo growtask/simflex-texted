@@ -39,15 +39,15 @@
   margin-bottom: calc(var(--ted-gap) * var(--ted-u));
   border-radius: var(--ted-r-l);
 }
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"] { padding-left: calc((var(--ted-list-pad) + 20) * var(--ted-u)); }
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"]:is(.ted-align-center, .ted-align-right) { padding-left: calc(20 * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"] { padding-inline-start: calc((var(--ted-list-pad) + 20) * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"]:is(.ted-align-center, .ted-align-right) { padding-inline-start: calc(20 * var(--ted-u)); }
 
 /* Цитата с цветным фоном: линия вписана внутрь плашки (отступ 20 от краёв плашки, как у текста), а не прижата к её краю */
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout) { padding-left: calc((20 + var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout) { padding-inline-start: calc((20 + var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u)); }
 :is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout)::before {
   top: calc(20 * var(--ted-u));
   bottom: calc(20 * var(--ted-u));
-  left: calc(20 * var(--ted-u));
+  inset-inline-start: calc(20 * var(--ted-u));
 }
 
 /* Подложка под фрагментом текста — как у кода */

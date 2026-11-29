@@ -93,7 +93,7 @@ export class FramePreview {
 ${links}
 <style>${this.pageCss()}</style>
 </head><body>
-<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}">
+<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}"${this.editor.options.dir ? ` dir="${this.editor.options.dir}"` : ''}>
 ${innerHTML}${empty}
 </div></div>
 </body></html>`;
@@ -191,6 +191,7 @@ export class InlineView {
 
   render(innerHTML) {
     this.content.innerHTML = innerHTML;
+    if (this.editor.options.dir) this.content.setAttribute('dir', this.editor.options.dir); else this.content.removeAttribute('dir');   // статья справа налево (29.11)
     globalThis.TedContent?.mount(this.content);
   }
 

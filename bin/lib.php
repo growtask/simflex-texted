@@ -193,7 +193,7 @@ function removeTempDir(string $dir, string $prefix): void
  * DOM страницы после выполнения скриптов: браузер без окна (--dump-dom), время страницы ускорено
  * (virtual-time-budget — тесты, которые ждут анимации, идут быстро)
  */
-function dumpDom(string $browser, string $url, int $budget = 900000, string $windowSize = '1200,900'): string
+function dumpDom(string $browser, string $url, int $budget = 900000, string $windowSize = '1200,900', ?int $limit = null): string
 {
     $profile = makeTempDir('ted-browser-');
     try {
@@ -212,7 +212,7 @@ function dumpDom(string $browser, string $url, int $budget = 900000, string $win
         if (!is_resource($process)) {
             throw new \RuntimeException('Не удалось запустить браузер: ' . $browser);
         }
-        $limit = (int) (getenv('TED_BROWSER_TIMEOUT') ?: 600);
+        $limit ??= (int) (getenv('TED_BROWSER_TIMEOUT') ?: 600);
         $deadline = microtime(true) + $limit;
         while (proc_get_status($process)['running']) {
             if (microtime(true) > $deadline) {
