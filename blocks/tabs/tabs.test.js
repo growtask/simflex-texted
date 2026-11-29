@@ -199,3 +199,24 @@ group('Вкладки: точки подключения реестра', () => 
     ed.destroy();
   });
 });
+
+group('Вкладки: переход с клавиатуры (заказчик 30.11)', () => {
+  test('Tab в содержимом — к названию следующей вкладки (она становится видна); Shift+Tab — к названию своей; Tab в пункте списка — вложение', () => {
+    const ed = make(T3);
+    try {
+      caret(ed, bodies(ed)[0].querySelector('p'));
+      ok(key(ed, 'Tab'), 'Tab обработан');
+      ok(titles(ed)[1].contains(getSelection().anchorNode) || getSelection().anchorNode === titles(ed)[1], 'курсор в названии второй вкладки');
+      ok(bodies(ed)[1].hasAttribute('data-tedui-active') && !bodies(ed)[0].hasAttribute('data-tedui-active'), 'видна вторая');
+      ok(key(ed, 'Enter'), 'Enter из названия — в содержимое');
+      ok(bodies(ed)[1].contains(getSelection().anchorNode), 'курсор в содержимом второй');
+      ok(key(ed, 'Tab', { shiftKey: true }), 'Shift+Tab обработан');
+      ok(titles(ed)[1].contains(getSelection().anchorNode) || getSelection().anchorNode === titles(ed)[1], 'к названию своей вкладки');
+      bodies(ed)[2].innerHTML = '<ul><li>раз</li><li>два</li></ul>';
+      ed.tabs.activate(ed.editable.querySelector('.ted-tabs'), bodies(ed)[2].getAttribute('data-tedui-key'));
+      caret(ed, bodies(ed)[2].querySelectorAll('li')[1]);
+      key(ed, 'Tab');
+      ok(bodies(ed)[2].contains(getSelection().anchorNode), 'Tab в списке — не переход между вкладками');
+    } finally { ed.destroy(); }
+  });
+});

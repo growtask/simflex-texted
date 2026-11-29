@@ -116,13 +116,15 @@ export class ColumnsUI {
     return true;
   }
 
-  /** Enter в пустой строке в конце последней колонки, когда строкой выше тоже пусто: обе пустые строки убираются,
-   *  курсор — в новый абзац под колонками (две пустые строки подряд в колонке поставить можно, третья — выход). */
+  /** Enter в пустой строке в конце колонки, когда строкой выше тоже пусто: обе пустые строки убираются; из последней
+   *  колонки курсор уходит в новый абзац под колонками, из остальных — в начало следующей колонки (заказчик 30.11: из первой
+   *  колонки выйти было нельзя). Две пустые строки подряд в колонке поставить можно, Enter в третьей — выход. */
   onEnter(e) {
     const at = this.caretCol();
     if (!at || !at.block) return false;
     const cols = [...at.col.parentNode.querySelectorAll(':scope > .ted-columns__col')];
-    if (at.col !== cols[cols.length - 1] || at.block !== at.col.lastElementChild) return false;
+    if (at.block !== at.col.lastElementChild) return false;
+    const next = cols[cols.indexOf(at.col) + 1];
     const prev = at.block.previousElementSibling;
     if (at.block.tagName !== 'P' || !isEmptyBlock(at.block) || !prev || prev.tagName !== 'P' || !isEmptyBlock(prev)) return false;
     e.preventDefault();
@@ -131,6 +133,12 @@ export class ColumnsUI {
     at.block.remove();
     prev.remove();
     if (!at.col.firstElementChild) { const p = document.createElement('p'); p.appendChild(document.createElement('br')); at.col.appendChild(p); }
+    if (next) {
+      const target = next.firstElementChild || next;
+      placeCaret(target, false);   // в начало следующей колонки
+      ed.afterChange({ immediate: true, focus: target });
+      return true;
+    }
     const out = document.createElement('p');
     out.appendChild(document.createElement('br'));
     at.col.parentNode.after(out);
