@@ -36,6 +36,7 @@ function getPhpChecks(): array
         'styles' => [['PHP: сжатые файлы dist/*.min.* и урезанный шрифт Inter:', 'tests/php/test-min.php']],
         'security' => [
             ['PHP: серверная очистка HTML (векторы XSS, адреса, белый список):', 'tests/php/test-sanitize.php'],
+            ['PHP: очистка из консоли для серверов не на PHP (bin/clean.php):', 'tests/php/test-clean-cli.php'],
             ['PHP: запросы сервера наружу (внутренние адреса, закрепление IP):', 'tests/php/test-opengraph.php'],
             ['PHP: загрузка и лимит частоты:', 'tests/php/test-security.php'],
             ['PHP: файловый менеджер в демо (пакет simflex-file-manager, пути, выход из корня):', 'tests/php/test-fm-demo.php'],

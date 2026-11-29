@@ -102,6 +102,16 @@ export class Toolbar {
     };
 
     this.el = h('div', { class: 'ted-ui-toolbar', role: 'toolbar', 'aria-label': 'Панель редактора' });
+    // шаблон ARIA toolbar (доступность, 29.11): ← → Home End — между видимыми кнопками шапки; Tab, как и раньше, — по ним же
+    this.el.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const list = Array.from(this.el.querySelectorAll(':scope > button')).filter((b) => !b.hidden && !b.disabled && b.offsetParent !== null);
+      const i = list.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+      list[n].focus();
+    });
     this.variant = null;
     // кнопки не помещаются → горизонтальная прокрутка с тонкой полосой
     this.ro = new ResizeObserver(() => this.checkScroll());
