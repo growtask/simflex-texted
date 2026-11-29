@@ -1,0 +1,12 @@
+import './typography.test.js';
+import './lifecycle.test.js';
+import './toolbar.test.js';
+import './notifications.test.js';
+import './keyboard.test.js';
+import './blocks.test.js';
+import './layout.test.js';
+import './import-export.test.js';
+import './files.test.js';
+import './localization.test.js';
+import './accessibility.test.js';
+import './paragraph-flow.test.js';

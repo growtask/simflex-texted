@@ -14,8 +14,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-// Этап 1 (MODULAR_PLAN.md): настройки сервера (ted.config.php), папка файлов вне пакета, удаление только внутри папки,
-// в браузер — только безопасная часть настроек. Запуск: php php/test-config.php (код выхода 0 / 1).
+// настройки сервера (ted.config.php), папка файлов вне пакета, удаление только внутри папки,
+// в браузер — только безопасная часть настроек. Запуск: php tests/php/test-config.php (код выхода 0 / 1).
 
 $failures = [];
 $checks = 0;
@@ -117,6 +117,18 @@ if (function_exists('symlink') && @symlink($outside, $page . DIRECTORY_SEPARATOR
 }
 $throws(fn() => $storage->deleteFiles('/../etc/', ['/media/files/images/x.webp']), 'путь страницы с «..»');
 $throws(fn() => $storage->deleteFiles('company', []), 'путь страницы не с /');
+
+$prefix = '/media/files/images/company/';
+$obsolete = $put($page . DIRECTORY_SEPARATOR . 'obsolete.webp');
+$kept = $put($page . DIRECTORY_SEPARATOR . 'kept.webp');
+$removed = $storage->removeUnused(
+    '/company/',
+    [$prefix . 'obsolete.webp', $prefix . 'kept.webp', $prefix . 'photo-2.webp'],
+    [$prefix . 'kept.webp'],
+    fn(string $url): bool => $url === $prefix . 'photo-2.webp',
+);
+$ok($removed === 1 && !is_file($obsolete), 'removeUnused удаляет только исчезнувший файл');
+$ok(is_file($kept) && is_file($mine2), 'removeUnused сохраняет ссылки текущего и другого документа');
 
 // --- очистка: сайты блока «iFrame» из настроек ---
 $frame = static fn(string $src): string => '<figure class="ted-iframe"><iframe src="' . $src . '" height="300" title="Фрейм"></iframe></figure>';

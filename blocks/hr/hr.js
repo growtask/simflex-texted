@@ -1,4 +1,4 @@
-// Блок «Разделитель» (линия, макет block-line / Layout/line) — первый блок, перенесённый в папку (этап 5 MODULAR_PLAN.md).
+// Блок «Разделитель» (линия, макет block-line / Layout/line).
 // Сайт и правка: <hr>. Без текста: выделяется целиком, панель «line», нет «Превратить в…», рамка — обводкой.
 // Вставка: меню «/», «Все блоки», Markdown «---» + Enter, Ctrl+Shift+−. В наборе без линии — исчезает (block.json → degrade: drop).
 import HR_BLOCK from './block.json' with { type: 'json' };

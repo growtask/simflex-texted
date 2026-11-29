@@ -125,7 +125,7 @@ function blockDocRows(array $d): string
         $rows[] = ['Текстовый блок', 'да (правку ведёт текстовый движок ядра)'];
     }
     if (!empty($d['core'])) {
-        $rows[] = ['Правку ведёт ядро', implode(', ', array_map($code, $d['core']))];
+        $rows[] = ['Использование в ядре', implode(', ', array_map($code, $d['core']))];
     }
     $rows[] = ['Название', $d['title'] ?? ''];
     if (!empty($d['menu'])) {

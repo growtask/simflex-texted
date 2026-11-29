@@ -23,7 +23,7 @@ node bin/font-subset.mjs               # fonts/InterVariable-core.woff2 и unico
 
 ```
 php bin/test.php                       # сборка, все наборы tests/run.html и PHP-проверки — после каждой правки
-php bin/test.php --full                # + dist/ в git = сборка из исходников, загрузка файлов на демо-сервере
+php bin/test.php --full                # + сверка dist/ и проверка конвертации при наличии ffmpeg
 php bin/test.php --suite=blocks        # один набор
 php bin/test.php --only="слово"        # только тесты с этим словом в названии
 ```
@@ -65,5 +65,5 @@ tests/                 наборы tests/run.html, PHP-проверки tests/p
 
 ## Браузеры
 
-Автотесты (`tests/run.html`, 8 наборов, 576 тестов) проходят в Chrome, Edge и WebKit (движок Safari). Если гоняете их через Playwright в Chromium или Edge, включите полосы прокрутки (`ignoreDefaultArgs: ['--hide-scrollbars']`): по умолчанию он их прячет, и тесты полос прокрутки падают. Firefox автотестами не проверен: сборку Firefox от Playwright на машине разработки блокирует защита Windows — проверяйте вручную.
+Автотесты (`tests/run.html`, наборы из bin/test.php) проходят в Chrome, Edge и WebKit (движок Safari). Если гоняете их через Playwright в Chromium или Edge, включите полосы прокрутки (`ignoreDefaultArgs: ['--hide-scrollbars']`): по умолчанию он их прячет, и тесты полос прокрутки падают. Firefox автотестами не проверен: сборку Firefox от Playwright на машине разработки блокирует защита Windows — проверяйте вручную.
 Подсветка кода в правке использует CSS Custom Highlight API (Chrome и Edge 105+, Safari 17.2+, Firefox 140+): в других браузерах код в правке без цветов, а сохранённый HTML цветной везде — цвета лежат в самой разметке.

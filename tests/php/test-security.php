@@ -13,8 +13,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-// Безопасность на сервере (этап 3 MODULAR_PLAN.md): php ted/php/test-security.php — код выхода 0, если всё в порядке.
-// Ссылки и белый список — php/test-sanitize.php; внешние запросы — php/test-opengraph.php; здесь — загрузка и лимит частоты.
+// Безопасность на сервере: php tests/php/test-security.php — код выхода 0, если всё в порядке.
+// Ссылки и белый список — tests/php/test-sanitize.php; внешние запросы — tests/php/test-opengraph.php; здесь — загрузка и лимит частоты.
 
 $fails = [];
 $count = 0;
@@ -48,6 +48,34 @@ try {
     $ok((new RateLimit(0, $tmp, 'tester'))->hit('upload', $t + 61), '0 — без лимита');
     $files = glob($tmp . DIRECTORY_SEPARATOR . '*.json') ?: [];
     $ok($files && !array_filter($files, static fn($f) => str_contains($f, 'tester') || str_contains($f, 'upload')), 'имена файлов счётчиков не раскрывают, кто и что');
+
+    // Ключ запроса CMS с открытой сессией и запроса без сессии.
+    $_SERVER['REMOTE_ADDR'] = '192.0.2.8';
+    $ok(RateLimit::getClientKey() === '192.0.2.8|', 'клиент без сессии определяется по IP');
+    $session = 'ted-audit-' . bin2hex(random_bytes(8));
+    $savePath = ini_get('session.save_path');
+    session_save_path($tmp);
+    session_id($session);
+    try {
+        if (session_start(['use_cookies' => 0, 'cache_limiter' => ''])) {
+            $ok(RateLimit::getClientKey() === '192.0.2.8|' . $session, 'открытая сессия входит в ключ клиента');
+            $client = new RateLimit(1, $tmp, RateLimit::getClientKey());
+            $ok($client->hit('client', $t), 'первый запрос сессии засчитан');
+            session_write_close();
+            if (session_start(['use_cookies' => 0, 'cache_limiter' => ''])) {
+                $next = new RateLimit(1, $tmp, RateLimit::getClientKey());
+                $ok(!$next->hit('client', $t + 1), 'после повторного открытия сессии счётчик сохраняется');
+                session_destroy();
+            } else {
+                $ok(false, 'не удалось повторно открыть тестовую сессию');
+            }
+        } else {
+            $ok(false, 'не удалось открыть тестовую сессию');
+        }
+    } finally {
+        session_id('');
+        session_save_path($savePath);
+    }
 
     // --- настройка rate ---
     $c = Config::fromArray([]);
