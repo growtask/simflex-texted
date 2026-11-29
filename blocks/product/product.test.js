@@ -110,7 +110,7 @@ group('Товар: сайт и вид', () => {
   });
 
   test('content.js: «В корзину» шлёт ted:add-to-cart с id; preventDefault у CMS отменяет переход', () => {
-    if (!window.TedContent) return;
+    ok(window.TedContent?.mount, 'content.js подключён');
     const box = document.createElement('div');
     box.className = 'ted-content';
     box.innerHTML = Ted.clean(SAVED);

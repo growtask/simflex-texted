@@ -151,7 +151,7 @@ group('Содержание: правка', () => {
 
 group('Содержание: сайт и вид', () => {
   test('content.js: список свёрнут, «Показать» / «Скрыть»; полоса прогресса', () => {
-    if (!window.TedContent) return;
+    ok(window.TedContent?.mount, 'content.js подключён');
     const box = document.createElement('div');
     box.className = 'ted-content';
     box.innerHTML = Ted.clean(DOC);

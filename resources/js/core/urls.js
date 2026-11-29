@@ -1,4 +1,4 @@
-// Ссылки и адреса — одно правило для всего редактора (этап 3 MODULAR_PLAN.md, «Безопасность»).
+// Ссылки и адреса — одно правило для всего редактора.
 // Тот же код на сервере: src/Sanitizer.php → Sanitizer::urlOk. Общие примеры — tests/security/url-vectors.json
 // (их проверяют оба теста: набор security в tests/run.html и tests/php/test-sanitize.php).
 //

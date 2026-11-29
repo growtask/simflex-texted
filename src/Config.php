@@ -9,7 +9,7 @@ use Simflex\Texted\Exception\AccessDenied;
 use Throwable;
 
 /**
- * Настройки texted на сервере — один файл `ted.config.php` (этап 1 MODULAR_PLAN.md).
+ * Настройки texted на сервере — один файл `ted.config.php`.
  *
  * Файл лежит ВНЕ папки пакета (обновление пакета его не затирает). Где ищется, по порядку:
  *   1. путь, переданный в Config::load('/путь/ted.config.php');

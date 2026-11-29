@@ -1,4 +1,4 @@
-// Этап 2 (MODULAR_PLAN.md): наборы (пресеты) и право на правку.
+// наборы (пресеты) и право на правку.
 // Сервер (src/Presets.php, Config::save) проверяет tests/php/test-presets.php — на тех же примерах tests/presets/vectors.json.
 import { group, test, eq, ok, wait } from '../harness.js';
 import { make, select, blocks, Ted } from '../helpers.js';

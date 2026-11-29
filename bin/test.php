@@ -7,8 +7,8 @@ declare(strict_types=1);
  * Результат — в консоль, код выхода 0 (всё прошло) или 1.
  *
  *   php bin/test.php                  сборка, наборы tests/run.html по порядку (layer → drag → rhythm → server → presets →
- *                                     security → styles → blocks) и PHP-проверки (tests/php/)
- *   php bin/test.php --full           то же + dist/ в git = сборка из исходников, загрузка файлов на демо-сервере
+ *                                     security → styles → editor → site → blocks) и PHP-проверки (tests/php/)
+ *   php bin/test.php --full           то же + dist/ в git = сборка из исходников и проверка конвертации с ffmpeg, если он есть
  *   php bin/test.php --suite=layer    один набор (несколько — через запятую; config — только PHP-проверка настроек)
  *   php bin/test.php --only="слово"   только тесты, в названии которых есть слово (без PHP-проверок)
  *   php bin/test.php --port=8180      порт сервера (занят — берётся свободный)
@@ -20,7 +20,7 @@ namespace Simflex\Texted\Tools;
 
 require __DIR__ . '/lib.php';
 
-const SUITES = ['layer', 'drag', 'rhythm', 'server', 'presets', 'security', 'styles', 'blocks'];   // как в tests/run.html
+const SUITES = ['layer', 'drag', 'rhythm', 'server', 'presets', 'security', 'styles', 'editor', 'site', 'blocks'];   // как в tests/run.html
 
 /**
  * PHP-проверки по наборам: набор → [[подпись, файл], …]
@@ -168,8 +168,10 @@ if ($only === '') {
     if ($isFull) {
         echo "dist/ в git и сборка из исходников:\n";
         $good = checkDistInGit() && $good;
+    }
+    if ($isFull || in_array('security', $selected, true)) {
         echo "PHP: загрузка файлов на демо-сервере:\n";
-        $good = runPhp($root . '/tests/php/test-upload.php') === 0 && $good;
+        $good = runPhp($root . '/tests/php/test-upload.php', $isFull ? [] : ['--no-ffmpeg']) === 0 && $good;
     }
 }
 exit($good ? 0 : 1);

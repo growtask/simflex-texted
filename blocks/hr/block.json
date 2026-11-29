@@ -18,6 +18,7 @@
   "outline": true,
   "handleAt": "middle",
   "selector": "hr",
+  "core": ["resources/js/core/docx.js"],
   "markdown": "---",
   "hotkey": {
     "code": "Mod+Shift+Minus",

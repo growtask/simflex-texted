@@ -1,4 +1,4 @@
-// Этап 5 (MODULAR_PLAN.md): реестр блоков. Блок — папка blocks/<тип>/ (block.json + код), регистрирует себя;
+// реестр блоков. Блок — папка blocks/<тип>/ (block.json + код), регистрирует себя;
 // ядро не упоминает перенесённые блоки. Тесты самих блоков — blocks/<тип>/<тип>.test.js (набор blocks в tests/run.html).
 import { group, test, eq, ok } from '../harness.js';
 import { registerBlock, registeredBlocks } from '../../resources/js/core/registry.js';
@@ -17,9 +17,16 @@ async function folderTypes(b) {
 /** Код ядра без комментариев. */
 async function coreSources() {
   const out = [];
-  for (const m of BUILD.modules.filter((m) => m.startsWith('src/') && m !== 'resources/js/ui/icons.js')) {   // набор значков Figma — общая библиотека, не логика блоков
-    const code = await (await fetch(new URL(`../../${m}`, import.meta.url), { cache: 'no-store' })).text();
-    out.push([m, code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1')]);
+  // Набор значков Figma — общая библиотека.
+  const modules = BUILD.modules.filter((m) => m.startsWith('resources/js/') && m !== 'resources/js/ui/icons.js');
+  ok(modules.length > 0, 'В сборке должны быть JS-модули ядра');
+  for (const m of modules) {
+    const response = await fetch(new URL(`../../${m}`, import.meta.url), { cache: 'no-store' });
+    ok(response.ok, `Не удалось загрузить ${m}`);
+    const code = await response.text();
+    // Имя XML-атрибута (например r:embed в Word) может совпадать с видом блока.
+    out.push([m, code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1')
+      .replace(/(\.getAttributeNS\([^,\n]+,\s*)'[\w:-]+'/g, "$1''")]);
   }
   for (const s of BUILD.styles.filter((s) => s.startsWith('resources/css/'))) {
     const css = await (await fetch(new URL(`../../${s}`, import.meta.url), { cache: 'no-store' })).text();
@@ -61,8 +68,8 @@ group('Реестр блоков', () => {
   // (ввод, Enter, Backspace, Markdown, превращение), он общий для всех текстовых блоков. Их описание, меню, клавиши, стили — в папке.
   test('ядро не упоминает перенесённые блоки: ни вид, ни тег, ни селектор (кроме имён в прежних наборах; текстовые — см. выше)', async () => {
     const bad = [];
-    // блок, который ещё ведут модули ядра (block.json → core: список файлов), перечисляет их сам — см. тест ниже
-    for (const d of registeredBlocks().filter((x) => !x.text && !x.core)) {
+    const sources = await coreSources();
+    for (const d of registeredBlocks().filter((x) => !x.text)) {
       // у блока с классом (blockquote.ted-callout) ищем класс, у блока-тега (hr) — тег
       const cls = (/\.([a-z0-9_-]+)/.exec(d.selector) || [])[1];
       const tag = d.selector.split(/[.#[:\s]/)[0];
@@ -72,7 +79,8 @@ group('Реестр блоков', () => {
         // (фреймы видео проверяет тот же белый список), не блок
         ? new RegExp(`(?:(?<!tag\\s*)(?<!=)===?\\s*|case\\s+|[[,]\\s*|has\\()'${d.type}'|\\b${cls}\\b`, 'g')
         : new RegExp(`(['"\`])${d.type}\\1|['"]${tag.toUpperCase()}['"]|[\\s,(]${tag}\\s*[,)]|\\b${tag}\\s*[{[:]`, 'g');
-      for (const [file, code] of await coreSources()) {
+      for (const [file, code] of sources) {
+        if (d.core?.includes(file)) continue;
         for (const line of code.split('\n')) {
           if (/basic:\s*\[/.test(line)) continue;   // прежний набор опции blocks называет виды по имени
           // вид адреса (urlOk(…, 'image'), URL_KINDS — resources/js/core/urls.js = Sanitizer::urlOk) и вид файла службы загрузки
@@ -94,7 +102,10 @@ group('Реестр блоков', () => {
     for (const [core, defs] of byList) {
       const name = defs.map((d) => d.type).join('/');
       if (!Array.isArray(core) || !core.length) { bad.push(`${name}: core — непустой список файлов`); continue; }
-      const marks = defs.flatMap((d) => [`'${d.type}'`, (/\.([a-z0-9_-]+)/.exec(d.selector || '') || [])[1]]).filter(Boolean);
+      const marks = defs.flatMap((d) => {
+        const cls = (/\.([a-z0-9_-]+)/.exec(d.selector || '') || [])[1];
+        return [`'${d.type}'`, cls || `'${d.selector.toUpperCase()}'`];
+      });
       for (const f of core) {
         const res = await fetch(new URL(`../../${f}`, import.meta.url), { cache: 'no-store' });
         if (!res.ok) { bad.push(`${name}: нет файла ${f}`); continue; }

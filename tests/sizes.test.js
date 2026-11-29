@@ -8,7 +8,6 @@ const THEMES = ['light', 'dark'];
 const COLUMN = { 1000: 700, 860: 628, 768: 480, 414: 382 };   // ширина колонки по макету (мобильный: ширина − 2 × 16)
 const COLS = { 1000: 3, 860: 3, 768: 2, 414: 2 };             // плиток в ряд в меню блоков
 const BLOCK_DOC = '<h2>Заголовок</h2><p>Текст абзаца для проверки раскладки на разных ширинах.</p><ul><li>Раз</li><li>Два</li></ul>';
-const SOON = ['image', 'gallery', 'video', 'audio', 'embed', 'iframe', 'file', 'table', 'columns', 'toc', 'accordion', 'tabs', 'button', 'product'];
 
 /** Ждём условия до ms миллисекунд (таймеры редактора и анимации в долгом прогоне могут притормаживать). */
 const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(50); } return fn(); };
@@ -308,18 +307,6 @@ group('Меню блоков: поведение', () => {
     ed.blockMenu.closePicker();
     await wait(200);
     eq(ed.ui.querySelectorAll('.ted-ui-picker').length, 0);
-  });
-
-  test('картинки ещё не готовых блоков есть и для светлой, и для тёмной темы', async () => {
-    const SOON_TYPES = ['image', 'gallery', 'video', 'audio', 'embed', 'iframe', 'file', 'table', 'columns', 'toc', 'accordion', 'tabs', 'button', 'product'];
-    const base = new URL('../dist/tiles/', import.meta.url).href;
-    for (const t of SOON_TYPES) {
-      for (const th of ['light', 'dark']) {
-        const res = await fetch(`${base}${t}-${th}.webp`);
-        ok(res.ok, `${t}-${th}.webp: ${res.status}`);
-        eq(res.headers.get('content-type') && res.headers.get('content-type').includes('webp'), true, `${t}-${th}: тип файла`);
-      }
-    }
   });
 
   test('все 29 пунктов плитки на месте и названия как в макете (с двумя списками и заголовками 3 и 4)', () => {

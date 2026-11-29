@@ -43,12 +43,19 @@
     '<div><figure class="ted-iframe"><iframe src="https://evil.example/"></iframe></figure></div>',
     '<blockquote class="ted-callout"><p>Выноска</p><figure class="ted-iframe"><iframe src="https://evil.example/"></iframe></figure></blockquote>',
     '<div class="ted-accordion"><details class="ted-accordion__item"><summary class="ted-accordion__q">Вопрос</summary><div class="ted-accordion__a"><div class="ted-accordion__body"><figure class="ted-iframe"><iframe src="https://evil.example/"></iframe></figure><h2>Глава</h2></div></div></details></div>',
+    // Сохранённые контейнеры с запрещённым кодом и разрешённым содержимым.
+    '<div class="ted-columns ted-columns--2"><div class="ted-columns__col"><h2>Глава в колонке</h2><pre><code>const left = 1;</code></pre></div><div class="ted-columns__col"><p><br></p></div></div>',
+    '<div class="ted-tabs"><div class="ted-tabs__panel"><p class="ted-tabs__title">Вкладка с кодом</p><div class="ted-tabs__body"><pre><code>const tab = 2;</code></pre><h2>Глава во вкладке</h2></div></div><div class="ted-tabs__panel"><p class="ted-tabs__title">Пустая вкладка</p><div class="ted-tabs__body"></div></div></div>',
+    '<div class="ted-accordion"><details class="ted-accordion__item"><summary class="ted-accordion__q">Ответ с кодом</summary><div class="ted-accordion__a"><div class="ted-accordion__body"><pre><code>const answer = 3;</code></pre><h2>Глава в ответе</h2></div></div></details></div>',
+    '<p></p><h2><br></h2><pre><code></code></pre>',
+    // Для text, mini и custom документ состоит только из запрещённых блоков без текста.
+    '<hr><hr>',
   );
   // наборы: базовые с ограничением блоков и свой (как в ted.config.php → presets)
   const presets = {
     mini: 'mini',
     text: 'text',
-    custom: ['h2', 'callout', 'table', 'background'],
+    custom: ['h2', 'callout', 'table', 'background', 'columns', 'tabs', 'accordion'],
   };
   const vectors = [];
   for (const html of samples) {

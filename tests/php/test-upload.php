@@ -8,7 +8,7 @@ declare(strict_types=1);
  * сеть), «двойной» GIF, конвертация в WebM (если есть ffmpeg), право на правку и набор поля решает сервер.
  * Папка файлов и настройки — во временной папке (TED_FILES_DIR, TED_CONFIG): пакет не трогается.
  *
- *   php tests/php/test-upload.php      (запускает bin/test.php --full)
+ *   php tests/php/test-upload.php      (обычный bin/test.php передаёт --no-ffmpeg)
  */
 
 namespace Simflex\Texted\Tools;
@@ -23,6 +23,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 useUtf8Console();
+$noFfmpeg = in_array('--no-ffmpeg', $argv, true);
 
 /** Ответ демо-сервера: код, заголовки строкой, тело */
 final class Response
@@ -118,7 +119,8 @@ $say = static fn(string $text) => print("PHP: $text\n");
 $root = makeTempDir('ted-php-upload-');
 $filesDir = $root . DIRECTORY_SEPARATOR . 'uf';
 $config = $root . DIRECTORY_SEPARATOR . 'ted.config.php';
-file_put_contents($config, "<?php\nreturn ['files' => ['dir' => getenv('TED_FILES_DIR'), 'url' => '/uf']];\n");
+$ffmpegConfig = $noFfmpeg ? ", 'ffmpeg' => false" : '';
+file_put_contents($config, "<?php\nreturn ['files' => ['dir' => getenv('TED_FILES_DIR'), 'url' => '/uf']$ffmpegConfig];\n");
 $port = getFreePort(8151);
 $server = "http://127.0.0.1:$port";
 $phpArgs = [...getPhpArgs(), '-d', 'upload_max_filesize=5M', '-d', 'post_max_size=6M', '-d', 'session.save_path=' . $root];
@@ -200,7 +202,7 @@ try {
     $say('видео, файл и GIF сохраняются как есть; аудио и видео отдаются частями (Range); удаление по запросу после сохранения (без CMS) работает, чужие пути не трогает.');
 
     // конвертация в WebM и постер — нужен ffmpeg (TED_FFMPEG или PATH); без него — проверка форматов без ffmpeg
-    $ffmpeg = MediaStorage::findFfmpeg();
+    $ffmpeg = $noFfmpeg ? null : MediaStorage::findFfmpeg();
     if ($ffmpeg !== null) {
         $avi = $root . '/clip.avi';
         exec(escapeshellarg($ffmpeg) . ' -y -v error -f lavfi -i testsrc=duration=1:size=320x180:rate=25 -c:v mpeg4 ' . escapeshellarg($avi));
