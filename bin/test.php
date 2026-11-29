@@ -7,8 +7,8 @@ declare(strict_types=1);
  * Результат — в консоль, код выхода 0 (всё прошло) или 1.
  *
  *   php bin/test.php                  сборка, наборы tests/run.html по порядку (layer → drag → rhythm → server → presets →
- *                                     security → styles → blocks) и PHP-проверки (tests/php/)
- *   php bin/test.php --full           то же + dist/ в git = сборка из исходников, загрузка файлов на демо-сервере
+ *                                     security → styles → editor → site → blocks) и PHP-проверки (tests/php/)
+ *   php bin/test.php --full           то же + dist/ в git = сборка из исходников и проверка конвертации с ffmpeg, если он есть
  *   php bin/test.php --suite=layer    один набор (несколько — через запятую; config — только PHP-проверка настроек)
  *   php bin/test.php --only="слово"   только тесты, в названии которых есть слово (без PHP-проверок)
  *   php bin/test.php --port=8180      порт сервера (занят — берётся свободный)
@@ -20,7 +20,7 @@ namespace Simflex\Texted\Tools;
 
 require __DIR__ . '/lib.php';
 
-const SUITES = ['layer', 'drag', 'rhythm', 'server', 'presets', 'security', 'styles', 'blocks'];   // как в tests/run.html
+const SUITES = ['layer', 'drag', 'rhythm', 'server', 'presets', 'security', 'styles', 'editor', 'site', 'blocks'];   // как в tests/run.html
 
 /**
  * PHP-проверки по наборам: набор → [[подпись, файл], …]
@@ -119,8 +119,7 @@ useUtf8Console();
 $only = is_string($options['only'] ?? null) ? $options['only'] : '';
 $suiteOption = is_string($options['suite'] ?? null) ? $options['suite'] : '';
 $isFull = isset($options['full']);
-// legacy (прежние тесты, 475) — в --full и по --suite=legacy: раньше набор не запускался вовсе и устарел незаметно (29.11)
-$selected = $suiteOption !== '' ? array_map('trim', explode(',', $suiteOption)) : [...SUITES, ...($isFull ? ['legacy'] : []), 'config'];
+$selected = $suiteOption !== '' ? array_map('trim', explode(',', $suiteOption)) : [...SUITES, 'config'];
 $root = getRoot();
 
 // сначала сборка: тесты сайта (CSP) и демо работают на dist/ — упавшая сборка не должна пройти незаметно
@@ -132,8 +131,8 @@ if (proc_close($build) !== 0) {
 }
 
 $good = true;
-$browserSuites = array_values(array_intersect($selected, [...SUITES, 'legacy']));
-$unknown = array_diff($selected, [...SUITES, 'legacy', 'config', ...array_keys(getPhpChecks())]);
+$browserSuites = array_values(array_intersect($selected, SUITES));
+$unknown = array_diff($selected, [...SUITES, 'config', ...array_keys(getPhpChecks())]);
 if ($unknown) {
     echo 'Нет набора: ', implode(', ', $unknown), "
 ";
@@ -175,8 +174,12 @@ if ($only === '') {
     if ($isFull) {
         echo "dist/ в git и сборка из исходников:\n";
         $good = checkDistInGit() && $good;
+    }
+    if ($isFull || in_array('security', $selected, true)) {
         echo "PHP: загрузка файлов на демо-сервере:\n";
-        $good = runPhp($root . '/tests/php/test-upload.php') === 0 && $good;
+        $good = runPhp($root . '/tests/php/test-upload.php', $isFull ? [] : ['--no-ffmpeg']) === 0 && $good;
+    }
+    if ($isFull) {
         // обход всех блоков на собранном редакторе (dist/ted.js) и на сжатом в тёмной теме (dist/ted.min.js) — 29.11:
         // страница устаревала незаметно, пока её открывали только руками
         $browser ??= findBrowser();

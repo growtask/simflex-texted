@@ -9,7 +9,7 @@ use Simflex\Texted\Exception\AccessDenied;
 use Throwable;
 
 /**
- * Настройки texted на сервере — один файл `ted.config.php` (этап 1 MODULAR_PLAN.md).
+ * Настройки texted на сервере — один файл `ted.config.php`.
  *
  * Файл лежит ВНЕ папки пакета (обновление пакета его не затирает). Где ищется, по порядку:
  *   1. путь, переданный в Config::load('/путь/ted.config.php');
@@ -256,10 +256,15 @@ final class Config
 
     /**
      * Загрузка и удаление файлов поля (MediaStorage::respondToUpload) с проверкой права: без права — 403 и ничего не пишется на диск.
-     * Вход и CSRF по-прежнему проверяет CMS до вызова.
+     * Вход и CSRF проверяет CMS до вызова. Ключ для лимита передаёт CMS, без ключа используется IP.
      */
-    public function respondToUpload(string $pagePath, string $preset, bool $canEdit, ?callable $isReferenced = null): void
-    {
+    public function respondToUpload(
+        string $pagePath,
+        string $preset,
+        bool $canEdit,
+        ?callable $isReferenced = null,
+        ?string $clientKey = null,
+    ): void {
         if (!$this->isEditable($preset, $canEdit)) {
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
@@ -269,7 +274,8 @@ final class Config
         }
         // лимит частоты (этап 3): загрузка файла и картинка по ссылке; удаление после сохранения не ограничиваем
         $action = $_POST['action'] ?? '';
-        if ($action !== 'delete' && !$this->createRateLimit($action === 'fetch' ? 'fetch' : 'upload')->hit($action === 'fetch' ? 'fetch' : 'upload')) {
+        $kind = $action === 'fetch' ? 'fetch' : 'upload';
+        if ($action !== 'delete' && !$this->createRateLimit($kind, $clientKey)->hit($kind)) {
             RateLimit::refuse();
             return;
         }
@@ -287,21 +293,21 @@ final class Config
     }
 
     /**
-     * Карточка по ссылке (OpenGraph) — с настройкой вкл./выкл. и лимитом частоты. Вход и CSRF проверяет CMS до вызова.
+     * Карточка по ссылке (OpenGraph) — с лимитом по ключу CMS или по IP. Вход и CSRF проверяет CMS до вызова.
      */
-    public function respondToOpenGraph(): void
+    public function respondToOpenGraph(?string $clientKey = null): void
     {
-        if ($this->isOpenGraphEnabled() && !$this->createRateLimit('fetch')->hit('fetch')) {
+        if ($this->isOpenGraphEnabled() && !$this->createRateLimit('fetch', $clientKey)->hit('fetch')) {
             RateLimit::refuse();
             return;
         }
         OpenGraph::respondToRequest($this->isOpenGraphEnabled());
     }
 
-    /** Лимит частоты запросов вида upload / fetch (ted.config.php → rate), в минуту на пользователя. */
-    public function createRateLimit(string $kind): RateLimit
+    /** Лимит частоты запросов вида upload / fetch (ted.config.php → rate), в минуту на ключ клиента. */
+    public function createRateLimit(string $kind, ?string $clientKey = null): RateLimit
     {
-        return new RateLimit($this->values['rate'][$kind] ?? 0);
+        return new RateLimit($this->values['rate'][$kind] ?? 0, who: $clientKey);
     }
 
     /** @return array{upload: int, fetch: int} */

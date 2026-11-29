@@ -1,4 +1,4 @@
-/*! Ted 1.1.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 16:55 */
+/*! Ted 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 17:20 */
 (function () {
 'use strict';
 
@@ -601,7 +601,7 @@ const ICONS = {
 };
 
 // ---- resources/js/core/urls.js ----
-// Ссылки и адреса — одно правило для всего редактора (этап 3 MODULAR_PLAN.md, «Безопасность»).
+// Ссылки и адреса — одно правило для всего редактора.
 // Тот же код на сервере: src/Sanitizer.php → Sanitizer::urlOk. Общие примеры — tests/security/url-vectors.json
 // (их проверяют оба теста: набор security в tests/run.html и tests/php/test-sanitize.php).
 //
@@ -654,7 +654,7 @@ function srcsetOk(value) {
 }
 
 // ---- resources/js/core/allowlist.js ----
-// Белый список разметки — тот же, что на сервере (src/Sanitizer.php → Sanitizer), этап 3 MODULAR_PLAN.md.
+// Белый список разметки — тот же, что на сервере (src/Sanitizer.php → Sanitizer).
 // Им чистится «сырой» HTML старых статей (TinyMCE: таблицы, свои вставки, div со стилями), который редактор
 // показывает нередактируемым блоком: в браузере остаётся ровно то, что оставит сервер.
 // Списки между маркерами сверяет тест tests/php/test-sanitize.php (с константами Sanitizer). На этапе 5 они будут
@@ -2370,7 +2370,7 @@ function createOpenGraph(endpoint, { headers = {} } = {}) {
 }
 
 // ---- resources/js/core/presets.js ----
-// Наборы (пресеты) — этап 2 MODULAR_PLAN.md. Набор = какие блоки доступны + как открывается редактор.
+// Наборы (пресеты). Набор = какие блоки доступны + как открывается редактор.
 //
 //   blocks — 'all' или список видов блоков ('p', 'h2', 'ul', 'image'…); абзац разрешён всегда;
 //   mode   — 'edit' (сразу правка), 'view' (просмотр, «Редактировать» включает правку на той же странице),
@@ -2461,7 +2461,7 @@ function presetNames(serverPresets = null) {
 }
 
 // ---- resources/js/core/server.js ----
-// Настройки с сервера (этап 1 MODULAR_PLAN.md): то, что браузеру нужно знать из ted.config.php.
+// Настройки с сервера: то, что браузеру нужно знать из ted.config.php.
 // CMS передаёт их в Ted.init({ server: <?= Config::load()->getClientJson() ?> }). Пути на диске, ffmpeg и ключи сюда не попадают.
 //   filesUrl    — адрес папки файлов ('/uf' или 'https://cdn…/uf'): по нему редактор узнаёт свои файлы (удаление после сохранения)
 //   limits      — наибольший размер файла по видам, байт: слишком большой файл не отправляется на сервер
@@ -5000,7 +5000,7 @@ function keysFor(cmd) {
 }
 
 // ---- resources/js/core/registry.js ----
-// Реестр блоков (этап 5 MODULAR_PLAN.md). Блок — папка blocks/<тип>/: описание block.json и код <тип>.js, который
+// Реестр блоков. Блок — папка blocks/<тип>/: описание block.json и код <тип>.js, который
 // регистрирует себя: Ted.registerBlock({ ...описание, ...функции }). Ядро не знает конкретных блоков — спрашивает реестр.
 // Перенос идёт по одному блоку (решение 18.11); пока не перенесённые блоки живут в ядре по-старому.
 //
@@ -5161,7 +5161,7 @@ function markdownBlock(text) {
 }
 
 // ---- blocks/hr/hr.js ----
-// Блок «Разделитель» (линия, макет block-line / Layout/line) — первый блок, перенесённый в папку (этап 5 MODULAR_PLAN.md).
+// Блок «Разделитель» (линия, макет block-line / Layout/line).
 // Сайт и правка: <hr>. Без текста: выделяется целиком, панель «line», нет «Превратить в…», рамка — обводкой.
 // Вставка: меню «/», «Все блоки», Markdown «---» + Enter, Ctrl+Shift+−. В наборе без линии — исчезает (block.json → degrade: drop).
 const HR_BLOCK = {
@@ -5184,6 +5184,7 @@ const HR_BLOCK = {
   "outline": true,
   "handleAt": "middle",
   "selector": "hr",
+  "core": ["resources/js/core/docx.js"],
   "markdown": "---",
   "hotkey": {
     "code": "Mod+Shift+Minus",
@@ -12908,7 +12909,7 @@ class BlockHandle {
     const mobile = this.editor.ui.clientWidth < 480 || this.noRoomLeft(block);   // во второй колонке — как на телефоне
     this.ctrlAnchor.hidden = !block.id;
     // узкий редактор: строка кнопок над блоком, над его рамкой (рамка — 8 вокруг блока), поверх — блок не сдвигается.
-    // Одно правило для всех блоков (MODULAR_PLAN.md, этап 0)
+    // Одно правило для всех блоков
     const lift = mobile ? (this.controls.offsetHeight || 30) + 10 : 0;
     this.controls.style.top = `${br.top - cr.top - lift}px`;
     // На мобильном группа расширяется влево, когда к ней добавляется кнопка якоря.
@@ -18046,7 +18047,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.1.3';
+const VERSION = '1.2.0';
 
 const Ted = {
   version: VERSION,

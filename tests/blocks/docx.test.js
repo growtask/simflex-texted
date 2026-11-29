@@ -35,7 +35,7 @@ async function deflateZip(entries) {
 }
 
 /** Документ «как из Word»: свои id стилей (русский Word — «1», «2»), нумерация, ссылка, картинка, таблица с шапкой. */
-async function wordLikeDocx() {
+async function wordLikeDocx(link = 'https://example.com/a') {
   const p = (inner, ppr = '') => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${inner}</w:p>`;
   const r = (t, rpr = '') => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r>`;
   const li = (t, num, lvl = 0) => p(r(t), `<w:numPr><w:ilvl w:val="${lvl}"/><w:numId w:val="${num}"/></w:numPr>`);
@@ -55,7 +55,7 @@ async function wordLikeDocx() {
     { name: 'word/document.xml', data: `<?xml version="1.0" encoding="UTF-8"?><w:document ${W_NS}><w:body>${body}</w:body></w:document>` },
     { name: 'word/styles.xml', data: `<?xml version="1.0"?><w:styles ${W_NS}><w:style w:type="paragraph" w:styleId="1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="2"><w:name w:val="heading 2"/></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/></w:style></w:styles>` },
     { name: 'word/numbering.xml', data: `<?xml version="1.0"?><w:numbering ${W_NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>` },
-    { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="hyperlink" Target="https://example.com/a" TargetMode="External"/><Relationship Id="rId6" Type="image" Target="media/image1.png"/></Relationships>' },
+    { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="hyperlink" Target="${link}" TargetMode="External"/><Relationship Id="rId6" Type="image" Target="media/image1.png"/></Relationships>` },
     { name: 'word/media/image1.png', data: PNG },
   ]);
 }
@@ -97,6 +97,34 @@ group('Word (.docx): загрузка и выгрузка (1.0.5)', () => {
     const out = ed.getInnerHTML();
     ok(/<blockquote>[\s\S]*<\/blockquote>\s*<figure class="ted-media ted-media--image"><img src="\/uf\/images\/word-1\.webp"/.test(out), 'изображение на месте картинки (после цитаты): ' + out.slice(-400));
     ed.destroy();
+  });
+
+  test('Word не превращает запрещённые адреса из связей в ссылки', async () => {
+    for (const address of ['javascript:void(0)', 'data:text/plain,example']) {
+      const { html } = await docxToHtml(await wordLikeDocx(address));
+      ok(html.includes('ссылка'), 'текст ссылки сохранён');
+      ok(!html.includes('<a ') && !html.includes(address), 'адрес отсутствует в разметке');
+    }
+  });
+
+  test('повреждённый архив Word отклоняется целиком', async () => {
+    const bytes = await wordLikeDocx();
+    const result = await wordToHtml('повреждённый.docx', bytes.slice(0, bytes.byteLength - 20));
+    eq(result.error, 'Файл не похож на документ Word (.docx)');
+    ok(!result.html, 'не возвращается частичный документ');
+  });
+
+  test('Word сохраняет содержимое составных блоков в порядке чтения', async () => {
+    const html = '<div class="ted-columns ted-columns--2">'
+      + '<div class="ted-columns__col"><h2>Первая колонка</h2><p>Сведения</p></div>'
+      + '<div class="ted-columns__col"><h2>Вторая колонка</h2><p>Дополнение</p></div></div>'
+      + '<div class="ted-accordion"><details><summary>Как заказать?</summary><p>Откройте каталог.</p></details></div>';
+    const { blob } = await htmlToDocx(html);
+    const imported = await docxToHtml(await blob.arrayBuffer());
+    ok(imported.html.includes('Как заказать?') && imported.html.includes('Откройте каталог.'), imported.html);
+    const first = imported.html.indexOf('Первая колонка');
+    const second = imported.html.indexOf('Вторая колонка');
+    ok(first >= 0 && first < second && imported.html.includes('Сведения') && imported.html.includes('Дополнение'), imported.html);
   });
 
   test('не Word и старый .doc — понятное сообщение', async () => {

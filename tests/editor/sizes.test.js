@@ -1,14 +1,13 @@
 // Тесты по всем размерам (1000 / 860 / 768 / 414) и обеим темам (light / dark): раскладка, шапка, меню, окна,
 // меню блоков с плитками, кнопки блока, просмотр, перетаскивание, демо-страницы.
-import { group, test, eq, ok, wait } from './harness.js';
-import { Ted, make, blocks, select, pop, html, tagOf } from './helpers.js';
+import { group, test, eq, ok, wait } from '../harness.js';
+import { Ted, make, blocks, select, pop, html, tagOf } from '../helpers.js';
 
 const WIDTHS = [1000, 860, 768, 414];
 const THEMES = ['light', 'dark'];
 const COLUMN = { 1000: 700, 860: 628, 768: 480, 414: 382 };   // ширина колонки по макету (мобильный: ширина − 2 × 16)
 const COLS = { 1000: 3, 860: 3, 768: 2, 414: 2 };             // плиток в ряд в меню блоков
 const BLOCK_DOC = '<h2>Заголовок</h2><p>Текст абзаца для проверки раскладки на разных ширинах.</p><ul><li>Раз</li><li>Два</li></ul>';
-const SOON = ['image', 'gallery', 'video', 'audio', 'embed', 'iframe', 'file', 'table', 'columns', 'toc', 'accordion', 'tabs', 'button', 'product'];
 
 /** Ждём условия до ms миллисекунд (таймеры редактора и анимации в долгом прогоне могут притормаживать). */
 const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(50); } return fn(); };
@@ -315,18 +314,6 @@ group('Меню блоков: поведение', () => {
     eq(ed.ui.querySelectorAll('.ted-ui-picker').length, 0);
   });
 
-  test('картинки ещё не готовых блоков есть и для светлой, и для тёмной темы', async () => {
-    const SOON_TYPES = ['image', 'gallery', 'video', 'audio', 'embed', 'iframe', 'file', 'table', 'columns', 'toc', 'accordion', 'tabs', 'button', 'product'];
-    const base = new URL('../dist/tiles/', import.meta.url).href;
-    for (const t of SOON_TYPES) {
-      for (const th of ['light', 'dark']) {
-        const res = await fetch(`${base}${t}-${th}.webp`);
-        ok(res.ok, `${t}-${th}.webp: ${res.status}`);
-        eq(res.headers.get('content-type') && res.headers.get('content-type').includes('webp'), true, `${t}-${th}: тип файла`);
-      }
-    }
-  });
-
   test('все 29 пунктов плитки на месте и названия как в макете (с двумя списками и заголовками 3 и 4)', () => {
     const ed = make('<p>а</p>');
     const p = open(ed);
@@ -434,7 +421,7 @@ group('Демо-страницы', () => {
       test(`${page} на ${width} px: загружается, без переполнения, редактор поднят`, async () => {
         const frame = document.createElement('iframe');
         frame.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:700px;border:0;visibility:hidden`;
-        frame.src = new URL(`../examples/${page}`, import.meta.url).href;
+        frame.src = new URL(`../../examples/${page}`, import.meta.url).href;
         document.body.appendChild(frame);
         try {
           await new Promise((res, rej) => { frame.onload = res; setTimeout(() => rej(new Error('страница не загрузилась')), 8000); });
@@ -529,7 +516,7 @@ group('Демо: меню страниц и доступ', () => {
   const openPage = async (name) => {
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:absolute;left:0;top:0;width:1000px;height:700px;border:0;visibility:hidden';
-    frame.src = new URL(`../examples/${name}`, import.meta.url).href;
+    frame.src = new URL(`../../examples/${name}`, import.meta.url).href;
     document.body.appendChild(frame);
     await new Promise((res, rej) => { frame.onload = res; setTimeout(() => rej(new Error('страница не загрузилась')), 8000); });
     await wait(600);

@@ -12,7 +12,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 /**
- * Тест серверной очистки: php ted/php/test-sanitize.php  (код выхода 0 — всё хорошо).
+ * Тест серверной очистки: php tests/php/test-sanitize.php  (код выхода 0 — всё хорошо).
  * Векторы общие с браузерным тестом (tests/security-vectors.json).
  */
 

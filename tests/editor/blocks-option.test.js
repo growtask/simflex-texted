@@ -1,5 +1,5 @@
-import { group, test, eq, ok } from './harness.js';
-import { Ted, make, select, blocks } from './helpers.js';
+import { group, test, eq, ok } from '../harness.js';
+import { Ted, make, select, blocks } from '../helpers.js';
 
 const RICH = '<h2>Заголовок</h2><p class="ted-bg-gray">Плашка</p><ul class="ted-checklist"><li class="ted-checked">Раз</li><li>Два</li></ul>'
   + '<ol class="ted-steps"><li><strong>Шаг</strong><br>Описание</li></ol><blockquote class="ted-callout"><p><strong>Совет</strong></p><p>Текст совета</p></blockquote>'
