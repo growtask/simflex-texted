@@ -51,20 +51,21 @@ try {
 
     // Ключ запроса CMS с открытой сессией и запроса без сессии.
     $_SERVER['REMOTE_ADDR'] = '192.0.2.8';
-    $ok(RateLimit::getClientKey() === '192.0.2.8|', 'клиент без сессии определяется по IP');
+    $ok(RateLimit::getClientKey() === '192.0.2.8', 'клиент без сессии определяется по IP');
     $session = 'ted-audit-' . bin2hex(random_bytes(8));
     $savePath = ini_get('session.save_path');
     session_save_path($tmp);
     session_id($session);
     try {
         if (session_start(['use_cookies' => 0, 'cache_limiter' => ''])) {
-            $ok(RateLimit::getClientKey() === '192.0.2.8|' . $session, 'открытая сессия входит в ключ клиента');
-            $client = new RateLimit(1, $tmp, RateLimit::getClientKey());
+            $ok(RateLimit::getClientKey() === '192.0.2.8', 'открытая сессия не меняет IP-ключ');
+            $client = new RateLimit(1, $tmp);
             $ok($client->hit('client', $t), 'первый запрос сессии засчитан');
             session_write_close();
+            session_id($session . '-next');
             if (session_start(['use_cookies' => 0, 'cache_limiter' => ''])) {
-                $next = new RateLimit(1, $tmp, RateLimit::getClientKey());
-                $ok(!$next->hit('client', $t + 1), 'после повторного открытия сессии счётчик сохраняется');
+                $next = new RateLimit(1, $tmp);
+                $ok(session_id() !== $session && !$next->hit('client', $t + 1), 'после смены сессии счётчик сохраняется');
                 session_destroy();
             } else {
                 $ok(false, 'не удалось повторно открыть тестовую сессию');
@@ -102,7 +103,7 @@ try {
     $del = (string) ob_get_clean();
     $ok(!str_contains($del, 'Слишком много'), 'удаление после сохранения лимитом не ограничено');
     $_POST = [];
-    $_GET = ['url' => 'http://127.0.0.1/'];
+    $_GET = [];
     ob_start();
     $one->respondToOpenGraph();
     $og1 = (string) ob_get_clean();
@@ -110,6 +111,30 @@ try {
     $one->respondToOpenGraph();
     $og2 = (string) ob_get_clean();
     $ok(!str_contains($og1, 'Слишком много') && str_contains($og2, 'Слишком много запросов'), 'карточка по ссылке: сверх лимита — отказ 429');
+
+    // Два авторизованных клиента за одним IP используют независимые счётчики в обоих обработчиках.
+    $firstKey = 'audit:' . bin2hex(random_bytes(8));
+    $secondKey = 'audit:' . bin2hex(random_bytes(8));
+    foreach ([
+        'upload' => fn(string $key) => $one->respondToUpload('/page/', 'full', true, clientKey: $key),
+        'fetch' => fn(string $key) => $one->respondToOpenGraph($key),
+    ] as $kind => $respond) {
+        try {
+            $throttled = static function (string $key) use ($respond): bool {
+                ob_start();
+                $respond($key);
+                return str_contains((string)ob_get_clean(), 'Слишком много запросов');
+            };
+            $ok(!$throttled($firstKey) && $throttled($firstKey) && !$throttled($secondKey), "$kind: у ключей CMS отдельные счётчики");
+        } finally {
+            foreach ([$firstKey, $secondKey, RateLimit::getClientKey()] as $key) {
+                $file = sys_get_temp_dir() . '/ted-rate/' . hash('sha256', $kind . '|' . $key) . '.json';
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+    }
 
     // --- «двойные» GIF: картинка + страница ---
     $gif = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;";
