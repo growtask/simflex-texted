@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ted — обход всех блоков</title>
 <!-- Живой редактор: каждый блок добавлен через меню, наполнен и пройден доступными кнопками панели.
-     ?dark — тёмная тема. Перед каждым результатом — подпись (h6) «блок · что сделано».
+     ?dark — тёмная тема. ?min — сжатые dist/ted.min.js и ted.min.css (проверка сжатия, 29.11). Перед каждым результатом — подпись (h6) «блок · что сделано».
      Справа внизу — сводка автопроверок (переполнение, служебные символы, повторная очистка, ошибки скриптов). -->
 <link rel="stylesheet" href="../examples/site-theme.css">
-<link rel="stylesheet" href="../dist/ted.css">
+<script>var TED_MIN = /[?&]min(&|$)/.test(location.search) ? '.min' : ''; document.write('<link rel="stylesheet" href="../dist/ted' + TED_MIN + '.css">');</script>
 <link rel="stylesheet" href="../examples/demo.css">
 <style>
   html, body { margin: 0; background: #fff; }
@@ -23,7 +23,7 @@
 <body>
 <textarea id="content"></textarea>
 <div id="walk-panel"><b>Обход блоков…</b></div>
-<script src="../dist/ted.js"></script>
+<script>document.write('<script src="../dist/ted' + TED_MIN + '.js"><\/script>');</script>
 <script>
 (async function () {
   var params = new URLSearchParams(location.search);

@@ -33,6 +33,7 @@ function getPhpChecks(): array
         'config' => [['Набор config (PHP: ted.config.php, папка файлов, удаление только внутри папки):', 'tests/php/test-config.php']],
         'presets' => [['Набор presets на PHP (очистка по набору, право на правку):', 'tests/php/test-presets.php']],
         'blocks' => [['Набор blocks на PHP (реестр блоков, block.json):', 'tests/php/test-blocks.php']],
+        'styles' => [['PHP: сжатые файлы dist/*.min.* и урезанный шрифт Inter:', 'tests/php/test-min.php']],
         'security' => [
             ['PHP: серверная очистка HTML (векторы XSS, адреса, белый список):', 'tests/php/test-sanitize.php'],
             ['PHP: запросы сервера наружу (внутренние адреса, закрепление IP):', 'tests/php/test-opengraph.php'],

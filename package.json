@@ -1,0 +1,10 @@
+{
+  "name": "simflex-texted-build",
+  "private": true,
+  "description": "Инструменты сборки texted (не входят в пакет): сжатие dist/ted.min.js и ted.min.css, урезанный шрифт Inter",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "subset-font": "2.4.0"
+  }
+}
