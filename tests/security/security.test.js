@@ -1,6 +1,7 @@
 // безопасность в браузере. Принцип — в редакторе и на сайте не выполняется ничей код из содержимого.
 // Сервер проверяют tests/php/test-sanitize.php (те же векторы и адреса), tests/php/test-security.php, tests/php/test-opengraph.php.
 import { group, test, eq, ok, wait } from '../harness.js';
+import './sanitize.test.js';   // бывший набор legacy: очистка HTML в браузере (29.11)
 import { make, Ted } from '../helpers.js';
 import { urlOk } from '../../resources/js/core/urls.js';
 import { menuGroups } from '../../resources/js/core/blocks.js';

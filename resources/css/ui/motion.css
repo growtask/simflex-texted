@@ -130,22 +130,25 @@
 @keyframes ted-appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .ted-ui.is-appearing .ted-ui-toolbar { animation: ted-fade-in var(--ui-motion-slow) var(--ui-ease-out) backwards; }
 .ted-ui.is-appearing .ted-ui-editable > * { animation: ted-appear var(--ui-motion-slow) var(--ui-ease-out) backwards; animation-delay: 480ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(1) { animation-delay: 60ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(2) { animation-delay: 90ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(3) { animation-delay: 120ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(4) { animation-delay: 150ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(5) { animation-delay: 180ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(6) { animation-delay: 210ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(7) { animation-delay: 240ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(8) { animation-delay: 270ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(9) { animation-delay: 300ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(10) { animation-delay: 330ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(11) { animation-delay: 360ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(12) { animation-delay: 390ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(13) { animation-delay: 420ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(14) { animation-delay: 450ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(15) { animation-delay: 480ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(16) { animation-delay: 510ms; }
+/* задержка — по метке data-tedui-appear (ставит editor.js на первые 16 блоков и снимает через секунду), не :nth-child:
+   правило по номеру среди соседей заставляло браузер при вставке любого блока пересчитывать стили всей статьи —
+   на 1000 блоках Enter и Ctrl+Z шли ~170 мс (29.11) */
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="1"] { animation-delay: 60ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="2"] { animation-delay: 90ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="3"] { animation-delay: 120ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="4"] { animation-delay: 150ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="5"] { animation-delay: 180ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="6"] { animation-delay: 210ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="7"] { animation-delay: 240ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="8"] { animation-delay: 270ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="9"] { animation-delay: 300ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="10"] { animation-delay: 330ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="11"] { animation-delay: 360ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="12"] { animation-delay: 390ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="13"] { animation-delay: 420ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="14"] { animation-delay: 450ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="15"] { animation-delay: 480ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="16"] { animation-delay: 510ms; }
 @media (prefers-reduced-motion: reduce) { .ted-ui.is-appearing .ted-ui-editable > *, .ted-ui.is-appearing .ted-ui-toolbar { animation: none; } }
 
 /* полоса не залезает на скругление окна или блока: дорожка начинается после радиуса (сайт texted 27.11, 1.0.4) —

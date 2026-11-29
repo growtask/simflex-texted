@@ -11,7 +11,6 @@ import { blocksToHtml, htmlToBlocks } from '../core/blocks-json.js';
 import { registeredBlocks } from '../core/registry.js';
 import { detectTedCss } from './preview.js';
 import { markdownToHtml, htmlToMarkdown } from '../core/markdown.js';
-import { docxToHtml, htmlToDocx, WORD_IMAGE } from '../core/docx.js';
 
 /** Сохранить текст (или Blob) файлом — скачивание в браузере. */
 function download(name, text, type) {
@@ -111,8 +110,18 @@ function pickBinary(accept) {
   });
 }
 
+// Word (.docx) нужен редко, а весит 35 КБ: в сборке — отдельный файл ted.docx.js рядом с ted.js, грузится при первом
+// обращении (29.11; bin/build.json → lazy). В исходниках — обычный динамический import.
+let docxModule = null;
+export async function loadDocx() {
+  docxModule ??= await import('../core/docx.js');
+  return docxModule;
+}
+
 /** «Выгрузить в Word»: .docx; картинки встраиваются, не скачанные (чужой сайт без разрешения) — ссылкой. */
 export async function exportWord(ed) {
+  let htmlToDocx;
+  try { ({ htmlToDocx } = await loadDocx()); } catch { ed.toast('Не удалось загрузить выгрузку в Word (файл ted.docx.js). Обновите страницу', { status: 'error' }); return; }
   const { blob, missedImages } = await htmlToDocx(ed.getInnerHTML(), { title: ed.options.fileName || document.title || '' });
   download(fileName(ed, 'docx'), blob);
   if (missedImages) ed.toast(tf('Выгружено в Word. Картинок не удалось встроить: {n} — вместо них ссылки', { n: missedImages }), { timeout: 8000 });
@@ -121,8 +130,10 @@ export async function exportWord(ed) {
 /** Word (.docx) → HTML статьи; ошибка — понятное сообщение. */
 export async function wordToHtml(name, buffer) {
   if (/\.doc$/i.test(name)) return { error: 'Старый формат .doc не поддерживается — сохраните файл в Word как .docx' };
+  let docx;
+  try { docx = await loadDocx(); } catch { return { error: 'Не удалось загрузить чтение Word (файл ted.docx.js). Обновите страницу' }; }
   try {
-    return await docxToHtml(buffer);
+    return { ...(await docx.docxToHtml(buffer)), marker: docx.WORD_IMAGE };
   } catch {
     return { error: 'Файл не похож на документ Word (.docx)' };
   }
@@ -133,15 +144,15 @@ export async function wordToHtml(name, buffer) {
  * файла на сервер, как при вставке файла (хук pasteFiles блоков). Загрузки нет (upload) или блок не встал (набор без
  * изображений) — метка убирается. → сколько картинок не встало.
  */
-export function replaceWithWord(ed, { html, images = [], skippedImages = 0 }) {
+export function replaceWithWord(ed, { html, images = [], skippedImages = 0, marker = '[[texted-word-image-' }) {
   const canUpload = typeof ed.options.upload === 'function';
   const slots = [];
   let missed = skippedImages;
   replaceDoc(ed, html, [], () => {
     for (const p of [...ed.editable.querySelectorAll('p')]) {
       const text = p.textContent.trim();
-      if (!text.startsWith(WORD_IMAGE)) continue;
-      const file = images[parseInt(text.slice(WORD_IMAGE.length), 10) - 1];
+      if (!text.startsWith(marker)) continue;
+      const file = images[parseInt(text.slice(marker.length), 10) - 1];
       if (canUpload && file) { p.replaceChildren(h('br')); slots.push([p, file]); } else { p.remove(); missed++; }
     }
   });
@@ -215,7 +226,7 @@ export function exchangeItems(ed, anchor) {
     menuItem({ value: 'out-json', label: 'Выгрузить в JSON', iconName: 'save', onSelect: () => { close(); exportJson(ed); } }),
     menuItem({ value: 'out-word', label: 'Выгрузить в Word', iconName: 'save', onSelect: () => { close(); exportWord(ed); } }),
     // «Microsoft Print to PDF» пишет файл со сдвигом ссылок — Яндекс Браузер его не открывает (22.11); подсказываем пункт браузера
-    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'file', onSelect: () => { close(); ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 }); printDoc(ed); } }),
+    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'printer', onSelect: () => { close(); printWithHint(ed); } }),
     langItem(ed),
   ];
 }
@@ -225,6 +236,12 @@ export function exchangeItems(ed, anchor) {
  * (A4, поля; заголовок не отрывается от текста; картинки, таблицы, код, выноски не рвутся между страницами;
  * аккордеон раскрыт, вкладки — разделами подряд, как без скрипта). Дальше — окно печати браузера («Сохранить как PDF»).
  */
+/** Печать с подсказкой про PDF: пункт «Ещё → Печать и PDF» и кнопка-принтер в просмотре (29.11). */
+export function printWithHint(ed) {
+  ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 });
+  printDoc(ed);
+}
+
 export function printDoc(ed) {
   // прежний кадр печати (если afterprint не пришёл) — убираем
   for (const old of document.querySelectorAll('iframe[data-ted-print]')) old.remove();

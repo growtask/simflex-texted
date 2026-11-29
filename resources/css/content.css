@@ -141,7 +141,7 @@
 .ted-content .ted-align-right { text-align: right; }
 
 .ted-content :is(ul, ol):is(.ted-align-center, .ted-align-right) {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style-position: inside;
 }
 

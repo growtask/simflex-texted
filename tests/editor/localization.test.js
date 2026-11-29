@@ -93,3 +93,73 @@ group("Перевод интерфейса редактора и сайта", ()
     }
   });
 });
+
+group('Письмо справа налево и ввод через IME (29.11)', () => {
+  test('абзац на иврите или арабском сам получает dir="auto"; русский — без атрибута; убрали буквы — атрибута нет', () => {
+    const ed = make('<p>שלום עולם</p><h2>مرحبا</h2><p>Привет</p><ul><li>פריט</li><li>пункт</li></ul>', {}, { width: 1000 });
+    try {
+      const html = ed.getInnerHTML();
+      ok(/<p dir="auto">שלום/.test(html), html);
+      ok(/<h2 dir="auto"[^>]*>مرحبا/.test(html), 'заголовок на арабском');
+      ok(/<p>Привет<\/p>/.test(html), 'русский абзац без dir');
+      ok(/<li dir="auto">פריט<\/li>\s*<li>пункт<\/li>/.test(html), 'пункты — по своему тексту: ' + html);
+      eq(getComputedStyle(ed.editable.querySelector('p')).direction, 'rtl', 'иврит — справа налево');
+      ed.setHTML('<table><tr><th>שם</th><th>מחיר</th></tr><tr><td>ספר</td><td>10</td></tr></table>');
+      ok(/<figure class="ted-table" dir="rtl">/.test(ed.getInnerHTML()) && /<th dir="auto">שם<\/th>/.test(ed.getInnerHTML()), 'таблица: столбцы справа налево — ' + ed.getInnerHTML());
+      ed.setHTML('<p>Только русский</p>');
+      ok(!/dir=/.test(ed.getInnerHTML()), 'обычная статья не меняется');
+    } finally { ed.destroy(); }
+  });
+  test('цитата на иврите: линия и отступ справа (логические отступы блоков)', () => {
+    const ed = make('<blockquote><p>ציטוט ארוך</p></blockquote>', {}, { width: 1000 });
+    try {
+      const bq = ed.editable.querySelector('blockquote');
+      eq(bq.getAttribute('dir'), 'rtl', 'цитата — по первой букве');
+      const cs = getComputedStyle(bq);
+      ok(parseFloat(cs.paddingRight) > 10 && parseFloat(cs.paddingLeft) === 0, `отступ справа: ${cs.paddingLeft} / ${cs.paddingRight}`);
+      const line = getComputedStyle(bq, '::before');
+      eq(line.right, '0px', 'линия у правого края');
+    } finally { ed.destroy(); }
+  });
+  test('опция dir: "rtl" — вся статья справа налево, сохраняется в обёртке и так же открывается; интерфейс слева направо', () => {
+    const ed = make('<p>Текст</p>', { dir: 'rtl' }, { width: 1000 });
+    try {
+      ed.options.wrap = true;
+      eq(ed.editable.getAttribute('dir'), 'rtl');
+      const html = ed.getHTML();
+      ok(html.startsWith('<div class="ted-content" dir="rtl"'), html.slice(0, 60));
+      eq(getComputedStyle(ed.toolbar.el).direction, 'ltr', 'шапка слева направо');
+      const ed2 = make('', {}, { width: 1000 });
+      ed2.setHTML(html);
+      eq(ed2.editable.getAttribute('dir'), 'rtl', 'открылась справа налево');
+      ed2.destroy();
+    } finally { ed.destroy(); }
+  });
+  test('очистка: dir только auto / rtl / ltr (JS; PHP — тот же вектор в security-vectors.json)', () => {
+    const out = Ted.clean('<p dir="rtl">а</p><p dir="javascript:x">б</p><p dir="auto">в</p><p dir="ltr ">г</p>');
+    ok(/<p dir="rtl">а<\/p>/.test(out) && /<p>б<\/p>/.test(out) && /<p dir="auto">в<\/p>/.test(out) && /<p>г<\/p>/.test(out), out);
+  });
+  test('IME: Enter подтверждения иероглифа (keyCode 229) не делит абзац; во время набора порядок не наводится', async () => {
+    const ed = make('<p>中文</p>', {}, { width: 1000 });
+    try {
+      const p = ed.editable.querySelector('p');
+      ed.editable.focus();
+      const r = document.createRange(); r.setStart(p.firstChild, 2); r.collapse(true);
+      getSelection().removeAllRanges(); getSelection().addRange(r);
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true });
+      ed.editable.dispatchEvent(ev);
+      ok(!ev.defaultPrevented, 'Enter отдан IME');
+      eq(ed.editable.children.length, 1, 'абзац не разделён');
+      ed.editable.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      ok(ed.composing, 'идёт набор');
+      const before = ed.lastHTML;
+      p.appendChild(document.createTextNode('字'));
+      ed.editable.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', data: '字', bubbles: true }));
+      eq(ed.lastHTML, before, 'во время набора изменение не записано');
+      ed.editable.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '字' }));
+      await wait(10);
+      ed.flush();
+      ok(!ed.composing && /中文字/.test(ed.lastHTML), 'после набора — записано: ' + ed.lastHTML);
+    } finally { ed.destroy(); }
+  });
+});

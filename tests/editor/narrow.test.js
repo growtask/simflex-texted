@@ -1,7 +1,7 @@
 // Узкий редактор (уже 480: демо админки на телефоне, ~364): кнопки блока строкой над блоком.
 // Замечания заказчика 17.11.2026: код, выноска, цитата, цветной фон, цифры, плюсы и минусы, Tab, курсор в таблице.
-import { group, test, eq, ok, wait } from './harness.js';
-import { make, html } from './helpers.js';
+import { group, test, eq, ok, wait } from '../harness.js';
+import { make, html } from '../helpers.js';
 
 const W = 364;
 const rect = (el) => el.getBoundingClientRect();

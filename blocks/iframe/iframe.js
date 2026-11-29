@@ -6,6 +6,7 @@
 
 import IFRAME_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjCompact } from '../../resources/js/core/blocks-json.js';
 import { IframeUI } from './iframe.editor.js';
 
 export const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation';
@@ -131,6 +132,9 @@ export function serializeIframe(fig) {
 registerBlock({
   toMarkdown: (el) => { const f = el.querySelector('iframe'); return f ? `[Встроенная страница](${f.getAttribute('src')})` : ''; },   // Ted.toMarkdown (22.11)
   ...IFRAME_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "iframe", "url": "https://…", "ratio": "16:9", "caption": "" } — ratio: 16:9, 4:3, 1:1, 21:9, 9:16
+  fromJson: (b) => serializeIframe(makeIframeBlock(document, { src: b.url, ratio: b.ratio, height: b.height, caption: b.caption })),
+  toJson: (el) => { const d = readIframe(el); return bjCompact({ type: 'iframe', url: d.src, ratio: d.ratio, height: d.height, caption: d.caption }); },
   match: (el) => el.tagName === 'FIGURE' && el.classList.contains('ted-iframe'),
   /** Макет block-iframe, state=empty: поле «Адрес страницы» и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeIframeBlock(doc), focus: null }),

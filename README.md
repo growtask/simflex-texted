@@ -23,7 +23,8 @@ composer require simflex/texted
    всё нужное — скрипт, стили, `content.js`, шрифты, плитки и значки (стили ссылаются на них относительно) — шагом
    сборки или деплоя, например в `public/assets/texted/`.
 2. Подключите стили и скрипт и превратите поле в редактор. На рабочем сайте берите сжатые `ted.min.js`,
-   `ted.min.css`, `content.min.js` — они вдвое меньше; обычные `ted.js`, `ted.css`, `content.js` — для отладки:
+   `ted.min.css`, `content.min.js` — они вдвое меньше; обычные `ted.js`, `ted.css`, `content.js` — для отладки.
+   Включите на сервере gzip или brotli — тогда админка скачивает ~350 КБ ([Скорость загрузки](docs/install.md#скорость-загрузки)):
 
 ```html
 <link rel="stylesheet" href="/assets/texted/ted.min.css">

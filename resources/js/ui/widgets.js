@@ -100,6 +100,7 @@ export function menuItem({ value, label, iconName, iconColor = null, iconClass =
     'data-value': value,
     role: 'menuitem',
     'aria-disabled': soon ? 'true' : null,
+    'aria-haspopup': submenu ? 'menu' : null,
     'data-tip': soon ? `Появится на этапе ${soon}` : null,
   }, [
     iconName ? (() => { const i = icon(iconName); if (iconColor) i.style.color = iconColor; if (iconClass) i.classList.add(iconClass); return i; })() : null,
@@ -177,6 +178,13 @@ export class Tooltip {
 // Выпадающая панель с уголком 8×4 (в 24 px от левого края)
 // ---------------------------------------------------------------------------
 
+let popSeq = 0;
+/** Видимые элементы, на которые встаёт фокус с клавиатуры (Tab внутри окна). */
+function focusables(root) {
+  return Array.from(root.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+}
+
 export class Popover {
   constructor(host) {
     this.host = host;
@@ -203,6 +211,18 @@ export class Popover {
         e.stopPropagation();
         this.close(true);
         return;
+      }
+      // окно с полями (диалог): Tab и Shift+Tab ходят по кругу внутри окна, не уходят в статью (доступность, 29.11)
+      if (e.key === 'Tab' && this.el.getAttribute('role') === 'dialog' && this.el.contains(document.activeElement)) {
+        const list = focusables(this.el);
+        if (list.length) {
+          const i = list.indexOf(document.activeElement);
+          const next = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : (i === list.length - 1 ? 0 : i + 1);
+          e.preventDefault();
+          e.stopPropagation();
+          list[next].focus();
+          return;
+        }
       }
       if (this.keyHandler) this.keyHandler(e);
       else if (this.el.querySelector('.ted-ui-item')) this.menuKeys(e);
@@ -241,6 +261,15 @@ export class Popover {
     this.host.appendChild(this.el);
     this.resizeObserver.observe(this.el);
     if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
+    // окно с заголовком (ссылка, якорь, медиа, iFrame, товар, «Заменить статью?»…) — диалог с этим названием (29.11)
+    const title = this.el.querySelector('.ted-ui-form__title');
+    this.el.id = `ted-pop-${++popSeq}`;
+    if (title) {
+      title.id = `${this.el.id}-title`;
+      this.el.setAttribute('role', 'dialog');
+      this.el.setAttribute('aria-labelledby', title.id);
+    }
+    if (anchor && anchor.setAttribute) anchor.setAttribute('aria-controls', this.el.id);
     this.place();
     // панель целиком в окне — докручиваем страницу плавно, когда редактор уже вытянулся под панель (без рывка)
     const panel = this.el;
@@ -387,6 +416,7 @@ export class Popover {
     this.resizeObserver.unobserve(el);
     const cb = this.onClose;
     if (this.anchor && this.anchor.setAttribute) this.anchor.setAttribute('aria-expanded', 'false');
+    if (this.activeHolder) { this.activeHolder.removeAttribute('aria-activedescendant'); this.activeHolder = null; }
     this.owner = null;
     this.el = null;
     this.anchor = null;
@@ -433,22 +463,42 @@ export class Popover {
     return el;
   }
 
+  /**
+   * Клавиши меню: ↑ ↓, Home / End — пункт; Enter или пробел — выбрать; → — открыть подменю, ← — закрыть подменю.
+   * Курсор остаётся в статье (выделение для форматирования), поэтому выбранный пункт — подсветка и aria-activedescendant
+   * у элемента в фокусе: программа чтения с экрана называет пункт (доступность, 29.11).
+   */
   menuKeys(e) {
     const items = Array.from(this.el.querySelectorAll('.ted-ui-item:not(.is-soon)'));
     if (!items.length) return;
     let i = items.findIndex((x) => x.classList.contains('is-focus'));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (i < 0) i = items.findIndex((x) => x.classList.contains('is-active'));
-      i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    const stop = () => { e.preventDefault(); e.stopPropagation(); };
+    const go = (n) => {
       items.forEach((x) => x.classList.remove('is-focus'));
-      items[i].classList.add('is-focus');
-      items[i].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter' && i >= 0) {
-      e.preventDefault();
-      e.stopPropagation();
+      const it = items[n];
+      it.classList.add('is-focus');
+      it.scrollIntoView({ block: 'nearest' });
+      if (!it.id) it.id = `${this.el.id || 'ted-pop'}-item-${n}`;
+      const holder = document.activeElement;
+      if (holder && holder !== document.body) holder.setAttribute('aria-activedescendant', it.id);
+      this.activeHolder = holder;
+    };
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      stop();
+      if (i < 0) i = items.findIndex((x) => x.classList.contains('is-active'));
+      go(e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length);
+    } else if (e.key === 'Home' || e.key === 'End') {
+      stop();
+      go(e.key === 'Home' ? 0 : items.length - 1);
+    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+      stop();
       items[i].click();
+    } else if (e.key === 'ArrowRight' && i >= 0 && items[i].getAttribute('aria-haspopup') === 'menu') {
+      stop();
+      items[i].click();   // подменю: первый пункт подсветит клавиша ↓
+    } else if (e.key === 'ArrowLeft' && this.parent) {
+      stop();
+      this.close();
     }
   }
 }

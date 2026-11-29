@@ -52,3 +52,73 @@ group("Фокус поля при открытии окна", () => {
     ed.destroy();
   });
 });
+
+group('Доступность окон, меню и шапки (29.11)', () => {
+  const caret = (ed, node, offset = 0) => {
+    ed.focus();
+    const r = document.createRange(); r.setStart(node, offset); r.collapse(true);
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    ed.updateState();
+  };
+  const key = (k, extra = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
+  test('окно с полями («Якорь») — диалог с названием из заголовка; Tab и Shift+Tab ходят по кругу внутри окна', async () => {
+    const ed = make('<p>текст</p>', {}, { width: 1000 });
+    try {
+      caret(ed, ed.editable.querySelector('p').firstChild, 1);
+      ed.exec('anchor');
+      await wait(30);
+      const pop = ed.popover.el;
+      eq(pop.getAttribute('role'), 'dialog');
+      const title = document.getElementById(pop.getAttribute('aria-labelledby'));
+      eq(title && title.textContent, 'Якорь', 'название окна');
+      const list = [...pop.querySelectorAll('button, input')].filter((x) => x.offsetParent !== null && !x.disabled);
+      ok(list.length >= 2, 'в окне есть что выбрать: ' + list.length);
+      list.at(-1).focus();
+      key('Tab');
+      eq(document.activeElement, list[0], 'Tab с последнего — на первый');
+      key('Tab', { shiftKey: true });
+      eq(document.activeElement, list.at(-1), 'Shift+Tab с первого — на последний');
+      ok(pop.contains(document.activeElement), 'фокус не ушёл из окна');
+    } finally { ed.popover.close(); ed.destroy(); }
+  });
+  test('меню: ↓ Home End — пункт подсвечен и назван программе чтения (aria-activedescendant); пробел выбирает', async () => {
+    const ed = make('<p>текст</p>', {}, { width: 1000 });
+    try {
+      caret(ed, ed.editable.querySelector('p').firstChild, 1);
+      ed.toolbar.openAlignMenu();
+      await wait(20);
+      const pop = ed.popover.el;
+      eq(ed.toolbar.alignBtn.getAttribute('aria-controls'), pop.id, 'кнопка связана с меню');
+      key('ArrowDown');
+      const items = [...pop.querySelectorAll('.ted-ui-item')];
+      const focused = () => items.find((x) => x.classList.contains('is-focus'));
+      ok(focused(), 'пункт подсвечен');
+      eq(document.activeElement.getAttribute('aria-activedescendant'), focused().id, 'пункт назван у элемента в фокусе');
+      key('End');
+      eq(focused(), items.at(-1), 'End — последний');
+      key('Home');
+      eq(focused(), items[0], 'Home — первый');
+      key('End');
+      key(' ');
+      await wait(20);
+      ok(!ed.popover.isOpen, 'меню закрылось');
+      ok(ed.editable.querySelector('p').classList.contains('ted-align-right'), 'пробел выбрал «Справа»');
+      ok(!document.querySelector('[aria-activedescendant]'), 'после закрытия ссылки на пункт нет');
+    } finally { ed.popover.close(); ed.destroy(); }
+  });
+  test('шапка (role=toolbar): ← → Home End переводят фокус между видимыми кнопками', () => {
+    const ed = make('<p>текст</p>', {}, { width: 1000 });
+    try {
+      const btns = [...ed.toolbar.el.querySelectorAll(':scope > button')].filter((b) => !b.hidden && b.offsetParent !== null);
+      btns[0].focus();
+      ed.toolbar.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      eq(document.activeElement, btns[1], '→ — следующая');
+      ed.toolbar.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+      eq(document.activeElement, btns.at(-1), 'End — последняя');
+      ed.toolbar.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      eq(document.activeElement, btns[0], '→ с последней — на первую');
+      ed.toolbar.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+      eq(document.activeElement, btns[0]);
+    } finally { ed.destroy(); }
+  });
+});

@@ -15,6 +15,7 @@ export const FILES = [
   ['ted.js', 'ted.min.js', 'js'],
   ['ted.css', 'ted.min.css', 'css'],
   ['content.js', 'content.min.js', 'js'],
+  ['ted.docx.js', 'ted.docx.min.js', 'js'],   // Word — отдельный файл (bin/build.json → lazy)
 ];
 
 /** sha256 текста без первой строки (дата сборки) и без \r — git на Windows может хранить файлы с CRLF */

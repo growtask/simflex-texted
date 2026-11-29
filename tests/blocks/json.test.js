@@ -38,4 +38,38 @@ group('JSON-блоки → HTML (для агентов)', () => {
     const html = Ted.fromBlocks(DOC, { blocks: 'text' });
     ok(!/ted-callout|ted-facts|<pre|ted-media/.test(html) && html.includes('Совет'), html);
   });
+
+  // 29.11: описание полями у всех блоков (нейросеть собирает таблицу, аккордеон, вкладки…), выгрузка — полями, а не кусками HTML
+  const DOC2 = [
+    { type: 'h2', text: 'Раздел', anchor: 'razdel' },
+    { type: 'toc', title: 'Содержание', items: [{ text: 'Раздел', anchor: 'razdel' }] },
+    { type: 'table', rows: [['Тариф', 'Цена', 'Итого'], ['Базовый', '990', { text: '1 980', formula: '=B2*2' }]], caption: 'Цены' },
+    { type: 'accordion', items: [{ question: 'Вопрос?', blocks: [{ type: 'p', text: 'Ответ' }, { type: 'ul', items: ['раз', 'два'] }] }] },
+    { type: 'tabs', items: [{ title: 'Описание', blocks: [{ type: 'p', text: 'Первая' }] }, { title: 'Доставка', blocks: [{ type: 'p', text: 'Вторая' }] }] },
+    { type: 'columns', columns: [{ blocks: [{ type: 'p', text: 'Левая' }] }, { blocks: [{ type: 'p', text: 'Правая' }] }] },
+    { type: 'button', buttons: [{ text: 'Каталог', url: '/catalog' }, { text: 'Акции', url: '/sale', newTab: true }], align: 'center' },
+    { type: 'button', buttons: [{ text: 'Купить', url: '/buy' }], banner: { title: 'Скидка', text: 'До конца недели' } },
+    { type: 'product', name: 'Наушники', price: '12 900 ₽', oldPrice: '16 900 ₽', url: '/catalog/1' },
+    { type: 'embed', url: 'https://blog.example.com/post', title: 'Статья', text: 'Описание', sub: 'blog.example.com' },
+    { type: 'iframe', url: 'https://example.com/widget', ratio: '4:3' },
+  ];
+  test('все блоки описываются полями: сборка, выгрузка обратно теми же полями, без потерь (29.11)', () => {
+    const html = Ted.fromBlocks(DOC2);
+    for (const cls of ['ted-toc', 'ted-table', 'data-formula="=B2*2"', 'ted-accordion', 'ted-tabs', 'ted-columns--2', 'ted-button__btn--secondary', 'ted-button--banner', 'ted-product', 'ted-embed', 'data-ratio="4:3"']) ok(html.includes(cls), cls + ': ' + html);
+    const back = Ted.toBlocks(html);
+    eq(back.filter((b) => b.type === 'html').map((b) => b.html).join('\n'), '', 'ничего не выгружено куском HTML');
+    eq(back.map((b) => b.type).join(), DOC2.map((b) => b.type).join());
+    eq(Ted.fromBlocks(back), html, 'выгрузка → сборка без потерь');
+    const ed = make(html);
+    eq(ed.getInnerHTML(), html, 'редактор открывает собранное без изменений');
+    // старые 12 видов — тоже полями
+    eq(Ted.toBlocks(Ted.fromBlocks(DOC)).filter((b) => b.type === 'html').length, 0, 'простые блоки — полями');
+  });
+
+  test('блок с оформлением, которое полями не описать (жирный, цвет), выгружается куском HTML без потерь', () => {
+    const html = Ted.clean('<p>Обычный <strong>жирный</strong></p><ul class="ted-checklist"><li>Пункт <a href="/x">ссылкой</a></li></ul>');
+    const back = Ted.toBlocks(html);
+    eq(back.map((b) => b.type).join(), 'html,html');
+    eq(Ted.fromBlocks(back), html);
+  });
 });

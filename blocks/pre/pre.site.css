@@ -136,3 +136,6 @@
 [data-ted-theme='dark'] .ted-content pre > .ted-code-copy:active { background: var(--color-main-gray-darker, #262626); box-shadow: inset 0 0 0 2px var(--color-main-gray-dark, #4d4d4d); }
 /* Код (1.0.4): меняется только фон — тело кода цветом фона; цвет текста и подсветка свои */
 .ted-content pre[class*="ted-bg-"] { padding: 0; border-radius: 0; background: none; --ted-c-code-bg: var(--ted-bg); }
+
+/* код всегда слева направо, и в статье справа налево (dir="rtl" / dir="auto", 29.11) */
+.ted-content pre { direction: ltr; }

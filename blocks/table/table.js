@@ -2,6 +2,7 @@
 // table-formula.js), меню блока, превращение в текст. HTML-теги таблицы и правила data-cols / data-formula — в общем белом списке.
 import TABLE_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjEsc, bjLines, bjText } from '../../resources/js/core/blocks-json.js';
 import { cleanInlineChildren } from '../../resources/js/core/sanitize.js';
 import { normalizeRoot, setPlaceholder } from '../../resources/js/core/blocks.js';
 import { h, menuItem } from '../../resources/js/ui/widgets.js';
@@ -123,6 +124,9 @@ export function cleanTableNode(node, doc, cleanInline, idOk) {
   // цвет текста и фон (меню «Цвет», 1.0.4)
   if (ours) for (const c of node.classList) if (/^ted-(tc|bg)-(gray|color1|color2|error|alert|success)$/.test(c) && c !== 'ted-tc-gray') fig.classList.add(c);
   if (idOk && idOk(node.id)) fig.id = node.id;
+  // направление письма (29.11): таблица на иврите или арабском — столбцы справа налево, ячейки — по своему тексту
+  const dirOk = (el) => /^(?:auto|rtl|ltr)$/.test((el && el.getAttribute('dir')) || '');
+  if (dirOk(node)) fig.setAttribute('dir', node.getAttribute('dir'));
   const wrap = doc.createElement('div');
   wrap.className = 'ted-table__wrap';
   const out = doc.createElement('table');
@@ -141,6 +145,7 @@ export function cleanTableNode(node, doc, cleanInline, idOk) {
         // формула ячейки (этап 6.1б): только допустимые знаки, иначе отбрасывается — на сайте остаётся число
         const f = from.getAttribute('data-formula');
         if (f && formulaAllowed(f)) cell.setAttribute('data-formula', f);
+        if (dirOk(from)) cell.setAttribute('dir', from.getAttribute('dir'));
       }
       tr.appendChild(cell);
     }
@@ -388,6 +393,26 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: (el, md) => { const t = el.querySelector('table'); const cap = el.querySelector('figcaption'); return (t ? md.table(t) : '') + (cap ? `\n\n*${md.inline(cap).trim()}*` : ''); },   // Ted.toMarkdown (22.11)
   ...TABLE_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "table", "rows": [["Тариф", "Цена"], ["Базовый", "990 ₽"]], "head": true, "plain": false, "caption": "" };
+  // ячейка — строка или { "text", "formula": "=A2*B2" }; head: false — без шапки, plain — без границ
+  fromJson: (b) => {
+    const rows = (Array.isArray(b.rows) ? b.rows : []).filter(Array.isArray);
+    const cols = Math.max(1, ...rows.map((r) => r.length));
+    const cell = (c, tag) => { const o = c && typeof c === 'object' ? c : { text: c }; const f = typeof o.formula === 'string' && o.formula.startsWith('=') ? ` data-formula="${bjEsc(o.formula)}"` : ''; return `<${tag}${f}>${bjLines(o.text ?? '')}</${tag}>`; };
+    const pad = (r) => [...r, ...Array(cols - r.length).fill('')];
+    const head = b.head !== false && rows.length;
+    const thead = head ? `<thead><tr>${pad(rows[0]).map((c) => cell(c, 'th')).join('')}</tr></thead>` : '';
+    const body = (head ? rows.slice(1) : rows).map((r) => `<tr>${pad(r).map((c) => cell(c, 'td')).join('')}</tr>`).join('');
+    return `<figure class="ted-table${b.plain ? ' ted-table--plain' : ''}"><div class="ted-table__wrap"><table data-cols="${cols}">${thead}<tbody>${body}</tbody></table></div>${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`;
+  },
+  toJson: (fig) => {
+    const out = { type: 'table', rows: tableRows(fig).map((tr) => [...tr.cells].map((c) => { const f = c.getAttribute('data-formula'); const t = bjText(c); return f ? { text: t, formula: f } : t; })) };
+    if (!hasHeader(fig)) out.head = false;
+    if (isPlain(fig)) out.plain = true;
+    const cap = fig.querySelector(':scope > figcaption');
+    if (cap) out.caption = cap.textContent;
+    return out;
+  },
   match: (el) => isTableBlock(el),
   /** Простая таблица со страницы или из Word (без объединённых ячеек, до 10 столбцов и 100 строк) — тоже блок «Таблица». */
   // …и таблица в <figure> без класса (со своей подписью figcaption) — из старых статей; иначе в наборе без таблиц пропадала (28.11)

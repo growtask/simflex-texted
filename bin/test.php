@@ -36,6 +36,7 @@ function getPhpChecks(): array
         'styles' => [['PHP: сжатые файлы dist/*.min.* и урезанный шрифт Inter:', 'tests/php/test-min.php']],
         'security' => [
             ['PHP: серверная очистка HTML (векторы XSS, адреса, белый список):', 'tests/php/test-sanitize.php'],
+            ['PHP: очистка из консоли для серверов не на PHP (bin/clean.php):', 'tests/php/test-clean-cli.php'],
             ['PHP: запросы сервера наружу (внутренние адреса, закрепление IP):', 'tests/php/test-opengraph.php'],
             ['PHP: загрузка и лимит частоты:', 'tests/php/test-security.php'],
             ['PHP: файловый менеджер в демо (пакет simflex-file-manager, пути, выход из корня):', 'tests/php/test-fm-demo.php'],
@@ -132,6 +133,11 @@ if (proc_close($build) !== 0) {
 
 $good = true;
 $browserSuites = array_values(array_intersect($selected, SUITES));
+$unknown = array_diff($selected, [...SUITES, 'config', ...array_keys(getPhpChecks())]);
+if ($unknown) {
+    echo 'Нет набора: ', implode(', ', $unknown), "\n";
+    exit(2);
+}
 if ($browserSuites) {
     $browser = findBrowser();
     if ($browser === null) {
@@ -172,6 +178,40 @@ if ($only === '') {
     if ($isFull || in_array('security', $selected, true)) {
         echo "PHP: загрузка файлов на демо-сервере:\n";
         $good = runPhp($root . '/tests/php/test-upload.php', $isFull ? [] : ['--no-ffmpeg']) === 0 && $good;
+    }
+    if ($isFull) {
+        // обход всех блоков на собранном редакторе (dist/ted.js) и на сжатом в тёмной теме (dist/ted.min.js) — 29.11:
+        // страница устаревала незаметно, пока её открывали только руками
+        $browser ??= findBrowser();
+        if ($browser !== null) {
+            $port = getFreePort((int) ($options['port'] ?? 8180));
+            $server = startServer($port, $root . '/bin/serve.php');
+            try {
+                foreach (['' => 'ted.js', '?min&dark' => 'ted.min.js, тёмная'] as $query => $caption) {
+                    echo "Обход всех блоков ($caption):\n";
+                    // обход идёт ~30 с; браузер без окна изредка зависает (29.11, дважды за день) — ждём 3 минуты и пробуем ещё раз
+                    $dom = dumpDom($browser, "http://127.0.0.1:$port/tests/walkthrough.html$query", 900000, '1200,900', 180);
+                    if (!str_contains($dom, '</title>')) {
+                        echo "  повтор обхода\n";
+                        $dom = dumpDom($browser, "http://127.0.0.1:$port/tests/walkthrough.html$query", 900000, '1200,900', 180);
+                    }
+                    $title = preg_match('~<title>Ted — обход: (\d+)/(\d+)</title>~u', $dom, $m) ? $m : null;
+                    preg_match_all('~<div class="bad">([^<\x27]*)</div>~u', $dom, $bad);   // в тексте скрипта страницы та же разметка в кавычках — её не берём
+                    if ($title === null) {
+                        echo "  обход не завершился\n";
+                        $good = false;
+                        continue;
+                    }
+                    echo "  без замечаний $title[1] из $title[2]\n";
+                    foreach ($bad[1] as $line) {
+                        echo '  ' . trim(html_entity_decode(strip_tags($line))) . "\n";
+                    }
+                    $good = $title[1] === $title[2] && !$bad[1] && $good;
+                }
+            } finally {
+                stopProcess($server);
+            }
+        }
     }
 }
 exit($good ? 0 : 1);

@@ -1,7 +1,7 @@
 // Тесты по всем размерам (1000 / 860 / 768 / 414) и обеим темам (light / dark): раскладка, шапка, меню, окна,
 // меню блоков с плитками, кнопки блока, просмотр, перетаскивание, демо-страницы.
-import { group, test, eq, ok, wait } from './harness.js';
-import { Ted, make, blocks, select, pop, html, tagOf } from './helpers.js';
+import { group, test, eq, ok, wait } from '../harness.js';
+import { Ted, make, blocks, select, pop, html, tagOf } from '../helpers.js';
 
 const WIDTHS = [1000, 860, 768, 414];
 const THEMES = ['light', 'dark'];
@@ -12,6 +12,11 @@ const BLOCK_DOC = '<h2>Заголовок</h2><p>Текст абзаца для 
 /** Ждём условия до ms миллисекунд (таймеры редактора и анимации в долгом прогоне могут притормаживать). */
 const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(50); } return fn(); };
 
+/** Меню шапки (Popover fixed, 1.0.1): в пределах окна браузера, не редактора — кнопка в прокручиваемой шапке может быть за краем. */
+const onScreen = (el, msg) => {
+  const r = el.getBoundingClientRect();
+  ok(r.left >= 7 && r.right <= document.documentElement.clientWidth - 7, `${msg}: ${Math.round(r.left)}…${Math.round(r.right)} вне окна шириной ${document.documentElement.clientWidth}`);
+};
 const inside = (el, host, msg) => {
   const r = el.getBoundingClientRect();
   const h = host.getBoundingClientRect();
@@ -49,17 +54,17 @@ for (const width of WIDTHS) {
         const ed = at();
         const names = (set) => set.filter((e) => e.getAttribute && e.getAttribute('data-act')).map((e) => e.getAttribute('data-act')).join(' ');
         eq(names(ed.toolbar.sets.default), 'style align color media all magic more help save');
-        eq(names(ed.toolbar.sets.text), 'style align color bold italic underline strike code link anchor all magic more help save');
-        eq(names(ed.toolbar.sets.line), 'more help save');
+        eq(names(ed.toolbar.sets.text), 'style align color bold italic underline strike code link anchor media all magic more help save');
+        eq(names(ed.toolbar.sets.line), 'color more help save');   // у линии — цвет линии из «Фона» (28.11)
         eq(names(make('<p>а</p>', { previewMode: false }, { width, theme }).toolbar.sets.default), 'style align color media all magic more help');
       });
 
-      test('выпадающие меню шапки помещаются в редактор', async () => {
+      test('выпадающие меню шапки помещаются в окно браузера', async () => {
         const ed = at();
         for (const btn of ['styleBtn', 'alignBtn', 'colorBtn', 'mediaBtn', 'moreBtn', 'helpBtn']) {
           ed.toolbar[btn].click();
           ok(ed.popover.isOpen, `${btn}: меню не открылось`);
-          inside(pop(ed), ed.ui, btn);
+          onScreen(pop(ed), btn);
           ed.popover.close();
         }
       });
@@ -77,7 +82,7 @@ for (const width of WIDTHS) {
         ed.editable.blur();
         ed.formatText();
         ok(ed.popover.isOpen, 'панель форматирования');
-        inside(pop(ed), ed.ui, 'форматирование');
+        onScreen(pop(ed), 'форматирование');
         ed.popover.close();
       });
 
@@ -232,7 +237,7 @@ for (const width of WIDTHS) {
         ed.formatText();
         const items = pop(ed).querySelectorAll('.ted-ui-toggle');
         ok(items.length >= 5, `категорий: ${items.length}`);
-        inside(pop(ed), ed.ui, 'панель форматирования');
+        onScreen(pop(ed), 'панель форматирования');
         ed.popover.close();
       });
 
@@ -416,7 +421,7 @@ group('Демо-страницы', () => {
       test(`${page} на ${width} px: загружается, без переполнения, редактор поднят`, async () => {
         const frame = document.createElement('iframe');
         frame.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:700px;border:0;visibility:hidden`;
-        frame.src = new URL(`../examples/${page}`, import.meta.url).href;
+        frame.src = new URL(`../../examples/${page}`, import.meta.url).href;
         document.body.appendChild(frame);
         try {
           await new Promise((res, rej) => { frame.onload = res; setTimeout(() => rej(new Error('страница не загрузилась')), 8000); });
@@ -511,7 +516,7 @@ group('Демо: меню страниц и доступ', () => {
   const openPage = async (name) => {
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:absolute;left:0;top:0;width:1000px;height:700px;border:0;visibility:hidden';
-    frame.src = new URL(`../examples/${name}`, import.meta.url).href;
+    frame.src = new URL(`../../examples/${name}`, import.meta.url).href;
     document.body.appendChild(frame);
     await new Promise((res, rej) => { frame.onload = res; setTimeout(() => rej(new Error('страница не загрузилась')), 8000); });
     await wait(600);
@@ -727,7 +732,7 @@ group('Блоки этапа 4: выноска, цифры, плюсы и мин
         eq(getComputedStyle(f[0]).paddingTop, '16px');
         eq(getComputedStyle(f[0]).backgroundColor, dark ? rgb(77, 77, 77) : rgb(237, 243, 250), 'фон карточки по теме');
         const v = getComputedStyle(f[0].querySelector('strong'));
-        eq([v.fontSize, v.fontWeight, v.color].join(' '), '28px 700 rgb(25, 117, 247)', 'число 28 / 700 акцентом');
+        eq([v.fontSize, v.fontWeight, v.color].join(' '), `28px 700 ${dark ? 'rgb(99, 161, 247)' : 'rgb(25, 117, 247)'}`, 'число 28 / 700 акцентом (тёмная — color1/light)');
         eq(getComputedStyle(f[0]).fontSize, '11px', 'подпись 11');
         const cols = getComputedStyle(f[0].parentNode).gridTemplateColumns.split(' ').length;
         ok(cols === 4 || cols === 2, `колонок: ${cols} (4 на десктопе, 2 на узком окне)`);
@@ -857,13 +862,13 @@ group('Цитата с автором и код с языком', () => {
 
 group('Панель: недоступные кнопки убраны', () => {
   const shown = (b) => !b.hidden && getComputedStyle(b).display !== 'none';
-  test('в заголовке шага нет «Жирный», в описании есть; у шагов и чек-листа нет «Цветной фон», в абзаце есть', () => {
+  test('в заголовке шага нет «Жирный», в описании есть; у шагов меню «Цвет» (цвет текста, 28.11), в абзаце есть', () => {
     const ed = make('<ol class="ted-steps"><li><strong>Заг</strong><br>описание</li></ol><p>текст</p><ul class="ted-checklist"><li>пункт</li></ul>');
     ed.focus();
     ed.caretToStepTitleEnd(ed.editable.querySelector('li'));
     ed.updateState();
     ok(!shown(ed.toolbar.marks.bold), 'в заголовке шага «Жирный» убран');
-    ok(!shown(ed.toolbar.colorBtn), 'у шагов фона нет');
+    ok(shown(ed.toolbar.colorBtn), 'у шагов меню «Цвет» есть (цвет текста)');
     ed.caretToStepDescription(ed.editable.querySelector('li'));
     ed.updateState();
     ok(shown(ed.toolbar.marks.bold), 'в описании «Жирный» есть');
@@ -877,7 +882,7 @@ group('Панель: недоступные кнопки убраны', () => {
     getSelection().removeAllRanges();
     getSelection().addRange(r);
     ed.updateState();
-    ok(!shown(ed.toolbar.colorBtn), 'у чек-листа фона нет');
+    ok(shown(ed.toolbar.colorBtn), 'у чек-листа меню «Цвет» есть (только цвет текста, 28.11)');
   });
   test('в блоке кода нет кнопок жирный / курсив / подчёркнутый / зачёркнутый', () => {
     const ed = make('<pre>код</pre><p>текст</p>');
@@ -1258,11 +1263,11 @@ group('Автор: длинное имя переносится, блок код
     const ed = make('<p>x</p>');
     const pre = document.createElement('pre');
     pre.setAttribute('data-nums', '1');
-    pre.textContent = 'a';
+    pre.appendChild(document.createElement('br'));
     ed.editable.appendChild(pre);
     ed.focus();
     const r = document.createRange();
-    r.setStart(pre.firstChild, 1);
+    r.setStart(pre, 0);
     r.collapse(true);
     getSelection().removeAllRanges();
     getSelection().addRange(r);

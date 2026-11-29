@@ -22,7 +22,7 @@
 .ted-content blockquote.ted-callout::before {
   top: calc(12 * var(--ted-u));
   bottom: auto;
-  left: calc(12 * var(--ted-u));
+  inset-inline-start: calc(12 * var(--ted-u));
   width: calc(24 * var(--ted-u));
   height: calc(24 * var(--ted-u));
   background: var(--ted-c-heading);

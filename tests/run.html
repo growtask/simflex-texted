@@ -42,12 +42,11 @@
     styles: './styles/styles.test.js',       // этап 4: токены админки и сайта, только переменные, страница вокруг и сброс стилей сайта
     editor: './editor/editor.suite.js',    // типограф, сохранение, статистика и черновик
     site: './site/site.suite.js',        // поведение редактора и блоков на сайте
-    legacy: './legacy.suite.js',             // прежние тесты — страховка на время переноса блоков (этап 5)
     blocks: './blocks/blocks.suite.js',      // этап 5: реестр и тесты блоков из папок (blocks/<тип>/<тип>.test.js)
   };
   const params = new URLSearchParams(location.search);
   const suite = params.get('suite');
-  const names = suite ? suite.split(',') : Object.keys(SUITES).filter((name) => name !== 'legacy');
+  const names = suite ? suite.split(',') : Object.keys(SUITES);
   for (const n of names) {
     if (!SUITES[n]) throw new Error('Нет набора тестов: ' + n);
     await import(SUITES[n]);

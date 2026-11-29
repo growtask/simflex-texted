@@ -218,6 +218,13 @@ final class Sanitizer
                 }
                 continue;
             }
+            // направление письма (29.11): у любого тега, только auto / rtl / ltr — как в resources/js/core/allowlist.js
+            if ($name === 'dir') {
+                if (!in_array($value, ['auto', 'rtl', 'ltr'], true)) {
+                    $el->removeAttribute($attr->name);
+                }
+                continue;
+            }
             if (in_array($name, $allowed, true)) {
                 $keep = true;
             }

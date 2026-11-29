@@ -4,7 +4,7 @@
 // новый блок, JSON, стили.
 import PROSCONS_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
-import { bjEsc, bjLines } from '../../resources/js/core/blocks-json.js';
+import { bjEsc, bjLines, bjText } from '../../resources/js/core/blocks-json.js';
 
 registerBlock({
   ...PROSCONS_BLOCK,
@@ -41,5 +41,9 @@ registerBlock({
   fromJson: (b) => {
     const card = (c, name, title) => `<li class="ted-${name}"><strong>${bjEsc(c?.title || title)}</strong><ul>${(c?.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</ul></li>`;
     return `<ul class="ted-proscons">${card(b.pros, 'pros', 'Плюсы')}${card(b.cons, 'cons', 'Минусы')}</ul>`;
+  },
+  toJson: (el) => {
+    const card = (li) => (li ? { title: li.querySelector(':scope > strong')?.textContent || '', items: [...li.querySelectorAll(':scope > ul > li')].map((x) => bjText(x)) } : undefined);
+    return { type: 'proscons', pros: card(el.querySelector(':scope > li.ted-pros')), cons: card(el.querySelector(':scope > li.ted-cons')) };
   },
 });

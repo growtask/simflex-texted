@@ -13,6 +13,7 @@
 
 import PRODUCT_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjCompact } from '../../resources/js/core/blocks-json.js';
 import { urlOk } from '../../resources/js/core/urls.js';
 import { ProductUI } from './product.editor.js';
 
@@ -132,6 +133,10 @@ export function serializeProduct(el) {
 
 registerBlock({
   ...PRODUCT_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "product", "name": "Наушники", "price": "12 900 ₽", "oldPrice": "16 900 ₽", "url": "/catalog/1", "image": "/uf/p.webp" }
+  // "id" — товар каталога CMS (кнопка «В корзину»), без id — ручной (кнопка «Перейти»)
+  fromJson: (b) => productHTML(productData({ ...b, manual: !b.id })),
+  toJson: (el) => { const d = readProduct(el); return bjCompact({ type: 'product', name: d.name, price: d.price, oldPrice: d.old, url: d.url, image: d.image, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-product'),
   /** Макет block-product, state=empty: «Выберите товар», «0 ₽»; после вставки сразу открывается «Настройки товара». */
   create: (doc) => ({ el: makeProductBlock(doc, {}), focus: null }),

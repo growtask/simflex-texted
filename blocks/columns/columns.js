@@ -1,6 +1,7 @@
 // Блок «Колонки» — полностью в папке (этап 5). Контейнер: колонки — «хосты» обычных блоков (общий код — resources/js/core/containers.js).
 import COLUMNS_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { blocksToHtml, htmlToBlocks } from '../../resources/js/core/blocks-json.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks } from '../../resources/js/core/sanitize.js';
 import { normalizeRoot, isEmptyBlock, setPlaceholder } from '../../resources/js/core/blocks.js';
@@ -101,6 +102,9 @@ function unnestColumns(inner, doc) {
 registerBlock({
   toMarkdown: (el, md) => [...el.children].map((c) => md.blocks(c)).join('\n\n'),   // Ted.toMarkdown (22.11): колонки — друг за другом
   ...COLUMNS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "columns", "columns": [{ "blocks": [ … ] }, { "blocks": [ … ] }] } — от 2 до 4 колонок
+  fromJson: (b) => { const cols = (b.columns || []).slice(0, 4); while (cols.length < 2) cols.push({}); return `<div class="ted-columns ted-columns--${cols.length}">${cols.map((c) => `<div class="ted-columns__col">${blocksToHtml(c.blocks || (c.text ? [{ type: 'p', text: c.text }] : []))}</div>`).join('')}</div>`; },
+  toJson: (el, doc) => ({ type: 'columns', columns: [...el.querySelectorAll(':scope > .ted-columns__col')].map((c) => ({ blocks: htmlToBlocks(c.innerHTML, doc) })) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-columns'),
   /** Две колонки рядом, в каждой — пустой абзац с обычной заглушкой (решение 22.11); курсор в первой. */
   create: (doc) => { const el = makeColumns(doc, 2); return { el, focus: el.querySelector('p') }; },

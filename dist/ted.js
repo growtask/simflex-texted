@@ -1,7 +1,21 @@
-/*! Ted 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 16:09 */
+/*! Ted 1.3.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 18:41 */
 (function () {
 'use strict';
 
+// ---- загрузчик отдельных модулей (bin/build.json → lazy) ----
+const TED_SCRIPT = document.currentScript ? document.currentScript.src : '';
+function tedLazy(name) {
+  const box = (window.TedLazy = window.TedLazy || {});
+  if (box[name]) return Promise.resolve(box[name]);
+  box['_' + name] = box['_' + name] || new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = TED_SCRIPT.replace(/ted(\.min)?\.js(\?.*)?$/, (m, min, q) => 'ted.' + name + (min || '') + '.js' + (q || ''));
+    s.onload = () => (box[name] ? resolve(box[name]) : reject(new Error('texted: ' + name)));
+    s.onerror = () => { delete box['_' + name]; s.remove(); reject(new Error('texted: не загрузился ' + s.src)); };
+    document.head.appendChild(s);
+  });
+  return box['_' + name];
+}
 // ---- resources/js/core/i18n.js ----
 // Язык интерфейса редактора (решение заказчика 22.11: английский, смена — в «Ещё»). Строки в коде — русские;
 // t() возвращает перевод из словаря (lang/<язык>.js), а если его нет — русскую строку. Содержимое статьи не переводится.
@@ -392,7 +406,10 @@ addLang('en', {
   'Нужна ссылка: https://… или адрес страницы сайта': 'A link is needed: https://… or a site page address',
   'Ссылка: https://… или адрес страницы сайта': 'Link: https://… or a site page address',
   'Ссылка: адрес страницы, https://, mailto: или tel:': 'Link: page address, https://, mailto: or tel:',
-  'Этот документ открыт ещё в одной вкладке. Правьте в одной — иначе сохранение одной перезапишет другую': 'This document is open in another tab. Edit in one tab — otherwise saving one will overwrite the other',
+  'Статьёй правят в другой вкладке': 'The article is being edited in another tab',
+  'Править здесь': 'Edit here',
+  'Правку забрали в другую вкладку — несохранённое передано туда': 'Editing moved to another tab — unsaved changes went with it',
+  'В другой вкладке правку закончили — можно править здесь': 'Editing in the other tab has ended — you can edit here',
   'В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки': 'The document was saved in another tab. Saving here will overwrite those changes',
   'Документ сохранён в другой вкладке позже. Сохранить здесь и перезаписать те правки?': 'The document was saved later in another tab. Save here and overwrite those changes?',
   // типограф
@@ -509,6 +526,8 @@ addLang('en', {
 // ---- resources/js/ui/icons.js ----
 // Иконки из макета Figma (editor-icons). Сгенерировано автоматически, цвет — currentColor.
 const ICONS = {
+  // editor-icon style=printer (копия Simflex AI printer, 29.11) — печать в просмотре и в «Ещё»
+  'printer': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M7 15V21H17V15H7ZM19 17H20C20.2652 17 20.5195 16.8946 20.707 16.707C20.8946 16.5195 21 16.2652 21 16V11C21 10.7348 20.8946 10.4805 20.707 10.293C20.5195 10.1054 20.2652 10 20 10H4C3.73478 10 3.48051 10.1054 3.29297 10.293C3.10543 10.4805 3 10.7348 3 11V16C3 16.2652 3.10543 16.5195 3.29297 16.707C3.48051 16.8946 3.73478 17 4 17H5V15C5 13.8954 5.89543 13 7 13H17C18.1046 13 19 13.8954 19 15V17ZM7 3V8H17V3H7ZM19 8H20C20.7957 8 21.5585 8.3163 22.1211 8.87891C22.6837 9.44151 23 10.2043 23 11V16C23 16.7957 22.6837 17.5585 22.1211 18.1211C21.5585 18.6837 20.7957 19 20 19H19V21C19 22.1046 18.1046 23 17 23H7C5.89543 23 5 22.1046 5 21V19H4C3.20435 19 2.44151 18.6837 1.87891 18.1211C1.3163 17.5585 1 16.7956 1 16V11C1 10.2044 1.3163 9.44151 1.87891 8.87891C2.44151 8.3163 3.20435 8 4 8H5V3C5 2.46957 5.21087 1.96101 5.58594 1.58594C5.96101 1.21086 6.46957 1 7 1H17C17.5304 1 18.039 1.21086 18.4141 1.58594C18.7891 1.96101 19 2.46957 19 3V8Z" fill="currentColor"/></svg>',
   'bold': '<svg viewBox="24 24 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M42 40C42 39.2044 41.6837 38.4415 41.1211 37.8789C40.5585 37.3163 39.7956 37 39 37H31V43H39C39.7956 43 40.5585 42.6837 41.1211 42.1211C41.6837 41.5585 42 40.7956 42 40ZM44 40C44 41.3261 43.4728 42.5975 42.5352 43.5352C41.5975 44.4728 40.3261 45 39 45H31C30.4696 45 29.961 44.7891 29.5859 44.4141C29.2109 44.039 29 43.5304 29 43V29C29 28.4696 29.2109 27.961 29.5859 27.5859C29.961 27.2109 30.4696 27 31 27H38C39.3261 27 40.5975 27.5272 41.5352 28.4648C42.4728 29.4025 43 30.6739 43 32C43 33.3261 42.4728 34.5975 41.5352 35.5352C41.5016 35.5688 41.4661 35.6003 41.4316 35.6328C41.8327 35.8561 42.2048 36.1345 42.5352 36.4648C43.4728 37.4025 44 38.6739 44 40ZM31 35H38C38.7956 35 39.5585 34.6837 40.1211 34.1211C40.6837 33.5585 41 32.7956 41 32C41 31.2044 40.6837 30.4415 40.1211 29.8789C39.5585 29.3163 38.7956 29 38 29H31V35Z" fill="currentColor"/></svg>',
   'italic': '<svg viewBox="72 24 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M91 27C91.5523 27 92 27.4477 92 28C92 28.5523 91.5523 29 91 29H87.6934L82.4434 43H86C86.5523 43 87 43.4477 87 44C87 44.5523 86.5523 45 86 45H77C76.4477 45 76 44.5523 76 44C76 43.4477 76.4477 43 77 43H80.3066L85.5566 29H82C81.4477 29 81 28.5523 81 28C81 27.4477 81.4477 27 82 27H91Z" fill="currentColor"/></svg>',
   'underline': '<svg viewBox="120 24 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M140 43C140.552 43 141 43.4477 141 44C141 44.5523 140.552 45 140 45H124C123.448 45 123 44.5523 123 44C123 43.4477 123.448 43 124 43H140ZM125 34V28C125 27.4477 125.448 27 126 27C126.552 27 127 27.4477 127 28V34C127 35.3261 127.527 36.5975 128.465 37.5352C129.403 38.4728 130.674 39 132 39C133.326 39 134.597 38.4728 135.535 37.5352C136.473 36.5975 137 35.3261 137 34V28C137 27.4477 137.448 27 138 27C138.552 27 139 27.4477 139 28V34C139 35.8565 138.263 37.6374 136.95 38.9502C135.637 40.2629 133.857 41 132 41C130.143 41 128.363 40.2629 127.05 38.9502C125.737 37.6374 125 35.8565 125 34Z" fill="currentColor"/></svg>',
@@ -733,6 +752,8 @@ function cleanAttributes(el, tag) {
       continue;
     }
     if (name === 'id') { if (!ID_PATTERN.test(value)) el.removeAttribute(attr.name); continue; }
+    // направление письма (29.11): у любого тега, только auto / rtl / ltr — абзац на иврите или арабском, статья справа налево
+    if (name === 'dir') { if (!/^(?:auto|rtl|ltr)$/.test(value)) el.removeAttribute(attr.name); continue; }
     if (!allowed.includes(name)) { el.removeAttribute(attr.name); continue; }
     if (ALLOW_URL_ATTRS.includes(name)) {
       const kind = name === 'href' ? 'link' : (name === 'src' && (tag === 'img' || (tag === 'source' && el.parentElement && el.parentElement.tagName === 'PICTURE'))) ? 'image' : 'media';
@@ -1486,7 +1507,7 @@ function tidySteps(list, doc) {
 }
 
 function cleanListItem(node, doc) {
-  const li = doc.createElement('li');
+  const li = keepDir(doc.createElement('li'), node);
   for (const cls of ['ted-checked', 'ted-pros', 'ted-cons']) {
     if (node.classList && node.classList.contains(cls)) li.classList.add(cls);
   }
@@ -1679,7 +1700,15 @@ function applyCodeMeta(pre, lang, nums) {
   if (nums) pre.removeAttribute('data-nonums'); else pre.setAttribute('data-nonums', '');
 }
 
+/** Направление письма (29.11): dir="auto" / "rtl" / "ltr" переносится в очищенный блок (абзац на иврите, статья справа налево). */
+function keepDir(el, src) {
+  const dir = src.getAttribute && src.getAttribute('dir');
+  if (dir === 'auto' || dir === 'rtl' || dir === 'ltr') el.setAttribute('dir', dir);
+  return el;
+}
+
 function withAlign(el, src) {
+  keepDir(el, src);
   const align = (src.style && src.style.textAlign) || src.getAttribute('align') || '';
   let cls = '';
   let bg = '';
@@ -1837,10 +1866,11 @@ function serializeBlocks(frag) {
 
 function serializeList(list, indent) {
   const tag = list.tagName.toLowerCase();
-  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '');
+  const dirOf = (el) => (/^(?:auto|rtl|ltr)$/.test(el.getAttribute('dir') || '') ? ` dir="${el.getAttribute('dir')}"` : '');   // направление письма (29.11)
+  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '') + dirOf(list);
   const items = [];
   for (const li of list.children) {
-    const liCls = li.className ? ` class="${li.className}"` : '';
+    const liCls = (li.className ? ` class="${li.className}"` : '') + dirOf(li);
     let inline = '';
     const nested = [];
     for (const c of li.childNodes) {
@@ -2146,10 +2176,36 @@ class History {
     return true;
   }
 
+  /**
+   * Снимок → документ. Меняются только блоки между общим началом и общим концом (29.11): раньше заменялось всё
+   * содержимое, и браузер заново считал стили всех блоков — отмена на статье из 1000 блоков шла ~300 мс; заодно не
+   * перезагружаются картинки и не теряются обёртки медиа у блоков, которых отмена не касается.
+   */
   apply(snap) {
-    this.root.innerHTML = snap.html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = snap.html;
+    const next = Array.from(tpl.content.childNodes);
+    const cur = Array.from(this.root.childNodes);
+    const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType === 1 ? this.cleanHtml(a) === b.outerHTML : a.nodeValue === b.nodeValue);
+    let head = 0;
+    while (head < cur.length && head < next.length && same(cur[head], next[head])) head += 1;
+    let tail = 0;
+    while (tail < cur.length - head && tail < next.length - head && same(cur[cur.length - 1 - tail], next[next.length - 1 - tail])) tail += 1;
+    const anchor = cur[cur.length - tail] || null;
+    for (const node of cur.slice(head, cur.length - tail)) node.remove();
+    for (const node of next.slice(head, next.length - tail)) this.root.insertBefore(node, anchor);
     restoreSelection(this.root, snap.sel);
     if (this.onRestore) this.onRestore();
+  }
+
+  /** HTML блока верхнего уровня так, как его записывает snapshot(): без панелей медиа, служебных полей и атрибутов. */
+  cleanHtml(el) {
+    let node = el;
+    if (el.querySelector('[data-tedui-media-panel], [data-tedui-m]') || el.matches(wrapSelector())) {
+      node = el.cloneNode(true);
+      node.querySelectorAll('[data-tedui-media-panel], [data-tedui-m]').forEach((n) => n.remove());
+    }
+    return node.outerHTML.replace(UI_ATTRS, '');
   }
 }
 
@@ -3129,6 +3185,27 @@ const bjLines = (t) => bjEsc(t).replace(/\r?\n/g, '<br>');
 const bjUrl = (u) => bjEsc(u);
 const bjAlign = (b) => (b.align && ['center', 'right'].includes(b.align) ? `ted-align-${b.align}` : '');
 
+// обратный путь (выгрузка в JSON, 29.11): блок → описание полями; toJson у блока в blocks/<тип>/<тип>.js
+/** Текст элемента: <br> → перевод строки (обратное bjLines). */
+const bjText = (el) => [...el.childNodes].map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('');
+/** Фон и выравнивание из классов блока (обратное bjBg / bjAlign). */
+function bjStyle(el) {
+  const out = {};
+  const cls = ` ${el.className || ''} `;
+  const bg = / ted-bg-(gray|color1|color2) /.exec(cls);
+  if (bg) out.bg = bg[1];
+  const al = / ted-align-(center|right) /.exec(cls);
+  if (al) out.align = al[1];
+  return out;
+}
+/** Без пустых полей ('', null, false, []): описание короче, сборка та же. */
+const bjCompact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !(v === '' || v == null || v === false || (Array.isArray(v) && !v.length))));
+
+// сверка «описание → HTML»: поле описания берётся, только если сборка даёт тот же чистый HTML (index.js передаёт Ted.clean)
+let canon = null;
+function setJsonCanon(fn) { canon = fn; }
+const sameHtml = (a, b) => { const n = (h) => canon(h).replace(/>\s+</g, '><').trim(); return n(a) === n(b); };
+
 const BJ_RENDER = {
   // любой блок как есть: { "type": "html", "html": "<figure class=\"ted-table\">…" } — дальше обычная очистка (выгрузка в JSON, 22.11)
   html: (b) => String(b.html || ''),
@@ -3152,8 +3229,9 @@ function blocksToHtml(list, skipped = []) {
 function blockJsonTypes() { return [...Object.keys(BJ_RENDER), ...registeredBlocks().filter((d) => d.fromJson).map((d) => d.jsonType || d.type)]; }
 
 /**
- * Сохранённый HTML → список блоков JSON (выгрузка, 22.11). Простой текст (абзац, заголовок без оформления) — { type, text },
- * линия — { type: "hr" }, остальное — { type: "html", html } без потерь: Ted.fromBlocks собирает его обратно.
+ * Сохранённый HTML → список блоков JSON (выгрузка, 22.11; полями — 29.11). Блок с toJson описывается полями, если
+ * Ted.fromBlocks собирает из описания тот же HTML; иначе (жирный в тексте, цвет, свои атрибуты) — { type: "html", html }
+ * без потерь. Контейнеры (аккордеон, вкладки, колонки) описывают своё содержимое тем же списком blocks.
  */
 function htmlToBlocks(html, doc = document) {
   const box = doc.createElement('div');
@@ -3164,6 +3242,12 @@ function htmlToBlocks(html, doc = document) {
   return [...root.children].map((el) => {
     const t = el.tagName.toLowerCase();
     const d = defOf(el);   // блок без текста и без настроек (линия) — просто вид
+    if (d && d.toJson && canon) {
+      try {
+        const obj = d.toJson(el, doc);
+        if (obj && sameHtml(blocksToHtml([obj]), el.outerHTML)) return obj;
+      } catch (e) { /* не описывается полями — кусок HTML */ }
+    }
     if (d && d.object && d.fromJson && !el.attributes.length && !el.childNodes.length) return { type: d.jsonType || d.type };
     if (/^(p|h[2-6])$/.test(t) && plain(el)) return { type: t, text: text(el) };
     return { type: 'html', html: el.outerHTML };
@@ -3403,626 +3487,99 @@ function htmlToMarkdown(html, doc = document) {
   return blocksMd(root).replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
-// ---- resources/js/core/docx.js ----
-// Word (.docx) без библиотек (1.0.5): docx — zip с XML. Распаковка — DecompressionStream браузера, упаковка — без сжатия
-// (stored: Word открывает такие файлы, картинки внутри и так сжаты). Загрузка: заголовки, абзацы, жирный / курсив /
-// подчёркнутый / зачёркнутый, ссылки, списки с вложенностью, цитаты, подписи, таблицы, картинки (файлами — редактор
-// загружает их на сервер, как вставленные). Выгрузка: те же элементы плюс код, линия; картинки встраиваются (WebP и другие —
-// перекодируются в PNG), чужие без CORS — ссылкой. Всё загруженное дальше проходит обычную очистку и набор блоков поля.
-
-const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const enc = new TextEncoder();
-const dec = new TextDecoder();
-
-// ---------------------------------------------------------------------------
-// zip
-// ---------------------------------------------------------------------------
-
-async function inflateRaw(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-/** Файлы zip: имя → () => Promise<Uint8Array>. Ошибка — не zip. */
-function unzip(buffer) {
-  const u8 = new Uint8Array(buffer);
-  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  let eocd = -1;
-  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('not zip');
-  const count = dv.getUint16(eocd + 10, true);
-  let p = dv.getUint32(eocd + 16, true);
-  const files = new Map();
-  for (let n = 0; n < count; n++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('bad zip');
-    const method = dv.getUint16(p + 10, true);
-    const size = dv.getUint32(p + 20, true);
-    const nameLen = dv.getUint16(p + 28, true);
-    const extraLen = dv.getUint16(p + 30, true);
-    const commentLen = dv.getUint16(p + 32, true);
-    const local = dv.getUint32(p + 42, true);
-    const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
-    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
-    const data = u8.subarray(start, start + size);
-    files.set(name, () => (method === 0 ? Promise.resolve(data) : method === 8 ? inflateRaw(data) : Promise.reject(new Error('zip method ' + method))));
-    p += 46 + nameLen + extraLen + commentLen;
-  }
-  return files;
-}
-
-let crcTable = null;
-function crc32(u8) {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; }
-  }
-  let c = 0xffffffff;
-  for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-/** Zip без сжатия: [{ name, data: Uint8Array | string }] → Blob. */
-function zip(entries, type = 'application/zip') {
-  const parts = [];
-  const central = [];
-  let offset = 0;
-  for (const e of entries) {
-    const name = enc.encode(e.name);
-    const data = typeof e.data === 'string' ? enc.encode(e.data) : e.data;
-    const crc = crc32(data);
-    const head = new DataView(new ArrayBuffer(30));
-    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true); head.setUint16(8, 0, true);
-    head.setUint16(10, 0, true); head.setUint16(12, 0x21, true); head.setUint32(14, crc, true);
-    head.setUint32(18, data.length, true); head.setUint32(22, data.length, true); head.setUint16(26, name.length, true); head.setUint16(28, 0, true);
-    parts.push(new Uint8Array(head.buffer), name, data);
-    const cd = new DataView(new ArrayBuffer(46));
-    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true); cd.setUint16(10, 0, true);
-    cd.setUint16(12, 0, true); cd.setUint16(14, 0x21, true); cd.setUint32(16, crc, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true);
-    cd.setUint16(28, name.length, true); cd.setUint32(42, offset, true);
-    central.push(new Uint8Array(cd.buffer), name);
-    offset += 30 + name.length + data.length;
-  }
-  const cdSize = central.reduce((s, b) => s + b.length, 0);
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
-  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type });
-}
-
-// ---------------------------------------------------------------------------
-// Word → HTML
-// ---------------------------------------------------------------------------
-
-const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const kids = (el, name) => (el ? [...el.children].filter((c) => c.localName === name) : []);
-const kid = (el, name) => kids(el, name)[0] || null;
-const wAttr = (el, name) => (el ? el.getAttributeNS(W, name) ?? el.getAttribute('w:' + name) : null);
-const onFlag = (el) => !!el && !/^(false|0|none|off)$/i.test(wAttr(el, 'val') || '');
-const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-/** Метка картинки в HTML загруженного документа: «[[texted-word-image-N]]» — отдельный абзац. */
-const WORD_IMAGE = '[[texted-word-image-';
-
-async function readXml(files, name) {
-  const get = files.get(name);
-  if (!get) return null;
-  return new DOMParser().parseFromString(dec.decode(await get()), 'application/xml');
-}
-
-/** Стили документа: id → { level (заголовок 1…), quote }. */
-function readStyles(doc) {
-  const out = {};
-  if (!doc) return out;
-  const all = [...doc.getElementsByTagNameNS(W, 'style')];
-  const byId = Object.fromEntries(all.map((s) => [wAttr(s, 'styleId'), s]));
-  const info = (s, depth = 0) => {
-    if (!s || depth > 8) return {};
-    const name = (wAttr(kid(s, 'name'), 'val') || '').toLowerCase();
-    const m = /^heading\s*(\d)$/.exec(name);
-    if (m) return { level: +m[1] };
-    if (name === 'title') return { level: 1 };
-    if (/quote|цитата/.test(name)) return { quote: true };
-    const ol = kid(kid(s, 'pPr'), 'outlineLvl');
-    if (ol && +wAttr(ol, 'val') < 6) return { level: +wAttr(ol, 'val') + 1 };
-    const base = wAttr(kid(s, 'basedOn'), 'val');
-    return base ? info(byId[base], depth + 1) : {};
-  };
-  for (const s of all) out[wAttr(s, 'styleId')] = info(s);
-  return out;
-}
-
-/** Нумерация: numId → ilvl → 'ul' | 'ol'. */
-function readNumbering(doc) {
-  const out = {};
-  if (!doc) return out;
-  const abstract = {};
-  for (const a of doc.getElementsByTagNameNS(W, 'abstractNum')) {
-    abstract[wAttr(a, 'abstractNumId')] = Object.fromEntries(kids(a, 'lvl').map((l) => [wAttr(l, 'ilvl'), wAttr(kid(l, 'numFmt'), 'val') === 'bullet' ? 'ul' : 'ol']));
-  }
-  for (const n of doc.getElementsByTagNameNS(W, 'num')) out[wAttr(n, 'numId')] = abstract[wAttr(kid(n, 'abstractNumId'), 'val')] || {};
-  return out;
-}
-
-/**
- * .docx → HTML статьи. { html, images, skippedImages }. Ошибка — не документ Word.
- * Заголовок 1 → h2 (h1 у страницы свой), 2 → h3, 3 и ниже → h4.
- */
-async function docxToHtml(buffer) {
-  const files = unzip(buffer);
-  const doc = await readXml(files, 'word/document.xml');
-  if (!doc || !doc.getElementsByTagNameNS(W, 'body')[0]) throw new Error('not docx');
-  const styles = readStyles(await readXml(files, 'word/styles.xml'));
-  const numbering = readNumbering(await readXml(files, 'word/numbering.xml'));
-  const relsDoc = await readXml(files, 'word/_rels/document.xml.rels');
-  const rels = {};
-  if (relsDoc) for (const r of relsDoc.getElementsByTagName('Relationship')) rels[r.getAttribute('Id')] = { target: r.getAttribute('Target') || '', external: r.getAttribute('TargetMode') === 'External' };
-  const images = [];
-  let skippedImages = 0;
-
-  // картинка — метка-абзац [[texted-word-image-N]]: в HTML статьи data: не пускаем (блок «Изображение» — только файлы
-  // на сервере); редактор ставит на место метки блок и загружает файл, как вставленный (exchange.js → placeWordImages)
-  const imageHtml = async (rid) => {
-    const rel = rels[rid];
-    if (!rel || rel.external) { skippedImages++; return ''; }
-    const path = rel.target.startsWith('/') ? rel.target.slice(1) : 'word/' + rel.target.replace(/^\.\//, '');
-    const ext = (path.split('.').pop() || '').toLowerCase();
-    const type = IMAGE_TYPES[ext];
-    const get = files.get(path);
-    if (!type || !get) { skippedImages++; return ''; }   // EMF / WMF и прочее браузер не покажет
-    images.push(new File([await get()], `word-image-${images.length + 1}.${ext === 'jpeg' ? 'jpg' : ext}`, { type }));
-    return `<p>${WORD_IMAGE}${images.length}]]</p>`;
-  };
-
-  /** Текст абзаца: отрезки с оформлением, соседние одинаковые склеиваются. Картинки — отдельно, блоками после абзаца. */
-  const inline = async (p, pics) => {
-    const segs = [];
-    const run = async (r, href) => {
-      const pr = kid(r, 'rPr');
-      const f = { b: onFlag(kid(pr, 'b')), i: onFlag(kid(pr, 'i')), u: !!kid(pr, 'u') && wAttr(kid(pr, 'u'), 'val') !== 'none', s: onFlag(kid(pr, 'strike')) || onFlag(kid(pr, 'dstrike')), href };
-      const va = wAttr(kid(pr, 'vertAlign'), 'val');
-      f.sup = va === 'superscript';
-      f.sub = va === 'subscript';
-      for (const c of r.children) {
-        if (c.localName === 't') segs.push({ ...f, html: escHtml(c.textContent) });
-        else if (c.localName === 'tab') segs.push({ ...f, html: ' ' });
-        else if (c.localName === 'noBreakHyphen') segs.push({ ...f, html: '-' });
-        else if (c.localName === 'br' && !wAttr(c, 'type')) segs.push({ ...f, html: '<br>' });
-        else if (c.localName === 'drawing' || c.localName === 'pict') {
-          const blip = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'blip')[0];
-          const vml = [...c.getElementsByTagName('*')].find((x) => x.localName === 'imagedata');
-          const rid = blip ? blip.getAttributeNS(R, 'embed') : vml ? vml.getAttributeNS(R, 'id') : null;
-          if (rid) pics.push(await imageHtml(rid));
-        }
-      }
-    };
-    const walk = async (el, href) => {
-      for (const c of el.children) {
-        if (c.localName === 'r') await run(c, href);
-        else if (c.localName === 'hyperlink') {
-          const rel = rels[c.getAttributeNS(R, 'id')];
-          await walk(c, rel && rel.external && /^(https?:|mailto:|tel:)/i.test(rel.target) ? rel.target : href);
-        } else if (['ins', 'smartTag', 'fldSimple', 'customXml', 'sdtContent', 'sdt'].includes(c.localName)) await walk(c, href);
-      }
-    };
-    await walk(p, null);
-    let html = '';
-    let i = 0;
-    while (i < segs.length) {
-      const key = ['b', 'i', 'u', 's', 'sup', 'sub', 'href'].map((k) => segs[i][k]).join('|');
-      let text = '';
-      const first = segs[i];
-      while (i < segs.length && ['b', 'i', 'u', 's', 'sup', 'sub', 'href'].map((k) => segs[i][k]).join('|') === key) text += segs[i++].html;
-      if (!text.replace(/<br>/g, '').trim() && !text.includes('<br>')) { html += text; continue; }
-      let t = text;
-      if (first.sup) t = `<sup>${t}</sup>`;
-      if (first.sub) t = `<sub>${t}</sub>`;
-      if (first.s) t = `<s>${t}</s>`;
-      if (first.u && !first.href) t = `<u>${t}</u>`;
-      if (first.i) t = `<em>${t}</em>`;
-      if (first.b) t = `<strong>${t}</strong>`;
-      if (first.href) t = `<a href="${escHtml(first.href)}">${t}</a>`;
-      html += t;
-    }
-    return html.replace(/(<br>)+$/, '');
-  };
-
-  const out = [];
-  let list = null;   // { stack: [{ type }], html }
-  const closeList = () => {
-    if (!list) return;
-    while (list.stack.length) list.html += `</li></${list.stack.pop()}>`;
-    out.push(list.html);
-    list = null;
-  };
-  const addItem = (type, level, html) => {
-    if (!list) list = { stack: [], html: '' };
-    const st = list.stack;
-    if (st.length && level < st.length - 1) { while (st.length > level + 1) list.html += `</li></${st.pop()}>`; }
-    if (st.length === level + 1 && st[level] !== type) { list.html += `</li></${st.pop()}>`; }
-    if (st.length === level + 1) list.html += `</li><li>${html}`;
-    else {
-      while (st.length < level + 1) { st.push(type); list.html += `<${type}><li>${st.length === level + 1 ? html : ''}`; }
-    }
-  };
-
-  const paragraph = async (p) => {
-    const pPr = kid(p, 'pPr');
-    const style = styles[wAttr(kid(pPr, 'pStyle'), 'val')] || {};
-    const pics = [];
-    const html = await inline(p, pics);
-    const numPr = kid(pPr, 'numPr');
-    const numId = wAttr(kid(numPr, 'numId'), 'val');
-    const has = html.replace(/<[^>]+>/g, '').trim();
-    if (numPr && numId && numId !== '0' && !style.level) {
-      const level = Math.min(8, +wAttr(kid(numPr, 'ilvl'), 'val') || 0);
-      if (has) addItem((numbering[numId] || {})[String(level)] || 'ul', level, html);
-    } else {
-      closeList();
-      if (has) {
-        if (style.level) { const h = Math.min(4, style.level + 1); out.push(`<h${h}>${html}</h${h}>`); }
-        else if (style.quote) out.push(`<blockquote><p>${html}</p></blockquote>`);
-        else out.push(`<p>${html}</p>`);
-      }
-    }
-    for (const pic of pics) if (pic) { closeList(); out.push(pic); }
-  };
-
-  const table = async (tbl) => {
-    closeList();
-    const rows = [];
-    for (const tr of kids(tbl, 'tr')) {
-      const head = !!kid(kid(tr, 'trPr'), 'tblHeader');
-      const cells = [];
-      for (const tc of kids(tr, 'tc')) {
-        const parts = [];
-        for (const p of tc.getElementsByTagNameNS(W, 'p')) { const t = await inline(p, []); if (t.replace(/<[^>]+>/g, '').trim()) parts.push(t); }
-        const tag = head ? 'th' : 'td';
-        cells.push(`<${tag}>${parts.join('<br>')}</${tag}>`);
-      }
-      if (cells.length) rows.push((head ? '<thead>' : '') + `<tr>${cells.join('')}</tr>` + (head ? '</thead>' : ''));
-    }
-    if (rows.length) out.push(`<table>${rows.join('')}</table>`.replace(/<\/thead><thead>/g, ''));
-  };
-
-  const blocks = async (el) => {
-    for (const c of el.children) {
-      if (c.localName === 'p') await paragraph(c);
-      else if (c.localName === 'tbl') await table(c);
-      else if (c.localName === 'sdt') await blocks(kid(c, 'sdtContent') || c);
-      else if (c.localName === 'customXml') await blocks(c);
-    }
-  };
-  await blocks(doc.getElementsByTagNameNS(W, 'body')[0]);
-  closeList();
-  return { html: out.join('\n'), images, skippedImages };
-}
-
-// ---------------------------------------------------------------------------
-// HTML → Word
-// ---------------------------------------------------------------------------
-
-const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const BLOCK = /^(P|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|THEAD|TBODY|TFOOT|TR|FIGURE|FIGCAPTION|DIV|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|NAV|DETAILS|SUMMARY|HR|DL|DT|DD|IMG|IFRAME|VIDEO|AUDIO)$/;
-const EMU_PX = 9525;
-const MAX_PX = 600;   // ширина текста страницы A4 с полями ~16,5 см
-
-/** Картинка → { data: PNG/JPEG/GIF, ext, w, h } или null (чужая без CORS, битая). */
-async function loadImage(src) {
-  try {
-    const res = await fetch(src, { mode: 'cors', credentials: 'same-origin' });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const bmp = await createImageBitmap(blob);
-    let { width: w, height: h } = bmp;
-    let data;
-    let ext;
-    if (/^image\/(png|jpeg|gif)$/.test(blob.type)) {
-      data = new Uint8Array(await blob.arrayBuffer());
-      ext = blob.type === 'image/jpeg' ? 'jpeg' : blob.type.split('/')[1];
-    } else {
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      canvas.getContext('2d').drawImage(bmp, 0, 0);
-      const png = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
-      if (!png) return null;
-      data = new Uint8Array(await png.arrayBuffer());
-      ext = 'png';
-    }
-    if (bmp.close) bmp.close();
-    if (w > MAX_PX) { h = Math.round(h * MAX_PX / w); w = MAX_PX; }
-    return { data, ext, w, h };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * HTML статьи → .docx (Blob). { blob, missedImages }.
- * h2 → «Заголовок 1», h3 → «Заголовок 2», h4–h6 → «Заголовок 3» (видны в навигации Word).
- */
-async function htmlToDocx(html, { title = '' } = {}) {
-  const root = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html').body.firstElementChild;
-  const rels = [];
-  const media = [];
-  const nums = ['ul'];   // numId (с 1) → 'ul' | 'ol': 1 — все маркированные, у каждого нумерованного списка свой (счёт с 1)
-  let missedImages = 0;
-  let picId = 0;
-  const rel = (type, target, external) => {
-    const id = 'rId' + (rels.length + 10);
-    rels.push({ id, type, target, external });
-    return id;
-  };
-  const absUrl = (href) => { try { return new URL(href, document.baseURI).href; } catch { return ''; } };
-
-  const rPr = (f) => {
-    const p = [];
-    if (f.code) p.push('<w:rStyle w:val="CodeChar"/>');
-    else if (f.link) p.push('<w:rStyle w:val="Hyperlink"/>');
-    if (f.b) p.push('<w:b/>');
-    if (f.i) p.push('<w:i/>');
-    if (f.s) p.push('<w:strike/>');
-    if (f.u && !f.link) p.push('<w:u w:val="single"/>');
-    if (f.sup) p.push('<w:vertAlign w:val="superscript"/>');
-    if (f.sub) p.push('<w:vertAlign w:val="subscript"/>');
-    return p.length ? `<w:rPr>${p.join('')}</w:rPr>` : '';
-  };
-  const textRun = (text, f) => (text ? `<w:r>${rPr(f)}<w:t xml:space="preserve">${x(text)}</w:t></w:r>` : '');
-
-  const imageRun = async (img) => {
-    const src = img.getAttribute('src');
-    const pic = src ? await loadImage(absUrl(src)) : null;
-    if (!pic) { missedImages++; return src ? textRun(img.getAttribute('alt') || absUrl(src), {}) : ''; }
-    const name = `image${media.length + 1}.${pic.ext}`;
-    media.push({ name, data: pic.data, ext: pic.ext });
-    const rid = rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/image', 'media/' + name);
-    const cx = pic.w * EMU_PX;
-    const cy = pic.h * EMU_PX;
-    const id = ++picId;
-    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}" descr="${x(img.getAttribute('alt') || '')}"/>`
-      + '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
-      + '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-      + `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>`
-      + `<pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>`
-      + `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>`
-      + '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
-  };
-
-  /** Строчное содержимое → прогоны Word. pre — пробелы и переносы как есть. */
-  const runs = async (nodes, f = {}, pre = false) => {
-    let out = '';
-    for (const n of nodes) {
-      if (n.nodeType === 3) {
-        const t = pre ? n.data : n.data.replace(/\s+/g, ' ');
-        out += pre ? t.split('\n').map((line) => textRun(line, f)).join('<w:r><w:br/></w:r>') : textRun(t, f);
-        continue;
-      }
-      if (n.nodeType !== 1) continue;
-      const tag = n.tagName;
-      if (tag === 'BR') { out += '<w:r><w:br/></w:r>'; continue; }
-      if (tag === 'IMG') { out += await imageRun(n); continue; }
-      if (/^(BUTTON|SCRIPT|STYLE|TEMPLATE|SVG|INPUT|SELECT|TEXTAREA)$/.test(tag)) continue;
-      const g = { ...f };
-      if (/^(STRONG|B)$/.test(tag)) g.b = true;
-      if (/^(EM|I)$/.test(tag)) g.i = true;
-      if (tag === 'U') g.u = true;
-      if (/^(S|DEL|STRIKE)$/.test(tag)) g.s = true;
-      if (/^(CODE|KBD|SAMP)$/.test(tag)) g.code = true;
-      if (tag === 'SUP') g.sup = true;
-      if (tag === 'SUB') g.sub = true;
-      const href = tag === 'A' ? n.getAttribute('href') || '' : '';
-      if (href && !href.startsWith('#') && /^(https?:|mailto:|tel:)/i.test(absUrl(href))) {
-        g.link = true;
-        const rid = rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', absUrl(href), true);
-        out += `<w:hyperlink r:id="${rid}">${await runs(n.childNodes, g, pre)}</w:hyperlink>`;
-      } else out += await runs(n.childNodes, g, pre);
-    }
-    return out;
-  };
-
-  const para = (content, { style = '', num = null, extra = '' } = {}) => {
-    const pPr = (style ? `<w:pStyle w:val="${style}"/>` : '') + (num ? `<w:numPr><w:ilvl w:val="${num.level}"/><w:numId w:val="${num.id}"/></w:numPr>` : '') + extra;
-    return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${content}</w:p>`;
-  };
-  const hasText = (s) => /<w:t[ >]|<w:drawing>/.test(s);
-
-  const HEAD = { H1: 'Heading1', H2: 'Heading1', H3: 'Heading2', H4: 'Heading3', H5: 'Heading3', H6: 'Heading3' };
-
-  /** Блоки контейнера; подряд идущие строчные узлы — один абзац. */
-  const blocks = async (el, ctx = {}) => {
-    let out = '';
-    let pending = [];
-    const flush = async () => {
-      if (!pending.length) return;
-      // переносы строк между блоками в HTML — не абзац
-      if (pending.every((n) => n.nodeType === 3 && !n.data.trim())) { pending = []; return; }
-      const r = await runs(pending, ctx.f || {});
-      pending = [];
-      if (hasText(r)) out += para(r, { style: ctx.style || '' });
-    };
-    for (const n of el.childNodes) {
-      if (n.nodeType === 3 || (n.nodeType === 1 && !BLOCK.test(n.tagName))) { pending.push(n); continue; }
-      if (n.nodeType !== 1) continue;
-      await flush();
-      const piece = await block(n, ctx);
-      if (out.endsWith('</w:tbl>') && piece.startsWith('<w:tbl>')) out += para('');   // Word склеивает соседние таблицы
-      out += piece;
-    }
-    await flush();
-    return out;
-  };
-
-  const list = async (el, level, ordered) => {
-    let id;
-    if (ordered) { nums.push('ol'); id = nums.length; } else id = 1;
-    let out = '';
-    for (const li of el.children) {
-      if (li.tagName !== 'LI') continue;
-      const inlineNodes = [];
-      const nested = [];
-      for (const c of li.childNodes) {
-        if (c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName)) nested.push(c);
-        else if (c.nodeType === 1 && /^(P|DIV)$/.test(c.tagName)) { if (inlineNodes.length) inlineNodes.push(document.createElement('br')); inlineNodes.push(...c.childNodes); }
-        else inlineNodes.push(c);
-      }
-      const r = await runs(inlineNodes);
-      out += para(hasText(r) ? r : '', { style: 'ListParagraph', num: { level: Math.min(8, level), id } });
-      for (const sub of nested) out += await list(sub, level + 1, sub.tagName === 'OL');
-    }
-    return out;
-  };
-
-  const table = async (el) => {
-    const rows = [...el.querySelectorAll('tr')].filter((tr) => tr.closest('table') === el);
-    if (!rows.length) return '';
-    const cols = Math.max(...rows.map((tr) => [...tr.children].length));
-    let out = '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="pct"/><w:tblLook w:val="0420" w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr><w:tblGrid>'
-      + Array.from({ length: cols }, () => `<w:gridCol w:w="${Math.floor(9000 / cols)}"/>`).join('') + '</w:tblGrid>';
-    for (const tr of rows) {
-      const head = tr.parentNode.tagName === 'THEAD' || [...tr.children].every((c) => c.tagName === 'TH');
-      out += `<w:tr>${head ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}`;
-      for (const cell of tr.children) {
-        const r = await runs(cell.childNodes);   // шапка жирная стилем таблицы (firstRow), а не прямым оформлением
-        out += `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${para(r)}</w:tc>`;
-      }
-      out += '</w:tr>';
-    }
-    return out + '</w:tbl>';
-  };
-
-  const block = async (n, ctx) => {
-    const tag = n.tagName;
-    if (HEAD[tag]) { const r = await runs(n.childNodes); return hasText(r) ? para(r, { style: HEAD[tag] }) : ''; }
-    if (tag === 'P') { const r = await runs(n.childNodes, ctx.f || {}); return hasText(r) ? para(r, { style: ctx.style || '' }) : ''; }
-    if (tag === 'UL' || tag === 'OL') return list(n, 0, tag === 'OL');
-    if (tag === 'PRE') return n.textContent.replace(/\n$/, '').split('\n').map((line) => para(textRun(line, {}), { style: 'Code' })).join('');
-    if (tag === 'BLOCKQUOTE') return blocks(n, { ...ctx, style: 'Quote' });
-    if (tag === 'HR') return para('', { extra: '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>' });
-    if (tag === 'TABLE') return table(n);
-    if (tag === 'IMG') return para(await imageRun(n));
-    if (tag === 'FIGCAPTION') { const r = await runs(n.childNodes); return hasText(r) ? para(r, { style: 'Caption' }) : ''; }
-    if (tag === 'SUMMARY') { const r = await runs(n.childNodes, { b: true }); return hasText(r) ? para(r) : ''; }
-    if (/^(IFRAME|VIDEO|AUDIO)$/.test(tag)) {
-      const src = n.getAttribute('src') || (n.querySelector('source') || { getAttribute: () => '' }).getAttribute('src');
-      if (!src || !/^https?:/i.test(absUrl(src))) return '';
-      const rid = rel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', absUrl(src), true);
-      return para(`<w:hyperlink r:id="${rid}">${textRun(n.getAttribute('title') || absUrl(src), { link: true })}</w:hyperlink>`);
-    }
-    if (tag === 'FIGURE') {
-      const imgs = [...n.querySelectorAll('img')].filter((i) => !i.closest('a[download]'));
-      if (imgs.length && !n.querySelector('table')) {
-        let out = '';
-        for (const img of imgs) out += para(await imageRun(img));
-        const cap = n.querySelector('figcaption');
-        if (cap) out += await block(cap, ctx);
-        return out;
-      }
-    }
-    return blocks(n, ctx);
-  };
-
-  let body = await blocks(root);
-  if (!body || body.endsWith('</w:tbl>')) body += para('');   // документ не кончается таблицей
-  const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
-  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${W_NS}><w:body>${body || para('')}`
-    + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
-
-  const lvls = (bullet) => Array.from({ length: 9 }, (_, l) => `<w:lvl w:ilvl="${l}"><w:start w:val="1"/><w:numFmt w:val="${bullet ? 'bullet' : 'decimal'}"/>`
-    + `<w:lvlText w:val="${bullet ? ['•', '◦', '▪'][l % 3] : `%${l + 1}.`}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (l + 1)}" w:hanging="360"/></w:pPr></w:lvl>`).join('');
-  const numberingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="${W}">`
-    + `<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${lvls(true)}</w:abstractNum>`
-    + `<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${lvls(false)}</w:abstractNum>`
-    + nums.map((t, i) => `<w:num w:numId="${i + 1}"><w:abstractNumId w:val="${t === 'ol' ? 1 : 0}"/>${t === 'ol' ? '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>' : ''}</w:num>`).join('')
-    + '</w:numbering>';
-  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="${W}">`
-    + '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="ru-RU"/></w:rPr></w:rPrDefault>'
-    + '<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
-    + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
-    + [1, 2, 3].map((l) => `<w:style w:type="paragraph" w:styleId="Heading${l}"><w:name w:val="heading ${l}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>`
-      + `<w:pPr><w:keepNext/><w:spacing w:before="${[360, 280, 240][l - 1]}" w:after="120"/><w:outlineLvl w:val="${l - 1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${[36, 30, 26][l - 1]}"/></w:rPr></w:style>`).join('')
-    + '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="A6A6A6"/></w:pBdr><w:ind w:left="284"/></w:pPr><w:rPr><w:i/></w:rPr></w:style>'
-    + '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="60"/><w:contextualSpacing/></w:pPr></w:style>'
-    + '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="20"/></w:rPr></w:style>'
-    + '<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:rPr><w:i/><w:color w:val="595959"/><w:sz w:val="18"/></w:rPr></w:style>'
-    + '<w:style w:type="character" w:styleId="CodeChar"><w:name w:val="Code Char"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:rPr></w:style>'
-    + '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>'
-    + '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>'
-    + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>`).join('')
-    + '</w:tblBorders><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:pPr><w:spacing w:after="0"/></w:pPr><w:tblStylePr w:type="firstRow"><w:rPr><w:b/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:tcPr></w:tblStylePr></w:style>'
-    + '</w:styles>';
-  const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
-    + '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
-    + rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${x(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('')
-    + '</Relationships>';
-  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const coreXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-    + `<dc:title>${x(title)}</dc:title><dc:creator>texted</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
-  const types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-    + '<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/>'
-    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-    + '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
-    + '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
-    + '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
-    + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
-    + '</Types>';
-  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
-    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
-    + '</Relationships>';
-  const blob = zip([
-    { name: '[Content_Types].xml', data: types },
-    { name: '_rels/.rels', data: rootRels },
-    { name: 'docProps/core.xml', data: coreXml },
-    { name: 'word/document.xml', data: documentXml },
-    { name: 'word/styles.xml', data: stylesXml },
-    { name: 'word/numbering.xml', data: numberingXml },
-    // режим совместимости — Word 2013 и новее, иначе Word пишет в заголовке «режим совместимости»
-    { name: 'word/settings.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:settings xmlns:w="${W}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
-    { name: 'word/_rels/document.xml.rels', data: relsXml },
-    ...media.map((m) => ({ name: 'word/media/' + m.name, data: m.data })),
-  ], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-  return { blob, missedImages };
-}
-
 // ---- resources/js/core/presence.js ----
-// Один документ в двух вкладках браузера (решение заказчика 22.11): вкладки узнают друг о друге через BroadcastChannel.
-// Открыли вторую — обе предупреждают; в другой вкладке сохранили — сохранение здесь сначала спрашивает подтверждение,
-// чтобы не перезаписать чужие правки молча. Без BroadcastChannel (старый браузер) — ничего не делает.
+// Один документ в нескольких вкладках браузера: вкладки узнают друг о друге через BroadcastChannel.
+// 22.11: в другой вкладке сохранили — сохранение здесь сначала спрашивает подтверждение, чтобы не перезаписать чужое молча.
+// 29.11, «Правит одна» (решение заказчика): править может только одна вкладка. Новая вкладка, пока в другой правят,
+// открывается в просмотре с надписью «Статьёй правят в другой вкладке» и кнопкой «Править здесь»; по ней прежняя вкладка
+// уходит в просмотр и передаёт свои несохранённые правки. Без BroadcastChannel (старый браузер) — ничего не делает.
 
 // своя страница: редакторы на одной странице (и тесты) друг для друга не «другая вкладка»
 const PAGE_ID = Math.random().toString(36).slice(2);
 
 class Presence {
-  /** key — документ (то же, что ключ черновика), onEvent(type) — 'other' (есть другая вкладка), 'saved' (там сохранили). */
-  constructor(key, onEvent) {
+  /**
+   * key — документ (то же, что ключ черновика). onEvent(type, data):
+   *   'other'    — появилась другая вкладка;
+   *   'saved'    — в другой вкладке сохранили;
+   *   'busy'     — в другой вкладке правят (эта уходит в просмотр), 'free' — там больше не правят;
+   *   'take'     — другая вкладка забирает правку (data.from): отдать правки (handover) и уйти в просмотр;
+   *   'handover' — правки переданы сюда: data = { html, saved }.
+   * isEditing() — правит ли эта вкладка сейчас.
+   */
+  constructor(key, onEvent, isEditing = () => false) {
     this.id = Math.random().toString(36).slice(2);
-    this.others = new Set();
+    this.others = new Map();   // id → { editing, since }
     this.otherSaved = false;
     this.onEvent = onEvent;
+    this.isEditing = isEditing;
+    this.since = Date.now();   // с какого времени эта вкладка правит: при одновременном открытии уступает более поздняя
     if (!key || typeof BroadcastChannel === 'undefined') return;
     this.channel = new BroadcastChannel(`ted-doc:${key}`);
     this.channel.onmessage = (e) => this.receive(e.data || {});
     this.send('hello');
   }
 
-  send(type) {
-    if (this.channel) this.channel.postMessage({ type, from: this.id, page: PAGE_ID });
+  send(type, data = {}) {
+    if (this.channel) this.channel.postMessage({ type, from: this.id, page: PAGE_ID, editing: this.isEditing(), since: this.since, ...data });
   }
 
-  receive({ type, from, page }) {
+  /** В другой вкладке сейчас правят. */
+  get otherEditing() {
+    for (const o of this.others.values()) if (o.editing) return true;
+    return false;
+  }
+
+  receive(msg) {
+    const { type, from, page } = msg;
     if (!from || from === this.id || page === PAGE_ID) return;
-    if (type === 'hello') this.send('here');
-    if (type === 'hello' || type === 'here') {
-      const first = !this.others.size;
-      this.others.add(from);
-      if (first) this.onEvent('other');
+    if (type === 'bye') {
+      const was = this.otherEditing;
+      this.others.delete(from);
+      if (was && !this.otherEditing) this.onEvent('free');
+      return;
     }
-    if (type === 'bye') this.others.delete(from);
+    if (type === 'take') { if (this.isEditing()) this.onEvent('take', msg); return; }
+    if (type === 'handover') { if (msg.to === this.id) this.onEvent('handover', msg); return; }
+    if (type === 'hello') this.send('here');
     if (type === 'saved') { this.otherSaved = true; this.onEvent('saved'); }
+
+    // состояние другой вкладки (hello, here, state, saved)
+    const first = !this.others.size;
+    const wasBusy = this.otherEditing;
+    this.others.set(from, { editing: !!msg.editing, since: msg.since || 0 });
+    if (first) this.onEvent('other');
+    if (msg.editing) {
+      // правят обе: уступает та, что начала позже (при равенстве — по id), чтобы не уступили обе
+      const yieldHere = !this.isEditing() || msg.since < this.since || (msg.since === this.since && from < this.id);
+      if (yieldHere) this.onEvent('busy', msg);
+    } else if (wasBusy && !this.otherEditing) {
+      this.onEvent('free');
+    }
+  }
+
+  /** Эта вкладка начала или закончила править — сообщить остальным. */
+  state(editing) {
+    if (editing) this.since = Date.now();
+    this.send('state');
+  }
+
+  /** Забрать правку себе: правящая вкладка ответит handover. Promise — данные handover или null (не ответила за timeout). */
+  take(timeout = 1500) {
+    if (!this.channel || !this.otherEditing) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const prev = this.onEvent;
+      let timer = null;
+      const done = (data) => { clearTimeout(timer); this.onEvent = prev; resolve(data); };
+      timer = setTimeout(() => done(null), timeout);
+      this.onEvent = (type, data) => (type === 'handover' ? done(data) : prev(type, data));
+      this.send('take');
+    });
+  }
+
+  /** Отдать правки вкладке, которая их забрала. */
+  handover(to, data) {
+    this.send('handover', { to, ...data });
   }
 
   /** Здесь сохранили: другим вкладкам — сигнал, у себя — чужое сохранение уже учтено. */
@@ -4638,6 +4195,36 @@ function splitCodeLines(code, doc) {
  * Порядок после набора буквы в обычном абзаце или заголовке: только этот блок, а не вся статья (на 300 блоках полный
  * проход — ~4,5 мс на символ, 28.11). Возвращает false, если короткого пути нет — тогда нужен normalizeRoot.
  */
+// Письмо справа налево (29.11, «само по тексту»): блок с ивритом, арабским, персидским получает dir="auto" — браузер
+// сам берёт направление по первой сильной букве (абзац на иврите — справа, русский — как был). Без таких букв атрибута нет:
+// у русских и английских статей HTML не меняется. dir="rtl" / "ltr", поставленные вручную или опцией, не трогаем.
+const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFE]/;   // иврит, арабский, сирийский, тана и их формы
+const DIR_TARGETS = ':scope > :is(p, h2, h3, h4, h5, h6, blockquote, ul, ol, figure), li, td, th, summary, dt, dd, figcaption, blockquote > p';
+
+/**
+ * dir у блока с буквами письма справа налево; у остальных снимаем. Цитата и список: dir="auto" у них не смотрит в абзацы
+ * и пункты со своим dir, поэтому направление считаем сами по первой букве текста: иврит или арабский первым — dir="rtl"
+ * (линия цитаты и маркеры списка — справа), иначе атрибута нет.
+ */
+function markDirection(el) {
+  const dir = el.getAttribute('dir');
+  if (/^(BLOCKQUOTE|UL|OL|FIGURE)$/.test(el.tagName)) {   // FIGURE — таблица: столбцы справа налево
+    const first = /\p{L}/u.exec(el.textContent);
+    const rtl = !!first && RTL_CHARS.test(first[0]);
+    if (rtl && dir !== 'rtl') el.setAttribute('dir', 'rtl');
+    else if (!rtl && dir) el.removeAttribute('dir');
+    return;
+  }
+  const rtl = RTL_CHARS.test(el.textContent);
+  if (rtl && !dir) el.setAttribute('dir', 'auto');
+  else if (!rtl && dir === 'auto') el.removeAttribute('dir');
+}
+
+function markDirections(root) {
+  if (!RTL_CHARS.test(root.textContent) && !root.querySelector('[dir="auto"], :scope > :is(blockquote, ul, ol, figure)[dir]')) return;   // обычная статья — без прохода
+  for (const el of root.querySelectorAll(DIR_TARGETS)) if (!el.closest('.ted-ui-raw, pre, [contenteditable="false"]')) markDirection(el);
+}
+
 function normalizeTyped(root, block) {
   if (!block || block.parentNode !== root || !/^(P|H[2-6])$/.test(block.tagName) || block.classList.contains('ted-ui-raw')) return false;
   if (defOf(block) && defOf(block).normalize) return false;
@@ -4652,6 +4239,7 @@ function normalizeTyped(root, block) {
   for (const el of Array.from(block.querySelectorAll('[style]'))) if (!el.closest('[contenteditable="false"]')) el.removeAttribute('style');
   if (block.hasAttribute('style')) block.removeAttribute('style');
   if (!block.firstChild) block.appendChild(root.ownerDocument.createElement('br'));
+  markDirection(block);
   return true;
 }
 
@@ -4731,6 +4319,8 @@ function normalizeRoot(root) {
     el.removeAttribute('style');
     changed = true;
   }
+
+  markDirections(root);
 
   // пустые блоки должны содержать <br>, чтобы в них можно было поставить курсор
   for (const el of root.querySelectorAll(':scope > p, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > pre, li, blockquote > p')) {
@@ -5660,6 +5250,7 @@ registerBlock({
   create: (doc) => doc.createElement('hr'),
   clean: (node, doc) => doc.createElement('hr'),   // у линии нет атрибутов и содержимого
   fromJson: () => '<hr>',                          // Ted.fromBlocks: { "type": "hr" }
+  toJson: (el) => (el.attributes.length ? null : { type: 'hr' }),
 });
 
 // ---- blocks/p/p.js ----
@@ -5704,6 +5295,7 @@ registerBlock({
   create: (doc) => { const p = doc.createElement('p'); p.appendChild(doc.createElement('br')); return p; },
   // Ted.fromBlocks: { "type": "p", "text": "…", "align": "center", "bg": "gray" }
   fromJson: (b) => `<p${bjCls(bjBg(b), bjAlign(b))}>${bjLines(b.text)}</p>`,
+  toJson: (el) => bjCompact({ type: 'p', text: bjText(el), ...bjStyle(el) }),   // абзац на цветном фоне — тоже p с bg
 });
 
 // ---- blocks/heading/heading.js ----
@@ -5849,6 +5441,7 @@ for (const v of HEADING_VARIANTS) {
       const id = b.anchor && /^[\w-]{1,64}$/.test(b.anchor) ? ` id="${b.anchor}"` : '';
       return `<${v.type}${id}${bjCls(bjBg(b), bjAlign(b))}>${bjLines(b.text)}</${v.type}>`;
     },
+    toJson: (el) => bjCompact({ type: v.type, text: bjText(el), anchor: el.id, ...bjStyle(el) }),
   });
 }
 
@@ -5936,6 +5529,7 @@ for (const v of LIST_VARIANTS) {
     create: (doc) => { const l = doc.createElement(v.type); const li = doc.createElement('li'); li.appendChild(doc.createElement('br')); l.appendChild(li); return { el: l, focus: li }; },
     // Ted.fromBlocks: { "type": "ul", "items": ["…", "…"] }
     fromJson: (b) => `<${v.type}>${(b.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</${v.type}>`,
+    toJson: (el) => (el.attributes.length ? null : { type: v.type, items: [...el.children].map((li) => bjText(li)) }),
   });
 }
 
@@ -5990,6 +5584,17 @@ registerBlock({
   match: (el) => el.tagName === 'BLOCKQUOTE' && !el.classList.contains('ted-callout'),
   // Ted.fromBlocks: { "type": "quote", "text": "…", "author": { "name", "role" } }
   fromJson: (b) => `<blockquote><p>${bjLines(b.text)}</p>${b.author?.name ? `<p class="ted-author"><strong>${bjEsc(b.author.name)}</strong>${b.author.role ? `<br>${bjEsc(b.author.role)}` : ''}</p>` : ''}</blockquote>`,
+  toJson: (el) => {
+    const author = el.querySelector(':scope > p.ted-author');
+    const main = [...el.children].filter((p) => p !== author);
+    if (main.length !== 1) return null;
+    const out = { type: 'quote', text: bjText(main[0]) };
+    if (author) {
+      const name = author.querySelector(':scope > strong');
+      out.author = bjCompact({ name: name ? name.textContent : '', role: [...author.childNodes].filter((n) => n !== name && n.nodeName !== 'BR').map((n) => n.textContent).join('') });
+    }
+    return out;
+  },
 });
 
 // ---- blocks/callout/callout.js ----
@@ -6101,6 +5706,7 @@ registerBlock({
 
   // Ted.fromBlocks: { "type": "callout", "title": "…", "text": "…" }
   fromJson: (b) => `<blockquote class="ted-callout"><p><strong>${bjEsc(b.title)}</strong></p><p>${bjLines(b.text)}</p></blockquote>`,
+  toJson: (el) => { const [a, b] = el.children; const s = a && a.querySelector('strong'); return { type: 'callout', title: s ? s.textContent : '', text: b ? bjText(b) : '' }; },
 });
 
 // ---- blocks/background/background.js ----
@@ -6183,6 +5789,7 @@ registerBlock({
   create: (doc) => { const pre = doc.createElement('pre'); pre.appendChild(doc.createElement('code')); return pre; },
   // Ted.fromBlocks: { "type": "code", "lang": "js", "code": "…" }
   fromJson: (b) => `<pre${b.lang ? ` data-lang="${bjEsc(b.lang)}"` : ''}><code>${bjEsc(b.code)}</code></pre>`,
+  toJson: (el) => bjCompact({ type: 'code', lang: el.getAttribute('data-lang') || '', code: (el.querySelector('code') || el).textContent }),
 });
 
 // ---- blocks/checklist/checklist.js ----
@@ -6225,6 +5832,7 @@ registerBlock({
   match: (el) => el.tagName === 'UL' && el.classList.contains('ted-checklist'),
   // Ted.fromBlocks: { "type": "checklist", "items": ["…", { "text": "…", "checked": true }] }
   fromJson: (b) => `<ul class="ted-checklist">${(b.items || []).map((i) => (typeof i === 'string' ? { text: i } : i)).map((i) => `<li${i.checked ? ' class="ted-checked"' : ''}>${bjLines(i.text)}</li>`).join('')}</ul>`,
+  toJson: (el) => ({ type: 'checklist', items: [...el.children].map((li) => (li.classList.contains('ted-checked') ? { text: bjText(li), checked: true } : bjText(li))) }),
 });
 
 // ---- blocks/steps/steps.js ----
@@ -6283,6 +5891,12 @@ registerBlock({
   match: (el) => el.tagName === 'OL' && el.classList.contains('ted-steps'),
   // Ted.fromBlocks: { "type": "steps", "items": [{ "title": "…", "text": "…" }] }
   fromJson: (b) => `<ol class="ted-steps">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.title)}</strong><br>${bjLines(i.text)}</li>`).join('')}</ol>`,
+  toJson: (el) => ({ type: 'steps', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { title: s ? s.textContent : '', text: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });
 
 // ---- blocks/facts/facts.js ----
@@ -6329,6 +5943,12 @@ registerBlock({
   },
   // Ted.fromBlocks: { "type": "facts", "items": [{ "value": "120+", "label": "…" }] }
   fromJson: (b) => `<ul class="ted-facts">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.value)}</strong><br>${bjLines(i.label)}</li>`).join('')}</ul>`,
+  toJson: (el) => ({ type: 'facts', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { value: s ? s.textContent : '', label: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });
 
 // ---- blocks/proscons/proscons.js ----
@@ -6399,6 +6019,10 @@ registerBlock({
     const card = (c, name, title) => `<li class="ted-${name}"><strong>${bjEsc(c?.title || title)}</strong><ul>${(c?.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</ul></li>`;
     return `<ul class="ted-proscons">${card(b.pros, 'pros', 'Плюсы')}${card(b.cons, 'cons', 'Минусы')}</ul>`;
   },
+  toJson: (el) => {
+    const card = (li) => (li ? { title: li.querySelector(':scope > strong')?.textContent || '', items: [...li.querySelectorAll(':scope > ul > li')].map((x) => bjText(x)) } : undefined);
+    return { type: 'proscons', pros: card(el.querySelector(':scope > li.ted-pros')), cons: card(el.querySelector(':scope > li.ted-cons')) };
+  },
 });
 
 // ---- blocks/button/button.js ----
@@ -6411,6 +6035,7 @@ registerBlock({
 const BUTTON_BLOCK = {
   "type": "button",
   "title": "Кнопка",
+  "jsonExample": "{ \"type\": \"button\", \"buttons\": [{ \"text\": \"Перейти в каталог\", \"url\": \"/catalog\" }], \"align\": \"center\" } — баннер: \"banner\": { \"title\": \"…\", \"text\": \"…\" }",
   "figma": "block-button (Action/button)",
   "menu": { "group": "Действия", "order": 0, "icon": "button", "words": "кнопка кнопки баннер призыв ссылка cta button banner", "convert": false, "sample": "<div class=\"ted-button\"><a class=\"ted-button__btn\">Подробнее</a><a class=\"ted-button__btn ted-button__btn--secondary\">Каталог</a></div>" },
   "selector": "div.ted-button",
@@ -6419,6 +6044,7 @@ const BUTTON_BLOCK = {
   "neverEmpty": true,
   "caretBelow": true
 };
+
 
 
 
@@ -6520,9 +6146,13 @@ function normalizeButton(el, doc) {
 
 /** Форма правки → HTML сайта (кнопки без текста не выводятся). */
 function serializeButton(el) {
+  return buttonHTML(readButtonBlock(el), el.id);
+}
+
+/** Данные кнопки → HTML сайта (serializeButton и Ted.fromBlocks). */
+function buttonHTML(d, elId = '') {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const d = readButtonBlock(el);
-  const id = el.id ? ` id="${esc(el.id)}"` : '';
+  const id = elId ? ` id="${esc(elId)}"` : '';
   const link = (b, i) => {
     if (!b.text) return '';
     const href = buttonHrefOk(b.href) ? ` href="${esc(b.href.trim())}"` : '';
@@ -6546,6 +6176,14 @@ registerBlock({
   // подложка баннера по умолчанию: светлая тема — main/color1/lighter («Акцентный»), тёмная — main/gray/dark («Стандартный»)
   defaultBg: (el) => (!el.classList.contains('ted-button--banner') ? '' : el.closest('[data-ted-theme="dark"]') ? 'gray' : 'color1'),
   ...BUTTON_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "button", "buttons": [{ "text": "Каталог", "url": "/catalog", "newTab": false }], "align": "center" }
+  // вторая кнопка — второй элемент buttons; баннер — "banner": { "title", "text" } и одна кнопка
+  fromJson: (b) => buttonHTML({
+    buttons: (b.buttons || [{ text: b.text, url: b.url, newTab: b.newTab }]).slice(0, b.banner ? 1 : 2).map((x) => ({ text: String(x?.text || '').trim(), href: String(x?.url || ''), blank: !!x?.newTab })),
+    banner: b.banner ? { title: String(b.banner.title || '').trim(), desc: String(b.banner.text || '').trim() } : null,
+    align: ['center', 'right'].includes(b.align) ? b.align : '',
+  }),
+  toJson: (el) => { const d = readButtonBlock(el); return bjCompact({ type: 'button', buttons: d.buttons.map((x) => bjCompact({ text: x.text, url: x.href, newTab: x.blank })), align: d.align, banner: d.banner ? bjCompact({ title: d.banner.title, text: d.banner.desc }) : null }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-button'),
   /** Макет block-button, state=empty: одна кнопка «Текст кнопки»; после вставки сразу открывается окно «Настройки кнопки». */
   create: (doc) => ({ el: makeButtonBlock(doc, { buttons: [{}] }), focus: null }),
@@ -6831,6 +6469,7 @@ class ButtonUI {
 const IFRAME_BLOCK = {
   "type": "iframe",
   "title": "iFrame",
+  "jsonExample": "{ \"type\": \"iframe\", \"url\": \"https://…\", \"ratio\": \"16:9\" }",
   "figma": "block-iframe (Embed/iframe)",
   "menu": { "group": "Встраивание", "order": 10, "icon": "iframe", "words": "iframe фрейм встроить форма калькулятор карта виджет", "convert": false },
   "selector": "figure.ted-iframe",
@@ -6839,6 +6478,7 @@ const IFRAME_BLOCK = {
   "caretBelow": true,
   "frames": true
 };
+
 
 
 const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation';
@@ -6964,6 +6604,9 @@ function serializeIframe(fig) {
 registerBlock({
   toMarkdown: (el) => { const f = el.querySelector('iframe'); return f ? `[Встроенная страница](${f.getAttribute('src')})` : ''; },   // Ted.toMarkdown (22.11)
   ...IFRAME_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "iframe", "url": "https://…", "ratio": "16:9", "caption": "" } — ratio: 16:9, 4:3, 1:1, 21:9, 9:16
+  fromJson: (b) => serializeIframe(makeIframeBlock(document, { src: b.url, ratio: b.ratio, height: b.height, caption: b.caption })),
+  toJson: (el) => { const d = readIframe(el); return bjCompact({ type: 'iframe', url: d.src, ratio: d.ratio, height: d.height, caption: d.caption }); },
   match: (el) => el.tagName === 'FIGURE' && el.classList.contains('ted-iframe'),
   /** Макет block-iframe, state=empty: поле «Адрес страницы» и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeIframeBlock(doc), focus: null }),
@@ -7169,6 +6812,7 @@ class IframeUI {
 const EMBED_BLOCK = {
   "type": "embed",
   "title": "Встраивание",
+  "jsonExample": "{ \"type\": \"embed\", \"url\": \"https://…\", \"title\": \"Заголовок страницы\", \"text\": \"Описание\", \"image\": \"https://…/cover.jpg\" }",
   "figma": "block-embed (Embed/embed type=post)",
   "menu": { "group": "Встраивание", "order": 0, "icon": "embed", "words": "встраивание встроить карточка ссылка статья пост embed card link opengraph", "convert": false, "sample": "<div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">СШ</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Simflex Shop</span><span class=\"ted-embed__sub\">simflex.ru · 2 ч назад</span></span></div><p class=\"ted-embed__text\">Весенняя коллекция уже здесь.</p><div class=\"ted-embed__foot\"><span class=\"ted-embed__pill ted-embed__pill--views\">1.2K</span><span class=\"ted-embed__pill ted-embed__pill--likes\">128</span><a class=\"ted-embed__open\">Открыть</a></div></div>" },
   "selector": "div.ted-embed",
@@ -7177,6 +6821,7 @@ const EMBED_BLOCK = {
   "neverEmpty": true,
   "caretBelow": true
 };
+
 
 
 
@@ -7315,6 +6960,9 @@ function serializeEmbed(el) {
 
 registerBlock({
   ...EMBED_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "embed", "url": "https://…", "title": "Заголовок", "text": "Описание", "sub": "Сайт · дата", "image": "https://…/cover.jpg" }
+  fromJson: (b) => embedHTML(embedData(b)),
+  toJson: (el) => { const d = readEmbed(el); return bjCompact({ type: 'embed', url: d.url, title: d.title, sub: d.sub, text: d.text, image: d.image, avatar: d.avatar, views: d.views, likes: d.likes, compact: d.compact, button: d.button === 'Открыть' ? '' : d.button, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-embed'),
   /** Макет block-embed, state=empty: поле ссылки и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeEmbedBlock(doc), focus: null }),
@@ -7574,6 +7222,7 @@ class EmbedUI {
 const PRODUCT_BLOCK = {
   "type": "product",
   "title": "Товар",
+  "jsonExample": "{ \"type\": \"product\", \"name\": \"Наушники\", \"price\": \"12 900 ₽\", \"oldPrice\": \"16 900 ₽\", \"url\": \"/catalog/headphones\", \"image\": \"https://…/p.jpg\" }",
   "figma": "block-product (Action/product)",
   "menu": { "group": "Действия", "order": 10, "icon": "product", "words": "товар продукт каталог цена купить корзина product shop", "convert": false, "sample": "<div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Наушники Studio 5</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">12 900 ₽</span><s class=\"ted-product__old\">16 900 ₽</s></p></div><a class=\"ted-product__btn\">В корзину</a></div>" },
   "toolbar": { "align": false, "style": false, "marks": [] },
@@ -7584,6 +7233,7 @@ const PRODUCT_BLOCK = {
   "inNarrow": false,
   "caretBelow": true
 };
+
 
 
 
@@ -7703,6 +7353,10 @@ function serializeProduct(el) {
 
 registerBlock({
   ...PRODUCT_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "product", "name": "Наушники", "price": "12 900 ₽", "oldPrice": "16 900 ₽", "url": "/catalog/1", "image": "/uf/p.webp" }
+  // "id" — товар каталога CMS (кнопка «В корзину»), без id — ручной (кнопка «Перейти»)
+  fromJson: (b) => productHTML(productData({ ...b, manual: !b.id })),
+  toJson: (el) => { const d = readProduct(el); return bjCompact({ type: 'product', name: d.name, price: d.price, oldPrice: d.old, url: d.url, image: d.image, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-product'),
   /** Макет block-product, state=empty: «Выберите товар», «0 ₽»; после вставки сразу открывается «Настройки товара». */
   create: (doc) => ({ el: makeProductBlock(doc, {}), focus: null }),
@@ -8193,6 +7847,17 @@ function mediaToMarkdown(el, md) {
   return [...imgs, ...links].join('\n\n') + (cap ? `\n\n*${md.inline(cap).trim()}*` : '');
 }
 
+// обратный путь (выгрузка в JSON, 29.11)
+const mediaCap = (fig) => fig.querySelector(':scope > figcaption')?.textContent || '';
+const mediaImg = (fig) => { const img = fig.querySelector('img'); return { url: img?.getAttribute('src') || '', alt: img?.getAttribute('alt') || '' }; };
+const MEDIA_TO_JSON = {
+  image: (fig) => bjCompact({ type: 'image', ...mediaImg(fig), caption: mediaCap(fig) }),
+  gallery: (fig) => bjCompact({ type: 'gallery', items: [...fig.querySelectorAll(':scope > figure')].map((f) => bjCompact({ ...mediaImg(f), caption: mediaCap(f) })), caption: mediaCap(fig) }),
+  video: (fig) => { const a = fig.querySelector(':scope > a[data-ted-video]'); return a ? bjCompact({ type: 'video', url: a.getAttribute('href') || '', embed: a.getAttribute('data-ted-video') || '', name: a.textContent }) : null; },
+  audio: (fig) => bjCompact({ type: 'audio', url: fig.querySelector('audio')?.getAttribute('src') || '', caption: mediaCap(fig) }),
+  file: (fig) => ({ type: 'file', items: [...fig.querySelectorAll(':scope > a')].map((a) => ({ url: a.getAttribute('href') || '', name: a.textContent })) }),
+};
+
 const MEDIA_JSON = {
   image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
@@ -8260,6 +7925,7 @@ for (const v of MEDIA_VARIANTS) {
     ...v,
     match: (el) => el.matches(v.selector),
     fromJson: MEDIA_JSON[v.type],
+    toJson: MEDIA_TO_JSON[v.type],
     clean: cleanMedia,
     serialize: serializeMedia,
     insert: (editor, block) => (editor.media ? editor.media.create(v.type, block) : null),
@@ -9070,6 +8736,7 @@ function savedInfo(kind, item) {
 const TABLE_BLOCK = {
   "type": "table",
   "title": "Таблица",
+  "jsonExample": "{ \"type\": \"table\", \"rows\": [[\"Тариф\", \"Цена\"], [\"Базовый\", \"990 ₽\"]] } — первая строка — шапка (\"head\": false — без шапки); ячейка с формулой — { \"text\": \"\", \"formula\": \"=A2*2\" }",
   "figma": "block-table (Table/table)",
   "menu": { "group": "Файлы и таблицы", "picker": "Таблицы", "order": 10, "icon": "table", "words": "таблица строки столбцы ячейки table excel", "convert": false, "sample": "<figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"3\"><thead><tr><th>Тариф</th><th>Цена</th><th>Срок</th></tr></thead><tbody><tr><td>Базовый</td><td>990 ₽</td><td>1 мес</td></tr><tr><td>Про</td><td>2 490 ₽</td><td>3 мес</td></tr></tbody></table></div></figure>" },
   "selector": "figure.ted-table",
@@ -9080,6 +8747,7 @@ const TABLE_BLOCK = {
   "neverEmpty": true,
   "lineAfter": true
 };
+
 
 
 
@@ -9199,6 +8867,9 @@ function cleanTableNode(node, doc, cleanInline, idOk) {
   // цвет текста и фон (меню «Цвет», 1.0.4)
   if (ours) for (const c of node.classList) if (/^ted-(tc|bg)-(gray|color1|color2|error|alert|success)$/.test(c) && c !== 'ted-tc-gray') fig.classList.add(c);
   if (idOk && idOk(node.id)) fig.id = node.id;
+  // направление письма (29.11): таблица на иврите или арабском — столбцы справа налево, ячейки — по своему тексту
+  const dirOk = (el) => /^(?:auto|rtl|ltr)$/.test((el && el.getAttribute('dir')) || '');
+  if (dirOk(node)) fig.setAttribute('dir', node.getAttribute('dir'));
   const wrap = doc.createElement('div');
   wrap.className = 'ted-table__wrap';
   const out = doc.createElement('table');
@@ -9217,6 +8888,7 @@ function cleanTableNode(node, doc, cleanInline, idOk) {
         // формула ячейки (этап 6.1б): только допустимые знаки, иначе отбрасывается — на сайте остаётся число
         const f = from.getAttribute('data-formula');
         if (f && formulaAllowed(f)) cell.setAttribute('data-formula', f);
+        if (dirOk(from)) cell.setAttribute('dir', from.getAttribute('dir'));
       }
       tr.appendChild(cell);
     }
@@ -9464,6 +9136,26 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: (el, md) => { const t = el.querySelector('table'); const cap = el.querySelector('figcaption'); return (t ? md.table(t) : '') + (cap ? `\n\n*${md.inline(cap).trim()}*` : ''); },   // Ted.toMarkdown (22.11)
   ...TABLE_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "table", "rows": [["Тариф", "Цена"], ["Базовый", "990 ₽"]], "head": true, "plain": false, "caption": "" };
+  // ячейка — строка или { "text", "formula": "=A2*B2" }; head: false — без шапки, plain — без границ
+  fromJson: (b) => {
+    const rows = (Array.isArray(b.rows) ? b.rows : []).filter(Array.isArray);
+    const cols = Math.max(1, ...rows.map((r) => r.length));
+    const cell = (c, tag) => { const o = c && typeof c === 'object' ? c : { text: c }; const f = typeof o.formula === 'string' && o.formula.startsWith('=') ? ` data-formula="${bjEsc(o.formula)}"` : ''; return `<${tag}${f}>${bjLines(o.text ?? '')}</${tag}>`; };
+    const pad = (r) => [...r, ...Array(cols - r.length).fill('')];
+    const head = b.head !== false && rows.length;
+    const thead = head ? `<thead><tr>${pad(rows[0]).map((c) => cell(c, 'th')).join('')}</tr></thead>` : '';
+    const body = (head ? rows.slice(1) : rows).map((r) => `<tr>${pad(r).map((c) => cell(c, 'td')).join('')}</tr>`).join('');
+    return `<figure class="ted-table${b.plain ? ' ted-table--plain' : ''}"><div class="ted-table__wrap"><table data-cols="${cols}">${thead}<tbody>${body}</tbody></table></div>${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`;
+  },
+  toJson: (fig) => {
+    const out = { type: 'table', rows: tableRows(fig).map((tr) => [...tr.cells].map((c) => { const f = c.getAttribute('data-formula'); const t = bjText(c); return f ? { text: t, formula: f } : t; })) };
+    if (!hasHeader(fig)) out.head = false;
+    if (isPlain(fig)) out.plain = true;
+    const cap = fig.querySelector(':scope > figcaption');
+    if (cap) out.caption = cap.textContent;
+    return out;
+  },
   match: (el) => isTableBlock(el),
   /** Простая таблица со страницы или из Word (без объединённых ячеек, до 10 столбцов и 100 строк) — тоже блок «Таблица». */
   // …и таблица в <figure> без класса (со своей подписью figcaption) — из старых статей; иначе в наборе без таблиц пропадала (28.11)
@@ -10110,6 +9802,7 @@ function caretRect(r) {
 const ACCORDION_BLOCK = {
   "type": "accordion",
   "title": "Аккордеон",
+  "jsonExample": "{ \"type\": \"accordion\", \"items\": [{ \"question\": \"Вопрос\", \"blocks\": [{ \"type\": \"p\", \"text\": \"Ответ\" }] }] }",
   "figma": "block-accordion",
   "menu": { "group": "Интерактив", "order": 10, "icon": "accordion", "words": "аккордеон вопросы ответы faq раскрывающийся список spoiler accordion", "convert": false, "sample": "<div class=\"ted-accordion\"><details class=\"ted-accordion__item\" open><summary class=\"ted-accordion__q\">Как долго идёт доставка?</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>От одного до трёх дней.</p></div></div></details><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Можно ли вернуть товар?</summary></details></div>" },
   "selector": ".ted-accordion",
@@ -10118,6 +9811,7 @@ const ACCORDION_BLOCK = {
   "inContainers": false,
   "container": true
 };
+
 
 
 
@@ -10268,6 +9962,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): вопрос жирным, ответ — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll('details')].map((d) => `**${(d.querySelector('summary') || d).textContent.trim()}**\n\n${md.blocks(d.querySelector('.ted-accordion__body') || d)}`).join('\n\n'),
   ...ACCORDION_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "accordion", "items": [{ "question": "Вопрос", "blocks": [ … ], "open": false }] } — ответ любыми блоками; "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-accordion">${(b.items || []).map((i) => `<details class="ted-accordion__item"${i.open ? ' open' : ''}><summary class="ted-accordion__q">${bjEsc(i.question)}</summary><div class="ted-accordion__a"><div class="ted-accordion__body">${blocksToHtml(i.blocks || (i.text ? [{ type: 'p', text: i.text }] : []))}</div></div></details>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'accordion', items: [...el.querySelectorAll(':scope > details')].map((d) => { const body = d.querySelector('.ted-accordion__body'); return bjCompact({ question: d.querySelector(':scope > summary')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [], open: d.hasAttribute('open') }); }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-accordion'),
   /** Одиночный <details> со страницы — тоже аккордеон (один пункт). */
   adopt: (el) => el.tagName === 'DETAILS',
@@ -10520,6 +10217,7 @@ function atEnd(el, r) {
 const TABS_BLOCK = {
   "type": "tabs",
   "title": "Вкладки",
+  "jsonExample": "{ \"type\": \"tabs\", \"items\": [{ \"title\": \"Описание\", \"blocks\": [{ \"type\": \"p\", \"text\": \"Текст вкладки\" }] }] }",
   "figma": "block-tabs (Tabs/main underline m)",
   "menu": { "group": "Интерактив", "order": 20, "icon": "tabs", "words": "вкладки табы разделы переключатель tabs", "convert": false, "sample": "<div class=\"ted-tabs\" data-ted-tabs><div class=\"ted-tabs__bar\"><span class=\"ted-tabs__tab\" aria-selected=\"true\">Описание</span><span class=\"ted-tabs__tab\">Доставка</span></div><div class=\"ted-tabs__panel\"><div class=\"ted-tabs__body\"><p>Первая вкладка объясняет идею.</p></div></div></div>" },
   "selector": ".ted-tabs",
@@ -10529,6 +10227,7 @@ const TABS_BLOCK = {
   "container": true,
   "noBold": ".ted-tabs__title"
 };
+
 
 
 
@@ -10711,6 +10410,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): название вкладки жирным, содержимое — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => `**${(p.querySelector('.ted-tabs__title') || p).textContent.trim()}**\n\n${md.blocks(p.querySelector('.ted-tabs__body') || p)}`).join('\n\n'),
   ...TABS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "tabs", "items": [{ "title": "Описание", "blocks": [ … ] }] } — "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-tabs">${(b.items || []).map((t) => `<div class="ted-tabs__panel"><p class="ted-tabs__title">${bjEsc(t.title)}</p><div class="ted-tabs__body">${blocksToHtml(t.blocks || (t.text ? [{ type: 'p', text: t.text }] : []))}</div></div>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'tabs', items: [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => { const body = p.querySelector(':scope > .ted-tabs__body'); return { title: p.querySelector(':scope > .ted-tabs__title')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [] }; }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-tabs'),
   /** Макет block-tabs, state=empty: три вкладки, курсор в названии первой. */
   create: (doc) => { const tabs = makeTabs(doc, 3); return { el: tabs, focus: tabs.querySelector('.ted-tabs__title') }; },
@@ -10972,6 +10674,7 @@ function edge(el, r, side) {
 const TOC_BLOCK = {
   "type": "toc",
   "title": "Содержание",
+  "jsonExample": "{ \"type\": \"toc\", \"title\": \"Содержание\", \"items\": [{ \"text\": \"Глава\", \"anchor\": \"glava\" }] } — anchor = поле anchor у заголовка",
   "figma": "block-navigation",
   "menu": { "group": "Интерактив", "order": 0, "icon": "toc", "words": "содержание оглавление навигация главы якоря toc navigation", "convert": false, "sample": "<nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\" style=\"width:30%\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"><li><a>Как всё начиналось</a></li><li><a>Что мы сделали</a></li><li><a>Что дальше</a></li></ul></div></nav>" },
   "selector": ".ted-toc",
@@ -10981,6 +10684,7 @@ const TOC_BLOCK = {
   "neverEmpty": true,
   "lineAfter": true
 };
+
 
 
 
@@ -11096,6 +10800,13 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: () => '',   // Ted.toMarkdown (22.11): содержание собирается заново по заголовкам
   ...TOC_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "toc", "title": "Содержание", "items": [{ "text": "Глава", "anchor": "glava" }] } — anchor = id заголовка (поле anchor у h2…h6)
+  fromJson: (b) => {
+    const items = (b.items || []).filter((i) => i && /^[\w-]{1,64}$/.test(String(i.anchor || ''))).map((i) => `<li><a href="#${i.anchor}">${bjEsc(i.text)}</a></li>`).join('');
+    const bg = bjBg(b);
+    return `<nav class="ted-toc${bg ? ` ${bg}` : ''}"><div class="ted-toc__progress"><div class="ted-toc__bar"></div></div><div class="ted-toc__panel"><p class="ted-toc__title">${bjEsc(b.title ?? 'Содержание')}</p><ul class="ted-toc__list">${items}</ul></div></nav>`;
+  },
+  toJson: (el) => bjCompact({ type: 'toc', title: el.querySelector('.ted-toc__title')?.textContent ?? '', items: [...el.querySelectorAll('.ted-toc__list > li > a[href^="#"]')].map((a) => ({ text: a.textContent, anchor: a.getAttribute('href').slice(1) })), bg: bjStyle(el).bg }),
   match: (el) => el.classList.contains('ted-toc'),   // <nav> на сайте, <div> в правке
   /** Макет block-navigation, state=empty: заголовок, глав пока нет — «Добавить главу» под блоком; курсор — в заголовке. */
   create: (doc) => { const toc = makeToc(doc); return { el: toc, focus: toc.querySelector('.ted-toc__title') }; },
@@ -11434,6 +11145,7 @@ class TocUI {
 const COLUMNS_BLOCK = {
   "type": "columns",
   "title": "Колонки",
+  "jsonExample": "{ \"type\": \"columns\", \"columns\": [{ \"blocks\": [{ \"type\": \"p\", \"text\": \"Левая\" }] }, { \"blocks\": [{ \"type\": \"p\", \"text\": \"Правая\" }] }] } — от 2 до 4",
   "figma": "block-columns",
   "menu": { "group": "Макет", "order": 0, "icon": "columns", "words": "колонки столбцы сетка карточки columns grid", "convert": false, "sample": "<div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><h6>Доставка</h6><p>От одного до трёх дней.</p></div><div class=\"ted-columns__col\"><h6>Возврат</h6><p>В течение двух недель.</p></div></div>" },
   "selector": ".ted-columns",
@@ -11442,6 +11154,7 @@ const COLUMNS_BLOCK = {
   "narrow": true,
   "container": true
 };
+
 
 
 
@@ -11541,6 +11254,9 @@ function unnestColumns(inner, doc) {
 registerBlock({
   toMarkdown: (el, md) => [...el.children].map((c) => md.blocks(c)).join('\n\n'),   // Ted.toMarkdown (22.11): колонки — друг за другом
   ...COLUMNS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "columns", "columns": [{ "blocks": [ … ] }, { "blocks": [ … ] }] } — от 2 до 4 колонок
+  fromJson: (b) => { const cols = (b.columns || []).slice(0, 4); while (cols.length < 2) cols.push({}); return `<div class="ted-columns ted-columns--${cols.length}">${cols.map((c) => `<div class="ted-columns__col">${blocksToHtml(c.blocks || (c.text ? [{ type: 'p', text: c.text }] : []))}</div>`).join('')}</div>`; },
+  toJson: (el, doc) => ({ type: 'columns', columns: [...el.querySelectorAll(':scope > .ted-columns__col')].map((c) => ({ blocks: htmlToBlocks(c.innerHTML, doc) })) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-columns'),
   /** Две колонки рядом, в каждой — пустой абзац с обычной заглушкой (решение 22.11); курсор в первой. */
   create: (doc) => { const el = makeColumns(doc, 2); return { el, focus: el.querySelector('p') }; },
@@ -11846,6 +11562,7 @@ function menuItem({ value, label, iconName, iconColor = null, iconClass = null, 
     'data-value': value,
     role: 'menuitem',
     'aria-disabled': soon ? 'true' : null,
+    'aria-haspopup': submenu ? 'menu' : null,
     'data-tip': soon ? `Появится на этапе ${soon}` : null,
   }, [
     iconName ? (() => { const i = icon(iconName); if (iconColor) i.style.color = iconColor; if (iconClass) i.classList.add(iconClass); return i; })() : null,
@@ -11923,6 +11640,13 @@ class Tooltip {
 // Выпадающая панель с уголком 8×4 (в 24 px от левого края)
 // ---------------------------------------------------------------------------
 
+let popSeq = 0;
+/** Видимые элементы, на которые встаёт фокус с клавиатуры (Tab внутри окна). */
+function focusables(root) {
+  return Array.from(root.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+}
+
 class Popover {
   constructor(host) {
     this.host = host;
@@ -11949,6 +11673,18 @@ class Popover {
         e.stopPropagation();
         this.close(true);
         return;
+      }
+      // окно с полями (диалог): Tab и Shift+Tab ходят по кругу внутри окна, не уходят в статью (доступность, 29.11)
+      if (e.key === 'Tab' && this.el.getAttribute('role') === 'dialog' && this.el.contains(document.activeElement)) {
+        const list = focusables(this.el);
+        if (list.length) {
+          const i = list.indexOf(document.activeElement);
+          const next = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : (i === list.length - 1 ? 0 : i + 1);
+          e.preventDefault();
+          e.stopPropagation();
+          list[next].focus();
+          return;
+        }
       }
       if (this.keyHandler) this.keyHandler(e);
       else if (this.el.querySelector('.ted-ui-item')) this.menuKeys(e);
@@ -11987,6 +11723,15 @@ class Popover {
     this.host.appendChild(this.el);
     this.resizeObserver.observe(this.el);
     if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
+    // окно с заголовком (ссылка, якорь, медиа, iFrame, товар, «Заменить статью?»…) — диалог с этим названием (29.11)
+    const title = this.el.querySelector('.ted-ui-form__title');
+    this.el.id = `ted-pop-${++popSeq}`;
+    if (title) {
+      title.id = `${this.el.id}-title`;
+      this.el.setAttribute('role', 'dialog');
+      this.el.setAttribute('aria-labelledby', title.id);
+    }
+    if (anchor && anchor.setAttribute) anchor.setAttribute('aria-controls', this.el.id);
     this.place();
     // панель целиком в окне — докручиваем страницу плавно, когда редактор уже вытянулся под панель (без рывка)
     const panel = this.el;
@@ -12133,6 +11878,7 @@ class Popover {
     this.resizeObserver.unobserve(el);
     const cb = this.onClose;
     if (this.anchor && this.anchor.setAttribute) this.anchor.setAttribute('aria-expanded', 'false');
+    if (this.activeHolder) { this.activeHolder.removeAttribute('aria-activedescendant'); this.activeHolder = null; }
     this.owner = null;
     this.el = null;
     this.anchor = null;
@@ -12179,22 +11925,42 @@ class Popover {
     return el;
   }
 
+  /**
+   * Клавиши меню: ↑ ↓, Home / End — пункт; Enter или пробел — выбрать; → — открыть подменю, ← — закрыть подменю.
+   * Курсор остаётся в статье (выделение для форматирования), поэтому выбранный пункт — подсветка и aria-activedescendant
+   * у элемента в фокусе: программа чтения с экрана называет пункт (доступность, 29.11).
+   */
   menuKeys(e) {
     const items = Array.from(this.el.querySelectorAll('.ted-ui-item:not(.is-soon)'));
     if (!items.length) return;
     let i = items.findIndex((x) => x.classList.contains('is-focus'));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (i < 0) i = items.findIndex((x) => x.classList.contains('is-active'));
-      i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    const stop = () => { e.preventDefault(); e.stopPropagation(); };
+    const go = (n) => {
       items.forEach((x) => x.classList.remove('is-focus'));
-      items[i].classList.add('is-focus');
-      items[i].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter' && i >= 0) {
-      e.preventDefault();
-      e.stopPropagation();
+      const it = items[n];
+      it.classList.add('is-focus');
+      it.scrollIntoView({ block: 'nearest' });
+      if (!it.id) it.id = `${this.el.id || 'ted-pop'}-item-${n}`;
+      const holder = document.activeElement;
+      if (holder && holder !== document.body) holder.setAttribute('aria-activedescendant', it.id);
+      this.activeHolder = holder;
+    };
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      stop();
+      if (i < 0) i = items.findIndex((x) => x.classList.contains('is-active'));
+      go(e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length);
+    } else if (e.key === 'Home' || e.key === 'End') {
+      stop();
+      go(e.key === 'Home' ? 0 : items.length - 1);
+    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+      stop();
       items[i].click();
+    } else if (e.key === 'ArrowRight' && i >= 0 && items[i].getAttribute('aria-haspopup') === 'menu') {
+      stop();
+      items[i].click();   // подменю: первый пункт подсветит клавиша ↓
+    } else if (e.key === 'ArrowLeft' && this.parent) {
+      stop();
+      this.close();
     }
   }
 }
@@ -12289,7 +12055,6 @@ class Toaster {
 // Перенос статей и нейросети (решения заказчика 22.11): выгрузка и загрузка JSON, Markdown и Word (.docx, 1.0.5), промт для нейросети.
 // Меню «Ещё ⋯» → «Скопировать промт», «Загрузить .md или .json», «Выгрузить в Markdown», «Выгрузить в JSON». Загрузка заменяет статью — после предупреждения;
 // «Отменить» в уведомлении возвращает прежнюю. Всё загруженное проходит обычную очистку и набор блоков поля.
-
 
 
 
@@ -12397,8 +12162,18 @@ function pickBinary(accept) {
   });
 }
 
+// Word (.docx) нужен редко, а весит 35 КБ: в сборке — отдельный файл ted.docx.js рядом с ted.js, грузится при первом
+// обращении (29.11; bin/build.json → lazy). В исходниках — обычный динамический import.
+let docxModule = null;
+async function loadDocx() {
+  docxModule ??= await tedLazy('docx');
+  return docxModule;
+}
+
 /** «Выгрузить в Word»: .docx; картинки встраиваются, не скачанные (чужой сайт без разрешения) — ссылкой. */
 async function exportWord(ed) {
+  let htmlToDocx;
+  try { ({ htmlToDocx } = await loadDocx()); } catch { ed.toast('Не удалось загрузить выгрузку в Word (файл ted.docx.js). Обновите страницу', { status: 'error' }); return; }
   const { blob, missedImages } = await htmlToDocx(ed.getInnerHTML(), { title: ed.options.fileName || document.title || '' });
   download(fileName(ed, 'docx'), blob);
   if (missedImages) ed.toast(tf('Выгружено в Word. Картинок не удалось встроить: {n} — вместо них ссылки', { n: missedImages }), { timeout: 8000 });
@@ -12407,8 +12182,10 @@ async function exportWord(ed) {
 /** Word (.docx) → HTML статьи; ошибка — понятное сообщение. */
 async function wordToHtml(name, buffer) {
   if (/\.doc$/i.test(name)) return { error: 'Старый формат .doc не поддерживается — сохраните файл в Word как .docx' };
+  let docx;
+  try { docx = await loadDocx(); } catch { return { error: 'Не удалось загрузить чтение Word (файл ted.docx.js). Обновите страницу' }; }
   try {
-    return await docxToHtml(buffer);
+    return { ...(await docx.docxToHtml(buffer)), marker: docx.WORD_IMAGE };
   } catch {
     return { error: 'Файл не похож на документ Word (.docx)' };
   }
@@ -12419,15 +12196,15 @@ async function wordToHtml(name, buffer) {
  * файла на сервер, как при вставке файла (хук pasteFiles блоков). Загрузки нет (upload) или блок не встал (набор без
  * изображений) — метка убирается. → сколько картинок не встало.
  */
-function replaceWithWord(ed, { html, images = [], skippedImages = 0 }) {
+function replaceWithWord(ed, { html, images = [], skippedImages = 0, marker = '[[texted-word-image-' }) {
   const canUpload = typeof ed.options.upload === 'function';
   const slots = [];
   let missed = skippedImages;
   replaceDoc(ed, html, [], () => {
     for (const p of [...ed.editable.querySelectorAll('p')]) {
       const text = p.textContent.trim();
-      if (!text.startsWith(WORD_IMAGE)) continue;
-      const file = images[parseInt(text.slice(WORD_IMAGE.length), 10) - 1];
+      if (!text.startsWith(marker)) continue;
+      const file = images[parseInt(text.slice(marker.length), 10) - 1];
       if (canUpload && file) { p.replaceChildren(h('br')); slots.push([p, file]); } else { p.remove(); missed++; }
     }
   });
@@ -12501,7 +12278,7 @@ function exchangeItems(ed, anchor) {
     menuItem({ value: 'out-json', label: 'Выгрузить в JSON', iconName: 'save', onSelect: () => { close(); exportJson(ed); } }),
     menuItem({ value: 'out-word', label: 'Выгрузить в Word', iconName: 'save', onSelect: () => { close(); exportWord(ed); } }),
     // «Microsoft Print to PDF» пишет файл со сдвигом ссылок — Яндекс Браузер его не открывает (22.11); подсказываем пункт браузера
-    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'file', onSelect: () => { close(); ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 }); printDoc(ed); } }),
+    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'printer', onSelect: () => { close(); printWithHint(ed); } }),
     langItem(ed),
   ];
 }
@@ -12511,6 +12288,12 @@ function exchangeItems(ed, anchor) {
  * (A4, поля; заголовок не отрывается от текста; картинки, таблицы, код, выноски не рвутся между страницами;
  * аккордеон раскрыт, вкладки — разделами подряд, как без скрипта). Дальше — окно печати браузера («Сохранить как PDF»).
  */
+/** Печать с подсказкой про PDF: пункт «Ещё → Печать и PDF» и кнопка-принтер в просмотре (29.11). */
+function printWithHint(ed) {
+  ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 });
+  printDoc(ed);
+}
+
 function printDoc(ed) {
   // прежний кадр печати (если afterprint не пришёл) — убираем
   for (const old of document.querySelectorAll('iframe[data-ted-print]')) old.remove();
@@ -12627,6 +12410,8 @@ class Toolbar {
     this.helpBtn = b({ name: 'help', label: 'Помощь', iconName: 'help', keys: keysFor('help'), onClick: () => this.openHelp() });
     // кнопка режима есть только в просмотре («Редактировать»); в правке глаза нет — только «Сохранить»
     this.modeBtn = b({ name: 'mode', label: 'Редактировать', iconName: 'edit', keys: keysFor('mode'), onClick: () => editor.toggleMode() });
+    // печать в просмотре (29.11): слева от «Редактировать», та же печать, что «Ещё → Печать и PDF»
+    this.printBtn = b({ name: 'print', label: 'Печать и PDF', iconName: 'printer', onClick: () => printWithHint(editor) });
     this.saveBtn = b({ name: 'save', label: 'Сохранить', iconName: 'save', keys: keysFor('save'), onClick: () => editor.save() });
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
@@ -12644,11 +12429,21 @@ class Toolbar {
       text: [...this.common, div(), ...Object.values(this.marks), this.anchorBtn, div(), this.mediaBtn, this.allBlocksBtn, this.magicBtn, this.moreBtn, div(), ...tail],
       // editor-toolbar style=line; «Цвет» — у разделителя, кнопки, товара (фон и текст, 1.0.4), у остальных скрыт
       line: [this.colorBtn, this.lineDiv = div(), this.moreBtn, div(), ...tail],
-      view: [this.stats, this.modeBtn],
-      viewRo: [this.stats],   // только просмотр: сводка без кнопки «Редактировать»
+      view: [this.stats, this.printBtn, this.modeBtn],
+      viewRo: [this.stats, this.printBtn],   // только просмотр: сводка и печать, без «Редактировать»
     };
 
     this.el = h('div', { class: 'ted-ui-toolbar', role: 'toolbar', 'aria-label': 'Панель редактора' });
+    // шаблон ARIA toolbar (доступность, 29.11): ← → Home End — между видимыми кнопками шапки; Tab, как и раньше, — по ним же
+    this.el.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const list = Array.from(this.el.querySelectorAll(':scope > button')).filter((b) => !b.hidden && !b.disabled && b.offsetParent !== null);
+      const i = list.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+      list[n].focus();
+    });
     this.variant = null;
     // кнопки не помещаются → горизонтальная прокрутка с тонкой полосой
     this.ro = new ResizeObserver(() => this.checkScroll());
@@ -12734,6 +12529,11 @@ class Toolbar {
     if (mode !== 'edit') {
       this.setVariant(this.editor.options.readOnly ? 'viewRo' : 'view');
       this.refreshStats();
+      // «Правит одна» (29.11): в другой вкладке правят — вместо сводки надпись, «Редактировать» забирает правку сюда
+      const locked = !!this.editor.tabLocked;
+      if (locked) this.stats.textContent = t('Статьёй правят в другой вкладке');
+      const label = t(locked ? 'Править здесь' : 'Редактировать');
+      if (this.modeBtn.getAttribute('aria-label') !== label) { this.modeBtn.setAttribute('aria-label', label); this.modeBtn.dataset.tip = label; }
     } else {
       if (!focused) this.setVariant('default');
       else this.setVariant(type === 'raw' || isObjectType(type) ? 'line' : 'text');   // блок без текста — панель «line»
@@ -14185,6 +13985,7 @@ class BlockMenu {
   }
 
   reset() {
+    if (this.activeHolder) { this.activeHolder.removeAttribute('aria-activedescendant'); this.activeHolder = null; }
     this.mode = null;
     this.slash = null;
     this.target = null;
@@ -14238,6 +14039,10 @@ class BlockMenu {
     this.index = (i + this.visible.length) % this.visible.length;
     const cur = this.visible[this.index].el;
     cur.classList.add('is-active');
+    // курсор остаётся в тексте (или в поиске) — выбранный пункт называем программе чтения с экрана (доступность, 29.11)
+    if (!cur.id) cur.id = `ted-blockmenu-${Math.random().toString(36).slice(2, 8)}`;
+    const holder = document.activeElement;
+    if (holder && holder !== document.body) { holder.setAttribute('aria-activedescendant', cur.id); this.activeHolder = holder; }
     if (scroll) {
       const item = cur.getBoundingClientRect();
       const bounds = this.list.getBoundingClientRect();
@@ -14686,7 +14491,7 @@ class FramePreview {
 ${links}
 <style>${this.pageCss()}</style>
 </head><body>
-<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}">
+<div class="ted-preview-page"><div class="ted-content" data-ted-unit="${unit}"${this.editor.options.dir ? ` dir="${this.editor.options.dir}"` : ''}>
 ${innerHTML}${empty}
 </div></div>
 </body></html>`;
@@ -14784,6 +14589,7 @@ class InlineView {
 
   render(innerHTML) {
     this.content.innerHTML = innerHTML;
+    if (this.editor.options.dir) this.content.setAttribute('dir', this.editor.options.dir); else this.content.removeAttribute('dir');   // статья справа налево (29.11)
     globalThis.TedContent?.mount(this.content);
   }
 
@@ -15191,8 +14997,9 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
-  presence: true,         // один документ в двух вкладках: предупреждение и подтверждение перед сохранением поверх чужого (22.11)
+  presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
   autosave: false,        // true или строка-ключ: черновик в localStorage, восстанавливается после перезагрузки, пока не сохранён
   autosaveDelay: 800,     // мс после последнего изменения
   saveAfterUpload: true,  // после загрузки файлов сразу сохранять страницу (onSave): файл привязан к сохранённому тексту и не остаётся на сервере «сиротой»
@@ -15238,18 +15045,20 @@ class Editor {
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
     this.setTheme(this.options.theme);
+    this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
       const key = this.draftKey() || `${location.pathname}#${this.target.id || this.target.getAttribute('name') || ''}`;
-      this.presence = new Presence(key, (type) => {
-        if (type === 'other') this.toast('Этот документ открыт ещё в одной вкладке. Правьте в одной — иначе сохранение одной перезапишет другую', { timeout: 8000 });
-        if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
-      });
+      this.presence = new Presence(key, (type, data) => this.onPresence(type, data), () => this.mode === 'edit' && !this.options.readOnly && !this.tabLocked);
     }
     // открытие: панель и блоки появляются по очереди сверху вниз (motion.css → .is-appearing), без сдвигов раскладки
     if (this.options.appear !== false) {
       this.ui.classList.add('is-appearing');
-      setTimeout(() => this.ui.classList.remove('is-appearing'), 1000);
+      this.markAppear();
+      setTimeout(() => {
+        this.ui.classList.remove('is-appearing');
+        for (const el of this.editable.querySelectorAll(':scope > [data-tedui-appear]')) el.removeAttribute('data-tedui-appear');
+      }, 1000);
     }
     this.updateState();
     if (this.options.autosave) this.restoreDraft();
@@ -15449,7 +15258,17 @@ class Editor {
     }), 0);
   }
 
+  /** Очередь появления (motion.css): метка у первых 16 блоков, а не :nth-child — тот замедлял вставку блоков в длинной
+   *  статье (29.11). Ставится при открытии и при загрузке текста, пока идёт появление (сайт texted грузит текст после create). */
+  markAppear() {
+    if (!this.ui.classList.contains('is-appearing')) return;
+    Array.from(this.editable.children).slice(0, 16).forEach((el, i) => el.setAttribute('data-tedui-appear', String(i + 1)));
+  }
+
   setHTML(html, { silent = false, undoable = false } = {}) {
+    // статья, сохранённая справа налево (<div class="ted-content" dir="rtl">), так и открывается, если опция dir не задана (29.11)
+    const wrapDir = /^\s*<div class="ted-content"[^>]*\sdir="(rtl|ltr)"/.exec(html || '');
+    if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
     const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
@@ -15459,6 +15278,7 @@ class Editor {
       this.editable.appendChild(emptyBlock(document, 'p'));
     }
     normalizeRoot(this.editable);
+    this.markAppear();
     this.seenBlocks = new WeakSet(this.editable.children);   // загруженные блоки — не «новые» для revealCaret
     if (!undoable) this.history.reset();
     this.refreshBlockUis();
@@ -15505,6 +15325,12 @@ class Editor {
   }
 
   /** Итоговый HTML для сохранения. */
+  /** Направление письма всей статьи (29.11): 'rtl' — справа налево, 'ltr' или null — как обычно (блоки — по тексту). */
+  setDir(dir) {
+    this.options.dir = dir === 'rtl' || dir === 'ltr' ? dir : null;
+    if (this.options.dir) this.editable.setAttribute('dir', this.options.dir); else this.editable.removeAttribute('dir');   // просмотр берёт из опции при показе
+  }
+
   getHTML() {
     const inner = this.getInnerHTML();
     if (!inner) return '';
@@ -15514,6 +15340,7 @@ class Editor {
       const s = this.getStats();
       attrs = ` data-words="${s.words}" data-chars="${s.chars}" data-minutes="${s.minutes}" data-blocks="${s.blocks}"`;
     }
+    if (this.options.dir === 'rtl' || this.options.dir === 'ltr') attrs = ` dir="${this.options.dir}"${attrs}`;   // статья справа налево (29.11)
     return `<div class="ted-content"${attrs}>\n${inner}\n</div>`;
   }
 
@@ -15658,9 +15485,11 @@ class Editor {
   // Режимы и тема
   // -------------------------------------------------------------------------
 
-  setMode(mode, { silent = false } = {}) {
-    if (this.options.readOnly) mode = 'view';   // только просмотр: в правку не пускаем
+  setMode(mode, { silent = false, save = !silent } = {}) {
+    if (this.options.readOnly || (this.tabLocked && mode === 'view')) mode = 'view';   // только просмотр / правят в другой вкладке
     else if (mode !== 'view' || this.options.previewMode === false) mode = 'edit';
+    // в другой вкладке правят («Правит одна», 29.11): «Редактировать», двойной клик, Ctrl+Shift+P — забрать правку сюда
+    if (mode === 'edit' && this.tabLocked) { this.takeEditing(); return; }
     if (mode === this.mode) return;
     this.popover.close();
     this.blockMenu.closePicker();
@@ -15675,7 +15504,7 @@ class Editor {
       this.preview.render(this.getInnerHTML());
       this.canvas.hidden = true;
       this.preview.show();
-      if (!silent && this.options.onSave && this.lastHTML !== this.savedHTML) {
+      if (save && this.options.onSave && this.lastHTML !== this.savedHTML) {
         this.persist(this.lastHTML).then(() => this.toast('Сохранено'), () => this.toast('Не удалось сохранить'));
       }
     } else {
@@ -15688,6 +15517,7 @@ class Editor {
     this.ui.dataset.mode = mode;
     this.state.mode = mode;
     this.toolbar.update(this.state);
+    this.presence?.state(mode === 'edit');   // другим вкладкам: здесь правят / больше не правят
     if (!silent && this.options.onModeChange) this.options.onModeChange(mode, this);
     this.ui.dispatchEvent(new CustomEvent('ted:mode', { bubbles: true, detail: { mode, editor: this } }));
   }
@@ -15788,6 +15618,70 @@ class Editor {
       this.target.form.requestSubmit();
     } else {
       this.toast('Не задан onSave — сохранять некуда');
+    }
+  }
+
+  /**
+   * «Правит одна» (29.11): события вкладок (core/presence.js). busy — в другой вкладке правят: здесь просмотр с надписью
+   * и «Править здесь»; take — другая вкладка забрала правку: отдать ей несохранённое и уйти в просмотр; free — там закончили.
+   */
+  onPresence(type, data) {
+    if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
+    if (type === 'busy' && !this.tabLocked && !this.options.readOnly) {
+      this.flush();   // своё несохранённое (если успели набрать) остаётся в черновике
+      this.lockTab(true);
+      this.tabToast = this.toast('Статьёй правят в другой вкладке', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'take' && this.mode === 'edit' && !this.tabLocked) {
+      this.flush();
+      this.presence.handover(data.from, { html: this.lastHTML, saved: this.savedHTML, base: this.baseHTML });
+      this.lockTab(true);
+      this.tabToast = this.toast('Правку забрали в другую вкладку — несохранённое передано туда', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'free' && this.tabLocked) {
+      this.lockTab(false);
+      this.toast('В другой вкладке правку закончили — можно править здесь');
+    }
+  }
+
+  /** Вкладка уступила правку (on) или снова может править. В просмотре надпись в шапке и «Править здесь» вместо «Редактировать». */
+  lockTab(on) {
+    this.tabLocked = !!on;
+    if (!on) this.closeTabToast();
+    if (on) {
+      this.popover.close();
+      // своё уже передано или лежит в черновике — не отправляем поверх чужого; в админке (previewMode: false) — тоже просмотр
+      this.setMode('view', { save: false });
+    }
+    this.toolbar.variant = null;
+    this.toolbar.update(this.state);
+  }
+
+  /** Уведомление «правят в другой вкладке» больше не нужно (правка здесь или там закончили). */
+  closeTabToast() {
+    if (this.tabToast && this.toaster) this.toaster.close(this.tabToast);
+    this.tabToast = null;
+  }
+
+  /** «Править здесь»: другая вкладка отдаёт несохранённые правки и уходит в просмотр, эта — в правку с ними. */
+  async takeEditing() {
+    if (this.taking) return;
+    this.taking = true;
+    try {
+      const got = await this.presence?.take();
+      this.tabLocked = false;
+      this.closeTabToast();
+      if (got && typeof got.html === 'string' && got.html !== this.lastHTML) {
+        this.setHTML(got.html, { silent: true });
+        this.savedHTML = got.saved ?? this.savedHTML;
+        this.baseHTML = got.base ?? this.baseHTML;
+        if (this.lastHTML !== this.savedHTML) this.writeDraft(this.lastHTML);
+      }
+      this.toolbar.variant = null;
+      this.setMode('edit');
+      this.presence?.state(true);
+    } finally {
+      this.taking = false;
     }
   }
 
@@ -17154,7 +17048,9 @@ class Editor {
   }
 
   onKeyDown(e) {
-    if (e.isComposing || this.composing) return;
+    // ввод через IME (китайский, японский, корейский): клавиши во время набора иероглифа — его, не редактора. Safari шлёт
+    // Enter подтверждения уже после compositionend, но с keyCode 229 (29.11)
+    if (e.isComposing || this.composing || e.keyCode === 229) return;
     // таблица: Enter (перенос / двойной — выход), Tab, ↑ ↓ между строками, края ячеек
     if (!e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKeyFirst && u.onKeyFirst(e))) return;   // ячейки таблицы
     if (['Enter', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKey && u.onKey(e))) return;
@@ -18279,7 +18175,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 const Ted = {
   version: VERSION,
@@ -18364,6 +18260,9 @@ const Ted = {
     if (ed) ed.destroy();
   },
 };
+
+// выгрузка в JSON полями: описание блока берётся, только если Ted.fromBlocks собирает тот же чистый HTML (29.11)
+setJsonCanon((html) => Ted.clean(html));
 
 if (typeof window !== 'undefined') window.Ted = Ted;
 

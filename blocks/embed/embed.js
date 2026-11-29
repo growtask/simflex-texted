@@ -13,6 +13,7 @@
 
 import EMBED_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjCompact } from '../../resources/js/core/blocks-json.js';
 import { urlOk } from '../../resources/js/core/urls.js';
 import { EmbedUI } from './embed.editor.js';
 
@@ -151,6 +152,9 @@ export function serializeEmbed(el) {
 
 registerBlock({
   ...EMBED_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "embed", "url": "https://…", "title": "Заголовок", "text": "Описание", "sub": "Сайт · дата", "image": "https://…/cover.jpg" }
+  fromJson: (b) => embedHTML(embedData(b)),
+  toJson: (el) => { const d = readEmbed(el); return bjCompact({ type: 'embed', url: d.url, title: d.title, sub: d.sub, text: d.text, image: d.image, avatar: d.avatar, views: d.views, likes: d.likes, compact: d.compact, button: d.button === 'Открыть' ? '' : d.button, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-embed'),
   /** Макет block-embed, state=empty: поле ссылки и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeEmbedBlock(doc), focus: null }),

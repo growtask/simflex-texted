@@ -2,6 +2,7 @@
 // На сайте — <details>/<summary> с разметкой FAQ schema.org; её атрибуты и значения — в общем белом списке (allowlist.js = Sanitizer).
 import ACCORDION_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjEsc, bjCompact, blocksToHtml, htmlToBlocks } from '../../resources/js/core/blocks-json.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks, cleanInlineChildren } from '../../resources/js/core/sanitize.js';
 import { normalizeRoot, isEmptyBlock, setPlaceholder } from '../../resources/js/core/blocks.js';
@@ -153,6 +154,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): вопрос жирным, ответ — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll('details')].map((d) => `**${(d.querySelector('summary') || d).textContent.trim()}**\n\n${md.blocks(d.querySelector('.ted-accordion__body') || d)}`).join('\n\n'),
   ...ACCORDION_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "accordion", "items": [{ "question": "Вопрос", "blocks": [ … ], "open": false }] } — ответ любыми блоками; "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-accordion">${(b.items || []).map((i) => `<details class="ted-accordion__item"${i.open ? ' open' : ''}><summary class="ted-accordion__q">${bjEsc(i.question)}</summary><div class="ted-accordion__a"><div class="ted-accordion__body">${blocksToHtml(i.blocks || (i.text ? [{ type: 'p', text: i.text }] : []))}</div></div></details>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'accordion', items: [...el.querySelectorAll(':scope > details')].map((d) => { const body = d.querySelector('.ted-accordion__body'); return bjCompact({ question: d.querySelector(':scope > summary')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [], open: d.hasAttribute('open') }); }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-accordion'),
   /** Одиночный <details> со страницы — тоже аккордеон (один пункт). */
   adopt: (el) => el.tagName === 'DETAILS',

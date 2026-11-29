@@ -601,6 +601,36 @@ function splitCodeLines(code, doc) {
  * Порядок после набора буквы в обычном абзаце или заголовке: только этот блок, а не вся статья (на 300 блоках полный
  * проход — ~4,5 мс на символ, 28.11). Возвращает false, если короткого пути нет — тогда нужен normalizeRoot.
  */
+// Письмо справа налево (29.11, «само по тексту»): блок с ивритом, арабским, персидским получает dir="auto" — браузер
+// сам берёт направление по первой сильной букве (абзац на иврите — справа, русский — как был). Без таких букв атрибута нет:
+// у русских и английских статей HTML не меняется. dir="rtl" / "ltr", поставленные вручную или опцией, не трогаем.
+const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFE]/;   // иврит, арабский, сирийский, тана и их формы
+const DIR_TARGETS = ':scope > :is(p, h2, h3, h4, h5, h6, blockquote, ul, ol, figure), li, td, th, summary, dt, dd, figcaption, blockquote > p';
+
+/**
+ * dir у блока с буквами письма справа налево; у остальных снимаем. Цитата и список: dir="auto" у них не смотрит в абзацы
+ * и пункты со своим dir, поэтому направление считаем сами по первой букве текста: иврит или арабский первым — dir="rtl"
+ * (линия цитаты и маркеры списка — справа), иначе атрибута нет.
+ */
+export function markDirection(el) {
+  const dir = el.getAttribute('dir');
+  if (/^(BLOCKQUOTE|UL|OL|FIGURE)$/.test(el.tagName)) {   // FIGURE — таблица: столбцы справа налево
+    const first = /\p{L}/u.exec(el.textContent);
+    const rtl = !!first && RTL_CHARS.test(first[0]);
+    if (rtl && dir !== 'rtl') el.setAttribute('dir', 'rtl');
+    else if (!rtl && dir) el.removeAttribute('dir');
+    return;
+  }
+  const rtl = RTL_CHARS.test(el.textContent);
+  if (rtl && !dir) el.setAttribute('dir', 'auto');
+  else if (!rtl && dir === 'auto') el.removeAttribute('dir');
+}
+
+function markDirections(root) {
+  if (!RTL_CHARS.test(root.textContent) && !root.querySelector('[dir="auto"], :scope > :is(blockquote, ul, ol, figure)[dir]')) return;   // обычная статья — без прохода
+  for (const el of root.querySelectorAll(DIR_TARGETS)) if (!el.closest('.ted-ui-raw, pre, [contenteditable="false"]')) markDirection(el);
+}
+
 export function normalizeTyped(root, block) {
   if (!block || block.parentNode !== root || !/^(P|H[2-6])$/.test(block.tagName) || block.classList.contains('ted-ui-raw')) return false;
   if (defOf(block) && defOf(block).normalize) return false;
@@ -615,6 +645,7 @@ export function normalizeTyped(root, block) {
   for (const el of Array.from(block.querySelectorAll('[style]'))) if (!el.closest('[contenteditable="false"]')) el.removeAttribute('style');
   if (block.hasAttribute('style')) block.removeAttribute('style');
   if (!block.firstChild) block.appendChild(root.ownerDocument.createElement('br'));
+  markDirection(block);
   return true;
 }
 
@@ -694,6 +725,8 @@ export function normalizeRoot(root) {
     el.removeAttribute('style');
     changed = true;
   }
+
+  markDirections(root);
 
   // пустые блоки должны содержать <br>, чтобы в них можно было поставить курсор
   for (const el of root.querySelectorAll(':scope > p, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > pre, li, blockquote > p')) {
