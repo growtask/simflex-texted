@@ -59,8 +59,9 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
-  presence: true,         // один документ в двух вкладках: предупреждение и подтверждение перед сохранением поверх чужого (22.11)
+  presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
   autosave: false,        // true или строка-ключ: черновик в localStorage, восстанавливается после перезагрузки, пока не сохранён
   autosaveDelay: 800,     // мс после последнего изменения
   saveAfterUpload: true,  // после загрузки файлов сразу сохранять страницу (onSave): файл привязан к сохранённому тексту и не остаётся на сервере «сиротой»
@@ -106,18 +107,20 @@ export class Editor {
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
     this.setTheme(this.options.theme);
+    this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
       const key = this.draftKey() || `${location.pathname}#${this.target.id || this.target.getAttribute('name') || ''}`;
-      this.presence = new Presence(key, (type) => {
-        if (type === 'other') this.toast('Этот документ открыт ещё в одной вкладке. Правьте в одной — иначе сохранение одной перезапишет другую', { timeout: 8000 });
-        if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
-      });
+      this.presence = new Presence(key, (type, data) => this.onPresence(type, data), () => this.mode === 'edit' && !this.options.readOnly && !this.tabLocked);
     }
     // открытие: панель и блоки появляются по очереди сверху вниз (motion.css → .is-appearing), без сдвигов раскладки
     if (this.options.appear !== false) {
       this.ui.classList.add('is-appearing');
-      setTimeout(() => this.ui.classList.remove('is-appearing'), 1000);
+      this.markAppear();
+      setTimeout(() => {
+        this.ui.classList.remove('is-appearing');
+        for (const el of this.editable.querySelectorAll(':scope > [data-tedui-appear]')) el.removeAttribute('data-tedui-appear');
+      }, 1000);
     }
     this.updateState();
     if (this.options.autosave) this.restoreDraft();
@@ -317,7 +320,17 @@ export class Editor {
     }), 0);
   }
 
+  /** Очередь появления (motion.css): метка у первых 16 блоков, а не :nth-child — тот замедлял вставку блоков в длинной
+   *  статье (29.11). Ставится при открытии и при загрузке текста, пока идёт появление (сайт texted грузит текст после create). */
+  markAppear() {
+    if (!this.ui.classList.contains('is-appearing')) return;
+    Array.from(this.editable.children).slice(0, 16).forEach((el, i) => el.setAttribute('data-tedui-appear', String(i + 1)));
+  }
+
   setHTML(html, { silent = false, undoable = false } = {}) {
+    // статья, сохранённая справа налево (<div class="ted-content" dir="rtl">), так и открывается, если опция dir не задана (29.11)
+    const wrapDir = /^\s*<div class="ted-content"[^>]*\sdir="(rtl|ltr)"/.exec(html || '');
+    if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
     const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
@@ -327,6 +340,7 @@ export class Editor {
       this.editable.appendChild(emptyBlock(document, 'p'));
     }
     normalizeRoot(this.editable);
+    this.markAppear();
     this.seenBlocks = new WeakSet(this.editable.children);   // загруженные блоки — не «новые» для revealCaret
     if (!undoable) this.history.reset();
     this.refreshBlockUis();
@@ -373,6 +387,12 @@ export class Editor {
   }
 
   /** Итоговый HTML для сохранения. */
+  /** Направление письма всей статьи (29.11): 'rtl' — справа налево, 'ltr' или null — как обычно (блоки — по тексту). */
+  setDir(dir) {
+    this.options.dir = dir === 'rtl' || dir === 'ltr' ? dir : null;
+    if (this.options.dir) this.editable.setAttribute('dir', this.options.dir); else this.editable.removeAttribute('dir');   // просмотр берёт из опции при показе
+  }
+
   getHTML() {
     const inner = this.getInnerHTML();
     if (!inner) return '';
@@ -382,6 +402,7 @@ export class Editor {
       const s = this.getStats();
       attrs = ` data-words="${s.words}" data-chars="${s.chars}" data-minutes="${s.minutes}" data-blocks="${s.blocks}"`;
     }
+    if (this.options.dir === 'rtl' || this.options.dir === 'ltr') attrs = ` dir="${this.options.dir}"${attrs}`;   // статья справа налево (29.11)
     return `<div class="ted-content"${attrs}>\n${inner}\n</div>`;
   }
 
@@ -526,9 +547,11 @@ export class Editor {
   // Режимы и тема
   // -------------------------------------------------------------------------
 
-  setMode(mode, { silent = false } = {}) {
-    if (this.options.readOnly) mode = 'view';   // только просмотр: в правку не пускаем
+  setMode(mode, { silent = false, save = !silent } = {}) {
+    if (this.options.readOnly || (this.tabLocked && mode === 'view')) mode = 'view';   // только просмотр / правят в другой вкладке
     else if (mode !== 'view' || this.options.previewMode === false) mode = 'edit';
+    // в другой вкладке правят («Правит одна», 29.11): «Редактировать», двойной клик, Ctrl+Shift+P — забрать правку сюда
+    if (mode === 'edit' && this.tabLocked) { this.takeEditing(); return; }
     if (mode === this.mode) return;
     this.popover.close();
     this.blockMenu.closePicker();
@@ -543,7 +566,7 @@ export class Editor {
       this.preview.render(this.getInnerHTML());
       this.canvas.hidden = true;
       this.preview.show();
-      if (!silent && this.options.onSave && this.lastHTML !== this.savedHTML) {
+      if (save && this.options.onSave && this.lastHTML !== this.savedHTML) {
         this.persist(this.lastHTML).then(() => this.toast('Сохранено'), () => this.toast('Не удалось сохранить'));
       }
     } else {
@@ -556,6 +579,7 @@ export class Editor {
     this.ui.dataset.mode = mode;
     this.state.mode = mode;
     this.toolbar.update(this.state);
+    this.presence?.state(mode === 'edit');   // другим вкладкам: здесь правят / больше не правят
     if (!silent && this.options.onModeChange) this.options.onModeChange(mode, this);
     this.ui.dispatchEvent(new CustomEvent('ted:mode', { bubbles: true, detail: { mode, editor: this } }));
   }
@@ -656,6 +680,70 @@ export class Editor {
       this.target.form.requestSubmit();
     } else {
       this.toast('Не задан onSave — сохранять некуда');
+    }
+  }
+
+  /**
+   * «Правит одна» (29.11): события вкладок (core/presence.js). busy — в другой вкладке правят: здесь просмотр с надписью
+   * и «Править здесь»; take — другая вкладка забрала правку: отдать ей несохранённое и уйти в просмотр; free — там закончили.
+   */
+  onPresence(type, data) {
+    if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
+    if (type === 'busy' && !this.tabLocked && !this.options.readOnly) {
+      this.flush();   // своё несохранённое (если успели набрать) остаётся в черновике
+      this.lockTab(true);
+      this.tabToast = this.toast('Статьёй правят в другой вкладке', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'take' && this.mode === 'edit' && !this.tabLocked) {
+      this.flush();
+      this.presence.handover(data.from, { html: this.lastHTML, saved: this.savedHTML, base: this.baseHTML });
+      this.lockTab(true);
+      this.tabToast = this.toast('Правку забрали в другую вкладку — несохранённое передано туда', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'free' && this.tabLocked) {
+      this.lockTab(false);
+      this.toast('В другой вкладке правку закончили — можно править здесь');
+    }
+  }
+
+  /** Вкладка уступила правку (on) или снова может править. В просмотре надпись в шапке и «Править здесь» вместо «Редактировать». */
+  lockTab(on) {
+    this.tabLocked = !!on;
+    if (!on) this.closeTabToast();
+    if (on) {
+      this.popover.close();
+      // своё уже передано или лежит в черновике — не отправляем поверх чужого; в админке (previewMode: false) — тоже просмотр
+      this.setMode('view', { save: false });
+    }
+    this.toolbar.variant = null;
+    this.toolbar.update(this.state);
+  }
+
+  /** Уведомление «правят в другой вкладке» больше не нужно (правка здесь или там закончили). */
+  closeTabToast() {
+    if (this.tabToast && this.toaster) this.toaster.close(this.tabToast);
+    this.tabToast = null;
+  }
+
+  /** «Править здесь»: другая вкладка отдаёт несохранённые правки и уходит в просмотр, эта — в правку с ними. */
+  async takeEditing() {
+    if (this.taking) return;
+    this.taking = true;
+    try {
+      const got = await this.presence?.take();
+      this.tabLocked = false;
+      this.closeTabToast();
+      if (got && typeof got.html === 'string' && got.html !== this.lastHTML) {
+        this.setHTML(got.html, { silent: true });
+        this.savedHTML = got.saved ?? this.savedHTML;
+        this.baseHTML = got.base ?? this.baseHTML;
+        if (this.lastHTML !== this.savedHTML) this.writeDraft(this.lastHTML);
+      }
+      this.toolbar.variant = null;
+      this.setMode('edit');
+      this.presence?.state(true);
+    } finally {
+      this.taking = false;
     }
   }
 
@@ -2022,7 +2110,9 @@ export class Editor {
   }
 
   onKeyDown(e) {
-    if (e.isComposing || this.composing) return;
+    // ввод через IME (китайский, японский, корейский): клавиши во время набора иероглифа — его, не редактора. Safari шлёт
+    // Enter подтверждения уже после compositionend, но с keyCode 229 (29.11)
+    if (e.isComposing || this.composing || e.keyCode === 229) return;
     // таблица: Enter (перенос / двойной — выход), Tab, ↑ ↓ между строками, края ячеек
     if (!e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKeyFirst && u.onKeyFirst(e))) return;   // ячейки таблицы
     if (['Enter', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKey && u.onKey(e))) return;

@@ -5,7 +5,7 @@ import CALLOUT_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { emptyBlock, isEmptyBlock, normalizeRoot, setPlaceholder, clearPlaceholder } from '../../resources/js/core/blocks.js';
 import { getRange, placeCaret } from '../../resources/js/core/selection.js';
-import { bjEsc, bjLines } from '../../resources/js/core/blocks-json.js';
+import { bjEsc, bjLines, bjText } from '../../resources/js/core/blocks-json.js';
 
 const CALLOUT_ZW = new RegExp(String.fromCharCode(0x200b), 'g');
 
@@ -84,4 +84,5 @@ registerBlock({
 
   // Ted.fromBlocks: { "type": "callout", "title": "…", "text": "…" }
   fromJson: (b) => `<blockquote class="ted-callout"><p><strong>${bjEsc(b.title)}</strong></p><p>${bjLines(b.text)}</p></blockquote>`,
+  toJson: (el) => { const [a, b] = el.children; const s = a && a.querySelector('strong'); return { type: 'callout', title: s ? s.textContent : '', text: b ? bjText(b) : '' }; },
 });

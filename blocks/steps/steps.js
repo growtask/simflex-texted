@@ -25,4 +25,10 @@ registerBlock({
   match: (el) => el.tagName === 'OL' && el.classList.contains('ted-steps'),
   // Ted.fromBlocks: { "type": "steps", "items": [{ "title": "…", "text": "…" }] }
   fromJson: (b) => `<ol class="ted-steps">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.title)}</strong><br>${bjLines(i.text)}</li>`).join('')}</ol>`,
+  toJson: (el) => ({ type: 'steps', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { title: s ? s.textContent : '', text: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });

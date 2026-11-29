@@ -1,4 +1,4 @@
-/*! Ted 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 16:09 */
+/*! Ted 1.3.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 18:41 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -242,7 +242,7 @@
 .ted-content .ted-align-right { text-align: right; }
 
 .ted-content :is(ul, ol):is(.ted-align-center, .ted-align-right) {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style-position: inside;
 }
 
@@ -379,7 +379,7 @@
 /* ---------- Списки (Text/body, type list / list-numb) ---------- */
 
 .ted-content :is(ul, ol) {
-  padding-left: calc(var(--ted-list-pad) * var(--ted-u));
+  padding-inline-start: calc(var(--ted-list-pad) * var(--ted-u));
   list-style-position: outside;
 }
 
@@ -407,7 +407,7 @@
 
 .ted-content blockquote {
   position: relative;
-  padding-left: calc((var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u));
+  padding-inline-start: calc((var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u));
   border: 0;
   font-size: calc(var(--ted-quote) * var(--ted-u));
   line-height: 1.5;
@@ -422,7 +422,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: max(calc(var(--ted-quote-line) * var(--ted-u)), 2px);
   background: var(--ted-c-accent);
 }
@@ -444,7 +444,7 @@
   justify-content: center;
   min-height: calc(40 * var(--ted-u));
   margin-top: calc(20 * var(--ted-u));
-  padding-left: calc(52 * var(--ted-u));
+  padding-inline-start: calc(52 * var(--ted-u));
   font-size: calc(11 * var(--ted-u));
   line-height: 1.45;
   color: var(--ted-c-text);
@@ -454,7 +454,7 @@
   content: attr(data-initials);
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -509,7 +509,7 @@
 .ted-content blockquote.ted-callout::before {
   top: calc(12 * var(--ted-u));
   bottom: auto;
-  left: calc(12 * var(--ted-u));
+  inset-inline-start: calc(12 * var(--ted-u));
   width: calc(24 * var(--ted-u));
   height: calc(24 * var(--ted-u));
   background: var(--ted-c-heading);
@@ -573,15 +573,15 @@
   margin-bottom: calc(var(--ted-gap) * var(--ted-u));
   border-radius: var(--ted-r-l);
 }
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"] { padding-left: calc((var(--ted-list-pad) + 20) * var(--ted-u)); }
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"]:is(.ted-align-center, .ted-align-right) { padding-left: calc(20 * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"] { padding-inline-start: calc((var(--ted-list-pad) + 20) * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > :is(ul, ol)[class*="ted-bg-"]:is(.ted-align-center, .ted-align-right) { padding-inline-start: calc(20 * var(--ted-u)); }
 
 /* Цитата с цветным фоном: линия вписана внутрь плашки (отступ 20 от краёв плашки, как у текста), а не прижата к её краю */
-:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout) { padding-left: calc((20 + var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u)); }
+:is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout) { padding-inline-start: calc((20 + var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u)); }
 :is(.ted-content, .ted-accordion__body, .ted-tabs__panel, .ted-columns__col) > blockquote[class*="ted-bg-"]:not(.ted-callout)::before {
   top: calc(20 * var(--ted-u));
   bottom: calc(20 * var(--ted-u));
-  left: calc(20 * var(--ted-u));
+  inset-inline-start: calc(20 * var(--ted-u));
 }
 
 /* Подложка под фрагментом текста — как у кода */
@@ -731,13 +731,16 @@
 /* Код (1.0.4): меняется только фон — тело кода цветом фона; цвет текста и подсветка свои */
 .ted-content pre[class*="ted-bg-"] { padding: 0; border-radius: 0; background: none; --ted-c-code-bg: var(--ted-bg); }
 
+/* код всегда слева направо, и в статье справа налево (dir="rtl" / dir="auto", 29.11) */
+.ted-content pre { direction: ltr; }
+
 /* ---- blocks/checklist/checklist.site.css ---- */
 /* Блок «Чек-лист» — вид на сайте и в редакторе. Общие переменные плашек и значков (--ted-c-*, --ted-icon-*) — в styles/content.css. */
 
 /* ---------- Чек-лист (макет block-checklist, check-box size=s): ul.ted-checklist, пункт 32 px, чек-бокс 24 (значок 20), зазор 8 ---------- */
 
 .ted-content ul.ted-checklist {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -753,7 +756,7 @@
 .ted-content ul.ted-checklist > li::before {
   content: "";
   position: absolute;
-  left: calc(2 * var(--ted-u));
+  inset-inline-start: calc(2 * var(--ted-u));
   top: calc(6 * var(--ted-u));
   width: calc(20 * var(--ted-u));
   height: calc(20 * var(--ted-u));
@@ -783,7 +786,7 @@
 /* ---------- Шаги (макет block-steps): ol.ted-steps, номер 40 × 40 r12, линия 2 px, заголовок 16 / 700, описание 13 / 1.5 ---------- */
 
 .ted-content ol.ted-steps {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
   counter-reset: ted-step;
 }
@@ -803,7 +806,7 @@
 .ted-content ol.ted-steps > li::before {
   content: counter(ted-step);
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   display: grid;
   place-items: center;
@@ -821,7 +824,7 @@
 .ted-content ol.ted-steps > li:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: calc(19 * var(--ted-u));
+  inset-inline-start: calc(19 * var(--ted-u));
   top: calc(40 * var(--ted-u));
   bottom: 0;
   width: calc(2 * var(--ted-u));
@@ -864,7 +867,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: calc(12 * var(--ted-u));
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -917,7 +920,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: calc(16 * var(--ted-u));
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -941,14 +944,14 @@
 }
 
 .ted-content ul.ted-proscons > li > ul {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
 .ted-content ul.ted-proscons > li > ul > li {
   position: relative;
   min-height: calc(24 * var(--ted-u));
-  padding-left: calc(32 * var(--ted-u));
+  padding-inline-start: calc(32 * var(--ted-u));
   font-size: calc(16 * var(--ted-u));
   line-height: 1.5;
 }
@@ -958,7 +961,7 @@
 .ted-content ul.ted-proscons > li > ul > li::before {
   content: "";
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   width: calc(24 * var(--ted-u));
   height: calc(24 * var(--ted-u));
@@ -1079,7 +1082,7 @@
 .ted-content .ted-embed__pill::before { content: ''; flex: none; width: calc(16 * var(--ted-u)); height: calc(16 * var(--ted-u)); background: currentColor; -webkit-mask: var(--ted-icon-eye) center / contain no-repeat; mask: var(--ted-icon-eye) center / contain no-repeat; }
 .ted-content .ted-embed__pill--likes { background: var(--ted-embed-like-bg); color: var(--ted-embed-like); }
 .ted-content .ted-embed__pill--likes::before { -webkit-mask-image: var(--ted-icon-like); mask-image: var(--ted-icon-like); }
-.ted-content .ted-embed__open { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; height: calc(40 * var(--ted-u)); margin-left: auto; padding: 0 calc(16 * var(--ted-u)); border: 2px solid var(--ted-embed-open); border-radius: calc(12 * var(--ted-u)); color: var(--ted-embed-title); font-size: calc(14 * var(--ted-u)); font-weight: 600; line-height: 1.4; text-decoration: none; white-space: nowrap; transition: background-color 0.12s ease; }
+.ted-content .ted-embed__open { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; height: calc(40 * var(--ted-u)); margin-inline-start: auto; padding: 0 calc(16 * var(--ted-u)); border: 2px solid var(--ted-embed-open); border-radius: calc(12 * var(--ted-u)); color: var(--ted-embed-title); font-size: calc(14 * var(--ted-u)); font-weight: 600; line-height: 1.4; text-decoration: none; white-space: nowrap; transition: background-color 0.12s ease; }
 /* Buttons/alt monochrome s: hover — заливка gray/light (тёмная gray/medium), press — color1/lighter (тёмная gray/darker с рамкой gray/medium) */
 .ted-content .ted-embed__open:hover { background: var(--ted-embed-open); color: var(--ted-embed-title); }
 .ted-content .ted-embed__open:active { border-color: var(--color-main-color1-lighter, #d2e2f7); background: var(--color-main-color1-lighter, #d2e2f7); }
@@ -1090,13 +1093,13 @@
   .ted-content .ted-embed--compact .ted-embed__head { flex-wrap: wrap; row-gap: calc(12 * var(--ted-u)); }
   .ted-content .ted-embed--compact .ted-embed__who { flex-basis: 0; }
   .ted-content .ted-embed--compact .ted-embed__name { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .ted-content .ted-embed--compact .ted-embed__open { width: 100%; margin-left: 0; }
+  .ted-content .ted-embed--compact .ted-embed__open { width: 100%; margin-inline-start: 0; }
 }
 @container ted (width < 480px) {
   .ted-content .ted-embed--compact .ted-embed__head { flex-wrap: wrap; row-gap: calc(12 * var(--ted-u)); }
   .ted-content .ted-embed--compact .ted-embed__who { flex-basis: 0; }
   .ted-content .ted-embed--compact .ted-embed__name { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .ted-content .ted-embed--compact .ted-embed__open { width: 100%; margin-left: 0; }
+  .ted-content .ted-embed--compact .ted-embed__open { width: 100%; margin-inline-start: 0; }
 }
 @media (width <= 811px) { .ted-content .ted-embed { gap: calc(12 * var(--ted-u)); } }
 @container ted (width <= 812px) { .ted-content .ted-embed { gap: calc(12 * var(--ted-u)); } }
@@ -1261,14 +1264,14 @@
 .ted-content .ted-table table[data-cols="8"] { min-width: calc(964 * var(--ted-u)); }
 .ted-content .ted-table table[data-cols="9"] { min-width: calc(1084 * var(--ted-u)); }
 .ted-content .ted-table table[data-cols="10"] { min-width: calc(1204 * var(--ted-u)); }
-.ted-content .ted-table :is(th, td) { padding: calc(10 * var(--ted-u)) calc(8 * var(--ted-u)); border: 0; font-size: calc(13 * var(--ted-u)); font-weight: 400; line-height: 1.5; text-align: left; vertical-align: top; color: var(--ted-table-text); overflow-wrap: anywhere; }
+.ted-content .ted-table :is(th, td) { padding: calc(10 * var(--ted-u)) calc(8 * var(--ted-u)); border: 0; font-size: calc(13 * var(--ted-u)); font-weight: 400; line-height: 1.5; text-align: start; vertical-align: top; color: var(--ted-table-text); overflow-wrap: anywhere; }
 .ted-content .ted-table th { background: var(--ted-table-head-bg); color: var(--ted-table-head); }
 .ted-content .ted-table tbody tr + tr > td { border-top: calc(2 * var(--ted-u)) solid var(--ted-table-line); }
-.ted-content .ted-table :is(th, td) + :is(th, td) { border-left: calc(2 * var(--ted-u)) solid var(--ted-table-line); }   /* линии между столбцами (решение заказчика 16.11) */
+.ted-content .ted-table :is(th, td) + :is(th, td) { border-inline-start: calc(2 * var(--ted-u)) solid var(--ted-table-line); }   /* линии между столбцами (решение заказчика 16.11) */
 .ted-content .ted-table :is(th, td) strong { font-weight: 700; }
 .ted-content .ted-table--plain table { border-color: transparent; }
 .ted-content .ted-table--plain tbody tr + tr > td,
-.ted-content .ted-table--plain :is(th, td) + :is(th, td) { border-top-color: transparent; border-left-color: transparent; }
+.ted-content .ted-table--plain :is(th, td) + :is(th, td) { border-top-color: transparent; border-inline-start-color: transparent; }
 /* подпись — как у изображений (решение заказчика 16.11): text/t3 13 / 1.5, через 12; на планшете и телефоне через 8 */
 .ted-content .ted-table > figcaption { margin-top: calc(12 * var(--ted-u)); font-size: calc(13 * var(--ted-u)); line-height: 1.5; color: var(--ted-c-muted); }
 [data-ted-theme='dark'] .ted-content .ted-table > figcaption { color: var(--color-text-icon-gray-light, #dadfe5); }
@@ -1826,7 +1829,7 @@ textarea.ted-editor[data-ted-theme="dark"],
   --edge: 64px;
   padding-inline: max(8px, calc((100cqw - min(var(--col), 100cqw - 2 * var(--edge))) / 2));
 }
-.ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) .ted-ui-stats { padding-left: 0; }
+.ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) .ted-ui-stats { padding-left: 0; flex: 1; }   /* сводка слева, печать и «Редактировать» вместе справа (29.11) */
 @container ted (width < 980px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --col: 628px; } }
 @container ted (width < 840px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --col: 480px; } }
 @container ted (width < 480px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --edge: 16px; } }
@@ -3539,7 +3542,7 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui-editable blockquote > p.ted-author[data-tedui-nodesc] > strong::after {
   content: "Должность";
   position: absolute;
-  left: calc(52 * var(--ted-u));
+  inset-inline-start: calc(52 * var(--ted-u));
   top: calc(22 * var(--ted-u));
   font-size: calc(11 * var(--ted-u));
   line-height: 1.45;
@@ -4180,22 +4183,25 @@ textarea.ted-editor[data-ted-theme="dark"],
 @keyframes ted-appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .ted-ui.is-appearing .ted-ui-toolbar { animation: ted-fade-in var(--ui-motion-slow) var(--ui-ease-out) backwards; }
 .ted-ui.is-appearing .ted-ui-editable > * { animation: ted-appear var(--ui-motion-slow) var(--ui-ease-out) backwards; animation-delay: 480ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(1) { animation-delay: 60ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(2) { animation-delay: 90ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(3) { animation-delay: 120ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(4) { animation-delay: 150ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(5) { animation-delay: 180ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(6) { animation-delay: 210ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(7) { animation-delay: 240ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(8) { animation-delay: 270ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(9) { animation-delay: 300ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(10) { animation-delay: 330ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(11) { animation-delay: 360ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(12) { animation-delay: 390ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(13) { animation-delay: 420ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(14) { animation-delay: 450ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(15) { animation-delay: 480ms; }
-.ted-ui.is-appearing .ted-ui-editable > :nth-child(16) { animation-delay: 510ms; }
+/* задержка — по метке data-tedui-appear (ставит editor.js на первые 16 блоков и снимает через секунду), не :nth-child:
+   правило по номеру среди соседей заставляло браузер при вставке любого блока пересчитывать стили всей статьи —
+   на 1000 блоках Enter и Ctrl+Z шли ~170 мс (29.11) */
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="1"] { animation-delay: 60ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="2"] { animation-delay: 90ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="3"] { animation-delay: 120ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="4"] { animation-delay: 150ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="5"] { animation-delay: 180ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="6"] { animation-delay: 210ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="7"] { animation-delay: 240ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="8"] { animation-delay: 270ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="9"] { animation-delay: 300ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="10"] { animation-delay: 330ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="11"] { animation-delay: 360ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="12"] { animation-delay: 390ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="13"] { animation-delay: 420ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="14"] { animation-delay: 450ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="15"] { animation-delay: 480ms; }
+.ted-ui.is-appearing .ted-ui-editable > [data-tedui-appear="16"] { animation-delay: 510ms; }
 @media (prefers-reduced-motion: reduce) { .ted-ui.is-appearing .ted-ui-editable > *, .ted-ui.is-appearing .ted-ui-toolbar { animation: none; } }
 
 /* полоса не залезает на скругление окна или блока: дорожка начинается после радиуса (сайт texted 27.11, 1.0.4) —

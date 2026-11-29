@@ -12,7 +12,7 @@
 .ted-ui-editable blockquote > p.ted-author[data-tedui-nodesc] > strong::after {
   content: "Должность";
   position: absolute;
-  left: calc(52 * var(--ted-u));
+  inset-inline-start: calc(52 * var(--ted-u));
   top: calc(22 * var(--ted-u));
   font-size: calc(11 * var(--ted-u));
   line-height: 1.45;

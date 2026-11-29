@@ -8,7 +8,7 @@
 для тестов — ещё Chrome, Chromium или Edge (путь можно задать в `TED_BROWSER`). Node.js нужен только для сжатых
 файлов и урезанного шрифта (`npm install` ставит esbuild и subset-font; в пакет они не входят).
 
-**Сборка.** Список модулей, стилей и блоков — `bin/build.json`.
+**Сборка.** Список модулей, стилей и блоков — `bin/build.json`. Модули, которые нужны редко (`lazy`, сейчас — Word), собираются отдельными файлами `dist/ted.<имя>.js`: в исходниках это `import('…')`, в сборке — загрузка скрипта рядом с `ted.js` при первом обращении. Такой модуль не импортирует другие.
 
 ```
 php bin/build.php                      # dist/: ted.js, ted.css, ted.vw.css, content.js, fonts/, tiles/, icons/
@@ -23,7 +23,8 @@ node bin/font-subset.mjs               # fonts/InterVariable-core.woff2 и unico
 
 ```
 php bin/test.php                       # сборка, все наборы tests/run.html и PHP-проверки — после каждой правки
-php bin/test.php --full                # + сверка dist/ и проверка конвертации при наличии ffmpeg
+php bin/test.php --full                # + сверка dist/ с исходниками, проверка конвертации при наличии ffmpeg,
+                                       #   обход всех блоков (walkthrough.html) на ted.js и ted.min.js
 php bin/test.php --suite=blocks        # один набор
 php bin/test.php --only="слово"        # только тесты с этим словом в названии
 ```

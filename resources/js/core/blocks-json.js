@@ -12,6 +12,27 @@ export const bjLines = (t) => bjEsc(t).replace(/\r?\n/g, '<br>');
 export const bjUrl = (u) => bjEsc(u);
 export const bjAlign = (b) => (b.align && ['center', 'right'].includes(b.align) ? `ted-align-${b.align}` : '');
 
+// обратный путь (выгрузка в JSON, 29.11): блок → описание полями; toJson у блока в blocks/<тип>/<тип>.js
+/** Текст элемента: <br> → перевод строки (обратное bjLines). */
+export const bjText = (el) => [...el.childNodes].map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('');
+/** Фон и выравнивание из классов блока (обратное bjBg / bjAlign). */
+export function bjStyle(el) {
+  const out = {};
+  const cls = ` ${el.className || ''} `;
+  const bg = / ted-bg-(gray|color1|color2) /.exec(cls);
+  if (bg) out.bg = bg[1];
+  const al = / ted-align-(center|right) /.exec(cls);
+  if (al) out.align = al[1];
+  return out;
+}
+/** Без пустых полей ('', null, false, []): описание короче, сборка та же. */
+export const bjCompact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !(v === '' || v == null || v === false || (Array.isArray(v) && !v.length))));
+
+// сверка «описание → HTML»: поле описания берётся, только если сборка даёт тот же чистый HTML (index.js передаёт Ted.clean)
+let canon = null;
+export function setJsonCanon(fn) { canon = fn; }
+const sameHtml = (a, b) => { const n = (h) => canon(h).replace(/>\s+</g, '><').trim(); return n(a) === n(b); };
+
 const BJ_RENDER = {
   // любой блок как есть: { "type": "html", "html": "<figure class=\"ted-table\">…" } — дальше обычная очистка (выгрузка в JSON, 22.11)
   html: (b) => String(b.html || ''),
@@ -35,8 +56,9 @@ export function blocksToHtml(list, skipped = []) {
 export function blockJsonTypes() { return [...Object.keys(BJ_RENDER), ...registeredBlocks().filter((d) => d.fromJson).map((d) => d.jsonType || d.type)]; }
 
 /**
- * Сохранённый HTML → список блоков JSON (выгрузка, 22.11). Простой текст (абзац, заголовок без оформления) — { type, text },
- * линия — { type: "hr" }, остальное — { type: "html", html } без потерь: Ted.fromBlocks собирает его обратно.
+ * Сохранённый HTML → список блоков JSON (выгрузка, 22.11; полями — 29.11). Блок с toJson описывается полями, если
+ * Ted.fromBlocks собирает из описания тот же HTML; иначе (жирный в тексте, цвет, свои атрибуты) — { type: "html", html }
+ * без потерь. Контейнеры (аккордеон, вкладки, колонки) описывают своё содержимое тем же списком blocks.
  */
 export function htmlToBlocks(html, doc = document) {
   const box = doc.createElement('div');
@@ -47,6 +69,12 @@ export function htmlToBlocks(html, doc = document) {
   return [...root.children].map((el) => {
     const t = el.tagName.toLowerCase();
     const d = defOf(el);   // блок без текста и без настроек (линия) — просто вид
+    if (d && d.toJson && canon) {
+      try {
+        const obj = d.toJson(el, doc);
+        if (obj && sameHtml(blocksToHtml([obj]), el.outerHTML)) return obj;
+      } catch (e) { /* не описывается полями — кусок HTML */ }
+    }
     if (d && d.object && d.fromJson && !el.attributes.length && !el.childNodes.length) return { type: d.jsonType || d.type };
     if (/^(p|h[2-6])$/.test(t) && plain(el)) return { type: t, text: text(el) };
     return { type: 'html', html: el.outerHTML };

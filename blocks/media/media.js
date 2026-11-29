@@ -4,7 +4,7 @@
 import MEDIA_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
 import { urlOk } from '../../resources/js/core/urls.js';
-import { bjEsc, bjUrl } from '../../resources/js/core/blocks-json.js';
+import { bjEsc, bjUrl, bjCompact } from '../../resources/js/core/blocks-json.js';
 import { MediaBlocks } from './media.editor.js';
 export const MEDIA_KINDS = new Set(['image', 'gallery', 'video', 'audio', 'file']);
 
@@ -156,6 +156,17 @@ function mediaToMarkdown(el, md) {
   return [...imgs, ...links].join('\n\n') + (cap ? `\n\n*${md.inline(cap).trim()}*` : '');
 }
 
+// обратный путь (выгрузка в JSON, 29.11)
+const mediaCap = (fig) => fig.querySelector(':scope > figcaption')?.textContent || '';
+const mediaImg = (fig) => { const img = fig.querySelector('img'); return { url: img?.getAttribute('src') || '', alt: img?.getAttribute('alt') || '' }; };
+const MEDIA_TO_JSON = {
+  image: (fig) => bjCompact({ type: 'image', ...mediaImg(fig), caption: mediaCap(fig) }),
+  gallery: (fig) => bjCompact({ type: 'gallery', items: [...fig.querySelectorAll(':scope > figure')].map((f) => bjCompact({ ...mediaImg(f), caption: mediaCap(f) })), caption: mediaCap(fig) }),
+  video: (fig) => { const a = fig.querySelector(':scope > a[data-ted-video]'); return a ? bjCompact({ type: 'video', url: a.getAttribute('href') || '', embed: a.getAttribute('data-ted-video') || '', name: a.textContent }) : null; },
+  audio: (fig) => bjCompact({ type: 'audio', url: fig.querySelector('audio')?.getAttribute('src') || '', caption: mediaCap(fig) }),
+  file: (fig) => ({ type: 'file', items: [...fig.querySelectorAll(':scope > a')].map((a) => ({ url: a.getAttribute('href') || '', name: a.textContent })) }),
+};
+
 const MEDIA_JSON = {
   image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
@@ -223,6 +234,7 @@ for (const v of MEDIA_VARIANTS) {
     ...v,
     match: (el) => el.matches(v.selector),
     fromJson: MEDIA_JSON[v.type],
+    toJson: MEDIA_TO_JSON[v.type],
     clean: cleanMedia,
     serialize: serializeMedia,
     insert: (editor, block) => (editor.media ? editor.media.create(v.type, block) : null),

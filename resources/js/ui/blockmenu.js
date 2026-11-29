@@ -114,6 +114,7 @@ export class BlockMenu {
   }
 
   reset() {
+    if (this.activeHolder) { this.activeHolder.removeAttribute('aria-activedescendant'); this.activeHolder = null; }
     this.mode = null;
     this.slash = null;
     this.target = null;
@@ -167,6 +168,10 @@ export class BlockMenu {
     this.index = (i + this.visible.length) % this.visible.length;
     const cur = this.visible[this.index].el;
     cur.classList.add('is-active');
+    // курсор остаётся в тексте (или в поиске) — выбранный пункт называем программе чтения с экрана (доступность, 29.11)
+    if (!cur.id) cur.id = `ted-blockmenu-${Math.random().toString(36).slice(2, 8)}`;
+    const holder = document.activeElement;
+    if (holder && holder !== document.body) { holder.setAttribute('aria-activedescendant', cur.id); this.activeHolder = holder; }
     if (scroll) {
       const item = cur.getBoundingClientRect();
       const bounds = this.list.getBoundingClientRect();

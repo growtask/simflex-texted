@@ -70,7 +70,7 @@
   --edge: 64px;
   padding-inline: max(8px, calc((100cqw - min(var(--col), 100cqw - 2 * var(--edge))) / 2));
 }
-.ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) .ted-ui-stats { padding-left: 0; }
+.ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) .ted-ui-stats { padding-left: 0; flex: 1; }   /* сводка слева, печать и «Редактировать» вместе справа (29.11) */
 @container ted (width < 980px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --col: 628px; } }
 @container ted (width < 840px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --col: 480px; } }
 @container ted (width < 480px) { .ted-ui-toolbar:is([data-variant="view"], [data-variant="viewRo"]) { --edge: 16px; } }

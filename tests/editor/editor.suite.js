@@ -10,3 +10,8 @@ import './files.test.js';
 import './localization.test.js';
 import './accessibility.test.js';
 import './paragraph-flow.test.js';
+// бывший набор legacy (перенесён 29.11): правка, размеры и обе темы, узкий редактор, опция blocks
+import './editing.test.js';
+import './sizes.test.js';
+import './narrow.test.js';
+import './blocks-option.test.js';

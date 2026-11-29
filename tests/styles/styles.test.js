@@ -2,6 +2,7 @@
 // (переменные Simflex на .ted-content); стили texted не задевают страницу вокруг, а сброс стилей сайта и админки — texted.
 // Решение 21.11: без @layer (сброс Simflex написан без слоёв и перебил бы слои texted).
 import { group, test, eq, ok, wait } from '../harness.js';
+import './palette.test.js';   // бывший набор legacy: цвета dist/ted.css только из дизайн-системы (29.11)
 import { make } from '../helpers.js';
 
 // Имена переменных дизайн-системы Simflex (core/src/Layout/assetsGlobal/styles/abstract/_colors.scss, _radius.scss, _shadows.scss, base/_root.scss)

@@ -84,9 +84,35 @@ export class History {
     return true;
   }
 
+  /**
+   * Снимок → документ. Меняются только блоки между общим началом и общим концом (29.11): раньше заменялось всё
+   * содержимое, и браузер заново считал стили всех блоков — отмена на статье из 1000 блоков шла ~300 мс; заодно не
+   * перезагружаются картинки и не теряются обёртки медиа у блоков, которых отмена не касается.
+   */
   apply(snap) {
-    this.root.innerHTML = snap.html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = snap.html;
+    const next = Array.from(tpl.content.childNodes);
+    const cur = Array.from(this.root.childNodes);
+    const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType === 1 ? this.cleanHtml(a) === b.outerHTML : a.nodeValue === b.nodeValue);
+    let head = 0;
+    while (head < cur.length && head < next.length && same(cur[head], next[head])) head += 1;
+    let tail = 0;
+    while (tail < cur.length - head && tail < next.length - head && same(cur[cur.length - 1 - tail], next[next.length - 1 - tail])) tail += 1;
+    const anchor = cur[cur.length - tail] || null;
+    for (const node of cur.slice(head, cur.length - tail)) node.remove();
+    for (const node of next.slice(head, next.length - tail)) this.root.insertBefore(node, anchor);
     restoreSelection(this.root, snap.sel);
     if (this.onRestore) this.onRestore();
+  }
+
+  /** HTML блока верхнего уровня так, как его записывает snapshot(): без панелей медиа, служебных полей и атрибутов. */
+  cleanHtml(el) {
+    let node = el;
+    if (el.querySelector('[data-tedui-media-panel], [data-tedui-m]') || el.matches(wrapSelector())) {
+      node = el.cloneNode(true);
+      node.querySelectorAll('[data-tedui-media-panel], [data-tedui-m]').forEach((n) => n.remove());
+    }
+    return node.outerHTML.replace(UI_ATTRS, '');
   }
 }

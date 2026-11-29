@@ -98,6 +98,8 @@ function cleanAttributes(el, tag) {
       continue;
     }
     if (name === 'id') { if (!ID_PATTERN.test(value)) el.removeAttribute(attr.name); continue; }
+    // направление письма (29.11): у любого тега, только auto / rtl / ltr — абзац на иврите или арабском, статья справа налево
+    if (name === 'dir') { if (!/^(?:auto|rtl|ltr)$/.test(value)) el.removeAttribute(attr.name); continue; }
     if (!allowed.includes(name)) { el.removeAttribute(attr.name); continue; }
     if (ALLOW_URL_ATTRS.includes(name)) {
       const kind = name === 'href' ? 'link' : (name === 'src' && (tag === 'img' || (tag === 'source' && el.parentElement && el.parentElement.tagName === 'PICTURE'))) ? 'image' : 'media';

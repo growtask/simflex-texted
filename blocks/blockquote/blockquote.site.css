@@ -5,7 +5,7 @@
 
 .ted-content blockquote {
   position: relative;
-  padding-left: calc((var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u));
+  padding-inline-start: calc((var(--ted-quote-line) + var(--ted-quote-pad)) * var(--ted-u));
   border: 0;
   font-size: calc(var(--ted-quote) * var(--ted-u));
   line-height: 1.5;
@@ -20,7 +20,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: max(calc(var(--ted-quote-line) * var(--ted-u)), 2px);
   background: var(--ted-c-accent);
 }
@@ -42,7 +42,7 @@
   justify-content: center;
   min-height: calc(40 * var(--ted-u));
   margin-top: calc(20 * var(--ted-u));
-  padding-left: calc(52 * var(--ted-u));
+  padding-inline-start: calc(52 * var(--ted-u));
   font-size: calc(11 * var(--ted-u));
   line-height: 1.45;
   color: var(--ted-c-text);
@@ -52,7 +52,7 @@
   content: attr(data-initials);
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   display: flex;
   align-items: center;
   justify-content: center;
