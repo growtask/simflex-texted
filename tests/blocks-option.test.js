@@ -29,7 +29,7 @@ group('Опция blocks: отключаемые секции (редактор 
   test("blocks: 'text' — меню «/», «Все блоки», «Стиль текста» и панель показывают только разрешённое", () => {
     const ed = make('<p>а</p>', { blocks: 'text' });
     const types = ed.blockMenu.groups().flatMap((g) => g.items.map((i) => i.type));
-    eq(types.sort().join(','), ['h2', 'h3', 'h4', 'ol', 'p', 'ul'].join(','), 'в меню: ' + types);
+    eq(types.sort().join(','), ['ol', 'p', 'ul'].join(','), 'в меню: ' + types);   // набор text — без заголовков (docs/presets.md)
     ed.blockMenu.openPicker(blocks(ed)[0]);
     const tiles = Array.from(ed.blockMenu.picker.panel.querySelectorAll('.ted-ui-tile')).map((t) => t.dataset.type).sort();
     eq(tiles.join(','), types.join(','), 'в «Все блоки» то же');
@@ -37,11 +37,11 @@ group('Опция blocks: отключаемые секции (редактор 
     ed.focus();
     select(ed, 0, 1);
     ed.updateState();
-    ok(ed.toolbar.colorBtn.hidden, 'кнопка «Цветной фон» убрана');
+    ok(!ed.toolbar.colorBtn.hidden, 'меню «Цвет» есть: в наборе text цвет текста остаётся, фон снимается (проверка ниже)');
     ok(ed.toolbar.mediaBtn.hidden, 'кнопка «Медиа» убрана');
     ed.toolbar.styleBtn.click();
     const labels = Array.from(document.querySelectorAll('.ted-ui-pop .ted-ui-item')).map((n) => n.textContent.trim());
-    ok(!labels.includes('Чек-лист') && !labels.includes('Цитата') && !labels.includes('Код') && labels.includes('Заголовок 3'), labels.join('|'));
+    ok(!labels.includes('Чек-лист') && !labels.includes('Цитата') && !labels.includes('Код') && !labels.includes('Заголовок 3'), labels.join('|'));
     ed.popover.close();
   });
 
@@ -55,7 +55,9 @@ group('Опция blocks: отключаемые секции (редактор 
     eq(topTags(ed), 'p', 'блок не изменился');
     ok(!/ted-bg/.test(ed.editable.innerHTML), 'фон не наложен');
     ed.exec('block:h3');
-    eq(topTags(ed), 'h3');
+    eq(topTags(ed), 'p', 'заголовка в наборе text нет');
+    ed.exec('block:ul');
+    eq(topTags(ed), 'ul');
     // Markdown: «> » (цитата) остаётся текстом, «- » (список) работает
     const e2 = make('<p></p>', { blocks: 'text' });
     e2.focus();

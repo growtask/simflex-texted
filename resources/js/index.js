@@ -11,7 +11,7 @@ import { HOTKEYS } from './core/keys.js';
 import { PRESETS, definePreset, presetNames } from './core/presets.js';
 import { createUpload, createOpenGraph } from './core/upload.js';
 import { enhanceAudio } from '../../blocks/media/audio-player.js';
-import { blocksToHtml, blockJsonTypes, htmlToBlocks } from './core/blocks-json.js';
+import { blocksToHtml, blockJsonTypes, htmlToBlocks, setJsonCanon } from './core/blocks-json.js';
 import { markdownToHtml, htmlToMarkdown } from './core/markdown.js';
 import { registerBlock } from './core/registry.js';
 import { addLang, setLang, getLang } from './core/i18n.js';
@@ -125,6 +125,9 @@ const Ted = {
     if (ed) ed.destroy();
   },
 };
+
+// выгрузка в JSON полями: описание блока берётся, только если Ted.fromBlocks собирает тот же чистый HTML (29.11)
+setJsonCanon((html) => Ted.clean(html));
 
 if (typeof window !== 'undefined') window.Ted = Ted;
 

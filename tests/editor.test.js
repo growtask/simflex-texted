@@ -463,8 +463,8 @@ group('Редактор: шапка', () => {
     const ed = make('<p>а</p>', { onSave: () => {} });
     const names = (set) => set.filter((e) => e.getAttribute && e.getAttribute('data-act')).map((e) => e.getAttribute('data-act')).join(' ');
     eq(names(ed.toolbar.sets.default), 'style align color media all magic more help save');
-    eq(names(ed.toolbar.sets.text), 'style align color bold italic underline strike code link anchor all magic more help save');
-    eq(names(ed.toolbar.sets.line), 'more help save');
+    eq(names(ed.toolbar.sets.text), 'style align color bold italic underline strike code link anchor media all magic more help save');
+    eq(names(ed.toolbar.sets.line), 'color more help save');   // у линии — цвет линии из «Фона» (28.11)
     const admin = make('<p>а</p>', { previewMode: false });
     eq(names(admin.toolbar.sets.default), 'style align color media all magic more help');
   });

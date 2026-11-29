@@ -4,7 +4,7 @@
 // минусы — тоже ul / ol, но свои блоки (selector в block.json их исключает).
 import LIST_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
-import { bjLines } from '../../resources/js/core/blocks-json.js';
+import { bjLines, bjText } from '../../resources/js/core/blocks-json.js';
 
 const { variants: LIST_VARIANTS, ...LIST_BASE } = LIST_BLOCK;
 for (const v of LIST_VARIANTS) {
@@ -15,5 +15,6 @@ for (const v of LIST_VARIANTS) {
     create: (doc) => { const l = doc.createElement(v.type); const li = doc.createElement('li'); li.appendChild(doc.createElement('br')); l.appendChild(li); return { el: l, focus: li }; },
     // Ted.fromBlocks: { "type": "ul", "items": ["…", "…"] }
     fromJson: (b) => `<${v.type}>${(b.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</${v.type}>`,
+    toJson: (el) => (el.attributes.length ? null : { type: v.type, items: [...el.children].map((li) => bjText(li)) }),
   });
 }

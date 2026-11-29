@@ -1,6 +1,7 @@
 // Блок «Вкладки» — полностью в папке (этап 5). Контейнер: тела вкладок — «хосты» обычных блоков (общий код — resources/js/core/containers.js).
 import TABS_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjEsc, blocksToHtml, htmlToBlocks } from '../../resources/js/core/blocks-json.js';
 import { HOST_CLASS, stripInHost } from '../../resources/js/core/containers.js';
 import { sanitizeNodes, serializeBlocks, cleanInlineChildren } from '../../resources/js/core/sanitize.js';
 import { normalizeRoot, setPlaceholder } from '../../resources/js/core/blocks.js';
@@ -184,6 +185,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): название вкладки жирным, содержимое — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => `**${(p.querySelector('.ted-tabs__title') || p).textContent.trim()}**\n\n${md.blocks(p.querySelector('.ted-tabs__body') || p)}`).join('\n\n'),
   ...TABS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "tabs", "items": [{ "title": "Описание", "blocks": [ … ] }] } — "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-tabs">${(b.items || []).map((t) => `<div class="ted-tabs__panel"><p class="ted-tabs__title">${bjEsc(t.title)}</p><div class="ted-tabs__body">${blocksToHtml(t.blocks || (t.text ? [{ type: 'p', text: t.text }] : []))}</div></div>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'tabs', items: [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => { const body = p.querySelector(':scope > .ted-tabs__body'); return { title: p.querySelector(':scope > .ted-tabs__title')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [] }; }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-tabs'),
   /** Макет block-tabs, state=empty: три вкладки, курсор в названии первой. */
   create: (doc) => { const tabs = makeTabs(doc, 3); return { el: tabs, focus: tabs.querySelector('.ted-tabs__title') }; },

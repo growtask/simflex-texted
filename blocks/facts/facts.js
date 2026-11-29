@@ -18,4 +18,10 @@ registerBlock({
   },
   // Ted.fromBlocks: { "type": "facts", "items": [{ "value": "120+", "label": "…" }] }
   fromJson: (b) => `<ul class="ted-facts">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.value)}</strong><br>${bjLines(i.label)}</li>`).join('')}</ul>`,
+  toJson: (el) => ({ type: 'facts', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { value: s ? s.textContent : '', label: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });

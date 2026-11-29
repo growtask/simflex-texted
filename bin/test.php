@@ -119,7 +119,8 @@ useUtf8Console();
 $only = is_string($options['only'] ?? null) ? $options['only'] : '';
 $suiteOption = is_string($options['suite'] ?? null) ? $options['suite'] : '';
 $isFull = isset($options['full']);
-$selected = $suiteOption !== '' ? array_map('trim', explode(',', $suiteOption)) : [...SUITES, 'config'];
+// legacy (прежние тесты, 475) — в --full и по --suite=legacy: раньше набор не запускался вовсе и устарел незаметно (29.11)
+$selected = $suiteOption !== '' ? array_map('trim', explode(',', $suiteOption)) : [...SUITES, ...($isFull ? ['legacy'] : []), 'config'];
 $root = getRoot();
 
 // сначала сборка: тесты сайта (CSP) и демо работают на dist/ — упавшая сборка не должна пройти незаметно
@@ -131,7 +132,13 @@ if (proc_close($build) !== 0) {
 }
 
 $good = true;
-$browserSuites = array_values(array_intersect($selected, SUITES));
+$browserSuites = array_values(array_intersect($selected, [...SUITES, 'legacy']));
+$unknown = array_diff($selected, [...SUITES, 'legacy', 'config', ...array_keys(getPhpChecks())]);
+if ($unknown) {
+    echo 'Нет набора: ', implode(', ', $unknown), "
+";
+    exit(2);
+}
 if ($browserSuites) {
     $browser = findBrowser();
     if ($browser === null) {

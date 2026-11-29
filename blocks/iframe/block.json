@@ -1,6 +1,7 @@
 {
   "type": "iframe",
   "title": "iFrame",
+  "jsonExample": "{ \"type\": \"iframe\", \"url\": \"https://…\", \"ratio\": \"16:9\" }",
   "figma": "block-iframe (Embed/iframe)",
   "menu": { "group": "Встраивание", "order": 10, "icon": "iframe", "words": "iframe фрейм встроить форма калькулятор карта виджет", "convert": false },
   "selector": "figure.ted-iframe",

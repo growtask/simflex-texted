@@ -7,6 +7,7 @@
 
 import BUTTON_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjCompact } from '../../resources/js/core/blocks-json.js';
 import { setPlaceholder } from '../../resources/js/core/blocks.js';
 import { ButtonUI } from './button.editor.js';
 import { urlOk } from '../../resources/js/core/urls.js';
@@ -108,9 +109,13 @@ export function normalizeButton(el, doc) {
 
 /** Форма правки → HTML сайта (кнопки без текста не выводятся). */
 export function serializeButton(el) {
+  return buttonHTML(readButtonBlock(el), el.id);
+}
+
+/** Данные кнопки → HTML сайта (serializeButton и Ted.fromBlocks). */
+export function buttonHTML(d, elId = '') {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const d = readButtonBlock(el);
-  const id = el.id ? ` id="${esc(el.id)}"` : '';
+  const id = elId ? ` id="${esc(elId)}"` : '';
   const link = (b, i) => {
     if (!b.text) return '';
     const href = buttonHrefOk(b.href) ? ` href="${esc(b.href.trim())}"` : '';
@@ -134,6 +139,14 @@ registerBlock({
   // подложка баннера по умолчанию: светлая тема — main/color1/lighter («Акцентный»), тёмная — main/gray/dark («Стандартный»)
   defaultBg: (el) => (!el.classList.contains('ted-button--banner') ? '' : el.closest('[data-ted-theme="dark"]') ? 'gray' : 'color1'),
   ...BUTTON_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "button", "buttons": [{ "text": "Каталог", "url": "/catalog", "newTab": false }], "align": "center" }
+  // вторая кнопка — второй элемент buttons; баннер — "banner": { "title", "text" } и одна кнопка
+  fromJson: (b) => buttonHTML({
+    buttons: (b.buttons || [{ text: b.text, url: b.url, newTab: b.newTab }]).slice(0, b.banner ? 1 : 2).map((x) => ({ text: String(x?.text || '').trim(), href: String(x?.url || ''), blank: !!x?.newTab })),
+    banner: b.banner ? { title: String(b.banner.title || '').trim(), desc: String(b.banner.text || '').trim() } : null,
+    align: ['center', 'right'].includes(b.align) ? b.align : '',
+  }),
+  toJson: (el) => { const d = readButtonBlock(el); return bjCompact({ type: 'button', buttons: d.buttons.map((x) => bjCompact({ text: x.text, url: x.href, newTab: x.blank })), align: d.align, banner: d.banner ? bjCompact({ title: d.banner.title, text: d.banner.desc }) : null }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-button'),
   /** Макет block-button, state=empty: одна кнопка «Текст кнопки»; после вставки сразу открывается окно «Настройки кнопки». */
   create: (doc) => ({ el: makeButtonBlock(doc, { buttons: [{}] }), focus: null }),
