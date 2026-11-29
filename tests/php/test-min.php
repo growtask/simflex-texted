@@ -28,7 +28,7 @@ $sourceHash = static function (string $text): string {
     $pos = strpos($lf, "\n");
     return hash('sha256', $pos === false ? '' : substr($lf, $pos + 1));
 };
-foreach (['ted.js' => 'ted.min.js', 'ted.css' => 'ted.min.css', 'content.js' => 'content.min.js'] as $from => $to) {
+foreach (['ted.js' => 'ted.min.js', 'ted.css' => 'ted.min.css', 'content.js' => 'content.min.js', 'ted.docx.js' => 'ted.docx.min.js'] as $from => $to) {
     $min = (string) @file_get_contents("$root/dist/$to");
     $ok($min !== '', "dist/$to есть (npm install, затем php bin/build.php)");
     $sha = preg_match('~\A/\*! texted [\d.]* ' . preg_quote($from, '~') . ' sha256:([0-9a-f]{64}) \*/~', $min, $m) ? $m[1] : '';

@@ -58,7 +58,7 @@ $banner = "/*! Ted $version — блочный редактор SimflexCMS, ли
 
 // ---------- JS ----------
 // Склейка модулей в один скрипт; имена верхнего уровня не повторяются
-function joinModules(array $list, string $root, string $banner): string
+function joinModules(array $list, string $root, string $banner, array $lazy = []): string
 {
     $seen = [];
     $parts = [];
@@ -87,6 +87,17 @@ function joinModules(array $list, string $root, string $banner): string
                 }
             }
         }
+        // import('./x.js') отдельного модуля → tedLazy('имя') (lazy); другой динамический импорт в сборке не поддерживается
+        $code = preg_replace_callback("/\\bimport\\('(\\.{1,2}\\/[^']+\\.js)'\\)/", static function ($m) use ($root, $dir, $lazy, $rel) {
+            $target = str_replace('\\', '/', (string) realpath("$root/$dir/" . $m[1]));
+            foreach ($lazy as $name => $lazyRel) {
+                if ($target !== '' && $target === str_replace('\\', '/', (string) realpath("$root/$lazyRel"))) {
+                    return "tedLazy('$name')";
+                }
+            }
+            fwrite(STDERR, "$rel: import('{$m[1]}') — модуля нет в bin/build.json → lazy\n");
+            exit(1);
+        }, $code);
         // убираем импорты
         $code = preg_replace('/^\s*import\s[^;]*;\s*(?:\/\/[^\n]*)?$/m', '', $code);
         if (preg_match('/^\s*import[\s{\'"]/m', $code)) {
@@ -109,9 +120,38 @@ function joinModules(array $list, string $root, string $banner): string
         $parts[] = "// ---- $rel ----\n" . trim($code) . "\n";
     }
 
-    return $banner . "(function () {\n'use strict';\n\n" . implode("\n", $parts) . "\n})();\n";
+    // загрузчик отдельных модулей (lazy): скрипт рядом с ted.js, у сжатой сборки — сжатый
+    $loader = $lazy ? "// ---- загрузчик отдельных модулей (bin/build.json → lazy) ----\n"
+        . "const TED_SCRIPT = document.currentScript ? document.currentScript.src : '';\n"
+        . "function tedLazy(name) {\n"
+        . "  const box = (window.TedLazy = window.TedLazy || {});\n"
+        . "  if (box[name]) return Promise.resolve(box[name]);\n"
+        . "  box['_' + name] = box['_' + name] || new Promise((resolve, reject) => {\n"
+        . "    const s = document.createElement('script');\n"
+        . "    s.src = TED_SCRIPT.replace(/ted(\\.min)?\\.js(\\?.*)?$/, (m, min, q) => 'ted.' + name + (min || '') + '.js' + (q || ''));\n"
+        . "    s.onload = () => (box[name] ? resolve(box[name]) : reject(new Error('texted: ' + name)));\n"
+        . "    s.onerror = () => { delete box['_' + name]; s.remove(); reject(new Error('texted: не загрузился ' + s.src)); };\n"
+        . "    document.head.appendChild(s);\n"
+        . "  });\n"
+        . "  return box['_' + name];\n"
+        . "}\n" : '';
+    return $banner . "(function () {\n'use strict';\n\n" . $loader . implode("\n", $parts) . "\n})();\n";
 }
-$js = joinModules($modules, $root, $banner);
+// отдельные файлы, которые редактор грузит при первом обращении (bin/build.json → lazy, 29.11): dist/ted.<имя>.js.
+// В исходниках — import('…/модуль.js'); в сборке он становится tedLazy('имя'): скрипт рядом с ted.js (ted.min.js → ted.<имя>.min.js)
+$lazy = $cfg['lazy'] ?? [];
+$lazyFiles = [];
+foreach ($lazy as $name => $rel) {
+    $code = preg_replace('/^\x{FEFF}/u', '', (string) file_get_contents("$root/$rel"));
+    if (preg_match('/^\s*import[\s{]/m', $code)) {
+        fwrite(STDERR, "Отдельный модуль $rel не должен импортировать другие модули\n");
+        exit(1);
+    }
+    preg_match_all('/^export\s+(?:const|let|function|class|async function)\s+([A-Za-z_$][\w$]*)/m', $code, $exp);
+    $code = preg_replace('/^export\s+(const|let|function|class|async function)\b/m', '$1', $code);
+    $lazyFiles[$name] = $banner . "(function () {\n'use strict';\n\n// ---- $rel ----\n" . trim($code) . "\n\n(window.TedLazy = window.TedLazy || {}).$name = { " . implode(', ', $exp[1]) . " };\n})();\n";
+}
+$js = joinModules($modules, $root, $banner, $lazy);
 $contentJs = str_replace('/*! Ted ', '/*! Ted content ', joinModules($contentModules, $root, $banner));
 
 // ---------- Документация блоков (этап 5): таблицы в blocks/<тип>/README.md и blocks/README.md — из block.json ----------
@@ -192,6 +232,9 @@ if (!is_dir("$root/dist")) {
     mkdir("$root/dist", 0775, true);
 }
 file_put_contents("$root/dist/ted.js", $js);
+foreach ($lazyFiles as $name => $code) {
+    file_put_contents("$root/dist/ted.$name.js", $code);
+}
 file_put_contents("$root/dist/ted.css", $css);
 file_put_contents("$root/dist/content.js", $contentJs);   // для сайта: плеер аудио, вкладки, содержание и др.
 file_put_contents("$root/dist/ted.vw.css", $banner . distUrls((string) file_get_contents("$root/resources/css/ted.vw.css")));
