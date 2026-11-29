@@ -1,4 +1,4 @@
-/*! Ted 1.3.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 18:41 */
+/*! Ted 1.3.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 20:08 */
 (function () {
 'use strict';
 
@@ -4031,7 +4031,12 @@ function convertBlocks(root, blocks, type) {
       // каждая строка — шаг: заголовок жирным (описание добавляется Shift+Enter)
       // пустой абзац → блок как в макете state=empty: четыре шага с заглушками
       if (lines.every((l) => !l.some((n) => (n.textContent || '').trim()))) {
-        created.push(emptyStepsBlock(doc));
+        // курсор (метки выделения) — в заголовок шага, а не в конец блока: иначе он вставал в описание (заказчик 30.11)
+        const steps = emptyStepsBlock(doc);
+        const title = steps.querySelector('li > strong');
+        const marks = lines.flat().flatMap((n) => (n.nodeType === 1 ? (n.hasAttribute('data-tedui-m') ? [n] : [...n.querySelectorAll('[data-tedui-m]')]) : []));
+        for (const m of marks.reverse()) title.insertBefore(m, title.firstChild);
+        created.push(steps);
       } else {
       const ol = doc.createElement('ol');
       ol.classList.add('ted-steps');
@@ -10581,17 +10586,26 @@ class TabsUI {
   }
 
   /** Enter, Backspace, Delete в названии и на краях содержимого. true — нажатие обработано. */
-  /** Tab / Shift+Tab в названии — к соседней вкладке (как ячейки таблицы и колонки, проверка 22.11); у крайней — остаётся. */
+  /** Tab / Shift+Tab в названии — к соседней вкладке (как ячейки таблицы и колонки, проверка 22.11); у крайней — остаётся.
+   *  В содержимом (заказчик 30.11: с клавиатуры не перейти на следующую вкладку): Tab — к названию следующей вкладки,
+   *  Shift+Tab — к названию своей. В пункте списка Tab, как везде, вкладывает пункт. */
   onKeyFirst(e) {
     if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return false;
     const r = getRange(this.root);
     const n = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode);
-    const title = n && n.closest && n.closest('.ted-tabs__bar > .ted-tabs__title');
+    let title = n && n.closest && n.closest('.ted-tabs__bar > .ted-tabs__title');
+    let fromBody = false;
+    if (!title) {
+      const body = n && n.closest && n.closest('.ted-tabs__body');
+      if (!body || n.closest('li') || n.closest('pre')) return false;
+      title = body.parentNode.querySelector(`:scope > .ted-tabs__bar > .ted-tabs__title[data-tedui-key="${keyOf(body)}"]`);
+      fromBody = true;
+    }
     const tabs = title && title.closest('.ted-tabs');
     if (!tabs || !this.root.contains(tabs)) return false;
     e.preventDefault();
     const titles = [...tabs.querySelectorAll(':scope > .ted-tabs__bar > .ted-tabs__title')];
-    const next = titles[titles.indexOf(title) + (e.shiftKey ? -1 : 1)];
+    const next = fromBody && e.shiftKey ? title : titles[titles.indexOf(title) + (e.shiftKey ? -1 : 1)];
     if (next) {
       this.activate(tabs, keyOf(next));
       placeCaret(next, true);
@@ -11399,13 +11413,15 @@ class ColumnsUI {
     return true;
   }
 
-  /** Enter в пустой строке в конце последней колонки, когда строкой выше тоже пусто: обе пустые строки убираются,
-   *  курсор — в новый абзац под колонками (две пустые строки подряд в колонке поставить можно, третья — выход). */
+  /** Enter в пустой строке в конце колонки, когда строкой выше тоже пусто: обе пустые строки убираются; из последней
+   *  колонки курсор уходит в новый абзац под колонками, из остальных — в начало следующей колонки (заказчик 30.11: из первой
+   *  колонки выйти было нельзя). Две пустые строки подряд в колонке поставить можно, Enter в третьей — выход. */
   onEnter(e) {
     const at = this.caretCol();
     if (!at || !at.block) return false;
     const cols = [...at.col.parentNode.querySelectorAll(':scope > .ted-columns__col')];
-    if (at.col !== cols[cols.length - 1] || at.block !== at.col.lastElementChild) return false;
+    if (at.block !== at.col.lastElementChild) return false;
+    const next = cols[cols.indexOf(at.col) + 1];
     const prev = at.block.previousElementSibling;
     if (at.block.tagName !== 'P' || !isEmptyBlock(at.block) || !prev || prev.tagName !== 'P' || !isEmptyBlock(prev)) return false;
     e.preventDefault();
@@ -11414,6 +11430,12 @@ class ColumnsUI {
     at.block.remove();
     prev.remove();
     if (!at.col.firstElementChild) { const p = document.createElement('p'); p.appendChild(document.createElement('br')); at.col.appendChild(p); }
+    if (next) {
+      const target = next.firstElementChild || next;
+      placeCaret(target, false);   // в начало следующей колонки
+      ed.afterChange({ immediate: true, focus: target });
+      return true;
+    }
     const out = document.createElement('p');
     out.appendChild(document.createElement('br'));
     at.col.parentNode.after(out);
@@ -18175,7 +18197,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 
 const Ted = {
   version: VERSION,
