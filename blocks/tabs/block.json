@@ -1,6 +1,7 @@
 {
   "type": "tabs",
   "title": "Вкладки",
+  "jsonExample": "{ \"type\": \"tabs\", \"items\": [{ \"title\": \"Описание\", \"blocks\": [{ \"type\": \"p\", \"text\": \"Текст вкладки\" }] }] }",
   "figma": "block-tabs (Tabs/main underline m)",
   "menu": { "group": "Интерактив", "order": 20, "icon": "tabs", "words": "вкладки табы разделы переключатель tabs", "convert": false, "sample": "<div class=\"ted-tabs\" data-ted-tabs><div class=\"ted-tabs__bar\"><span class=\"ted-tabs__tab\" aria-selected=\"true\">Описание</span><span class=\"ted-tabs__tab\">Доставка</span></div><div class=\"ted-tabs__panel\"><div class=\"ted-tabs__body\"><p>Первая вкладка объясняет идею.</p></div></div></div>" },
   "selector": ".ted-tabs",

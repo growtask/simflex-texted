@@ -12,4 +12,5 @@ registerBlock({
   create: (doc) => doc.createElement('hr'),
   clean: (node, doc) => doc.createElement('hr'),   // у линии нет атрибутов и содержимого
   fromJson: () => '<hr>',                          // Ted.fromBlocks: { "type": "hr" }
+  toJson: (el) => (el.attributes.length ? null : { type: 'hr' }),
 });

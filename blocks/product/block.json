@@ -1,6 +1,7 @@
 {
   "type": "product",
   "title": "Товар",
+  "jsonExample": "{ \"type\": \"product\", \"name\": \"Наушники\", \"price\": \"12 900 ₽\", \"oldPrice\": \"16 900 ₽\", \"url\": \"/catalog/headphones\", \"image\": \"https://…/p.jpg\" }",
   "figma": "block-product (Action/product)",
   "menu": { "group": "Действия", "order": 10, "icon": "product", "words": "товар продукт каталог цена купить корзина product shop", "convert": false, "sample": "<div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Наушники Studio 5</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">12 900 ₽</span><s class=\"ted-product__old\">16 900 ₽</s></p></div><a class=\"ted-product__btn\">В корзину</a></div>" },
   "toolbar": { "align": false, "style": false, "marks": [] },

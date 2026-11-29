@@ -1,4 +1,4 @@
-/*! Ted 1.1.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 08:32 */
+/*! Ted 1.1.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 15:43 */
 (function () {
 'use strict';
 
@@ -3155,6 +3155,27 @@ const bjLines = (t) => bjEsc(t).replace(/\r?\n/g, '<br>');
 const bjUrl = (u) => bjEsc(u);
 const bjAlign = (b) => (b.align && ['center', 'right'].includes(b.align) ? `ted-align-${b.align}` : '');
 
+// обратный путь (выгрузка в JSON, 29.11): блок → описание полями; toJson у блока в blocks/<тип>/<тип>.js
+/** Текст элемента: <br> → перевод строки (обратное bjLines). */
+const bjText = (el) => [...el.childNodes].map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('');
+/** Фон и выравнивание из классов блока (обратное bjBg / bjAlign). */
+function bjStyle(el) {
+  const out = {};
+  const cls = ` ${el.className || ''} `;
+  const bg = / ted-bg-(gray|color1|color2) /.exec(cls);
+  if (bg) out.bg = bg[1];
+  const al = / ted-align-(center|right) /.exec(cls);
+  if (al) out.align = al[1];
+  return out;
+}
+/** Без пустых полей ('', null, false, []): описание короче, сборка та же. */
+const bjCompact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !(v === '' || v == null || v === false || (Array.isArray(v) && !v.length))));
+
+// сверка «описание → HTML»: поле описания берётся, только если сборка даёт тот же чистый HTML (index.js передаёт Ted.clean)
+let canon = null;
+function setJsonCanon(fn) { canon = fn; }
+const sameHtml = (a, b) => { const n = (h) => canon(h).replace(/>\s+</g, '><').trim(); return n(a) === n(b); };
+
 const BJ_RENDER = {
   // любой блок как есть: { "type": "html", "html": "<figure class=\"ted-table\">…" } — дальше обычная очистка (выгрузка в JSON, 22.11)
   html: (b) => String(b.html || ''),
@@ -3178,8 +3199,9 @@ function blocksToHtml(list, skipped = []) {
 function blockJsonTypes() { return [...Object.keys(BJ_RENDER), ...registeredBlocks().filter((d) => d.fromJson).map((d) => d.jsonType || d.type)]; }
 
 /**
- * Сохранённый HTML → список блоков JSON (выгрузка, 22.11). Простой текст (абзац, заголовок без оформления) — { type, text },
- * линия — { type: "hr" }, остальное — { type: "html", html } без потерь: Ted.fromBlocks собирает его обратно.
+ * Сохранённый HTML → список блоков JSON (выгрузка, 22.11; полями — 29.11). Блок с toJson описывается полями, если
+ * Ted.fromBlocks собирает из описания тот же HTML; иначе (жирный в тексте, цвет, свои атрибуты) — { type: "html", html }
+ * без потерь. Контейнеры (аккордеон, вкладки, колонки) описывают своё содержимое тем же списком blocks.
  */
 function htmlToBlocks(html, doc = document) {
   const box = doc.createElement('div');
@@ -3190,6 +3212,12 @@ function htmlToBlocks(html, doc = document) {
   return [...root.children].map((el) => {
     const t = el.tagName.toLowerCase();
     const d = defOf(el);   // блок без текста и без настроек (линия) — просто вид
+    if (d && d.toJson && canon) {
+      try {
+        const obj = d.toJson(el, doc);
+        if (obj && sameHtml(blocksToHtml([obj]), el.outerHTML)) return obj;
+      } catch (e) { /* не описывается полями — кусок HTML */ }
+    }
     if (d && d.object && d.fromJson && !el.attributes.length && !el.childNodes.length) return { type: d.jsonType || d.type };
     if (/^(p|h[2-6])$/.test(t) && plain(el)) return { type: t, text: text(el) };
     return { type: 'html', html: el.outerHTML };
@@ -5685,6 +5713,7 @@ registerBlock({
   create: (doc) => doc.createElement('hr'),
   clean: (node, doc) => doc.createElement('hr'),   // у линии нет атрибутов и содержимого
   fromJson: () => '<hr>',                          // Ted.fromBlocks: { "type": "hr" }
+  toJson: (el) => (el.attributes.length ? null : { type: 'hr' }),
 });
 
 // ---- blocks/p/p.js ----
@@ -5729,6 +5758,7 @@ registerBlock({
   create: (doc) => { const p = doc.createElement('p'); p.appendChild(doc.createElement('br')); return p; },
   // Ted.fromBlocks: { "type": "p", "text": "…", "align": "center", "bg": "gray" }
   fromJson: (b) => `<p${bjCls(bjBg(b), bjAlign(b))}>${bjLines(b.text)}</p>`,
+  toJson: (el) => bjCompact({ type: 'p', text: bjText(el), ...bjStyle(el) }),   // абзац на цветном фоне — тоже p с bg
 });
 
 // ---- blocks/heading/heading.js ----
@@ -5874,6 +5904,7 @@ for (const v of HEADING_VARIANTS) {
       const id = b.anchor && /^[\w-]{1,64}$/.test(b.anchor) ? ` id="${b.anchor}"` : '';
       return `<${v.type}${id}${bjCls(bjBg(b), bjAlign(b))}>${bjLines(b.text)}</${v.type}>`;
     },
+    toJson: (el) => bjCompact({ type: v.type, text: bjText(el), anchor: el.id, ...bjStyle(el) }),
   });
 }
 
@@ -5961,6 +5992,7 @@ for (const v of LIST_VARIANTS) {
     create: (doc) => { const l = doc.createElement(v.type); const li = doc.createElement('li'); li.appendChild(doc.createElement('br')); l.appendChild(li); return { el: l, focus: li }; },
     // Ted.fromBlocks: { "type": "ul", "items": ["…", "…"] }
     fromJson: (b) => `<${v.type}>${(b.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</${v.type}>`,
+    toJson: (el) => (el.attributes.length ? null : { type: v.type, items: [...el.children].map((li) => bjText(li)) }),
   });
 }
 
@@ -6015,6 +6047,17 @@ registerBlock({
   match: (el) => el.tagName === 'BLOCKQUOTE' && !el.classList.contains('ted-callout'),
   // Ted.fromBlocks: { "type": "quote", "text": "…", "author": { "name", "role" } }
   fromJson: (b) => `<blockquote><p>${bjLines(b.text)}</p>${b.author?.name ? `<p class="ted-author"><strong>${bjEsc(b.author.name)}</strong>${b.author.role ? `<br>${bjEsc(b.author.role)}` : ''}</p>` : ''}</blockquote>`,
+  toJson: (el) => {
+    const author = el.querySelector(':scope > p.ted-author');
+    const main = [...el.children].filter((p) => p !== author);
+    if (main.length !== 1) return null;
+    const out = { type: 'quote', text: bjText(main[0]) };
+    if (author) {
+      const name = author.querySelector(':scope > strong');
+      out.author = bjCompact({ name: name ? name.textContent : '', role: [...author.childNodes].filter((n) => n !== name && n.nodeName !== 'BR').map((n) => n.textContent).join('') });
+    }
+    return out;
+  },
 });
 
 // ---- blocks/callout/callout.js ----
@@ -6126,6 +6169,7 @@ registerBlock({
 
   // Ted.fromBlocks: { "type": "callout", "title": "…", "text": "…" }
   fromJson: (b) => `<blockquote class="ted-callout"><p><strong>${bjEsc(b.title)}</strong></p><p>${bjLines(b.text)}</p></blockquote>`,
+  toJson: (el) => { const [a, b] = el.children; const s = a && a.querySelector('strong'); return { type: 'callout', title: s ? s.textContent : '', text: b ? bjText(b) : '' }; },
 });
 
 // ---- blocks/background/background.js ----
@@ -6208,6 +6252,7 @@ registerBlock({
   create: (doc) => { const pre = doc.createElement('pre'); pre.appendChild(doc.createElement('code')); return pre; },
   // Ted.fromBlocks: { "type": "code", "lang": "js", "code": "…" }
   fromJson: (b) => `<pre${b.lang ? ` data-lang="${bjEsc(b.lang)}"` : ''}><code>${bjEsc(b.code)}</code></pre>`,
+  toJson: (el) => bjCompact({ type: 'code', lang: el.getAttribute('data-lang') || '', code: (el.querySelector('code') || el).textContent }),
 });
 
 // ---- blocks/checklist/checklist.js ----
@@ -6250,6 +6295,7 @@ registerBlock({
   match: (el) => el.tagName === 'UL' && el.classList.contains('ted-checklist'),
   // Ted.fromBlocks: { "type": "checklist", "items": ["…", { "text": "…", "checked": true }] }
   fromJson: (b) => `<ul class="ted-checklist">${(b.items || []).map((i) => (typeof i === 'string' ? { text: i } : i)).map((i) => `<li${i.checked ? ' class="ted-checked"' : ''}>${bjLines(i.text)}</li>`).join('')}</ul>`,
+  toJson: (el) => ({ type: 'checklist', items: [...el.children].map((li) => (li.classList.contains('ted-checked') ? { text: bjText(li), checked: true } : bjText(li))) }),
 });
 
 // ---- blocks/steps/steps.js ----
@@ -6308,6 +6354,12 @@ registerBlock({
   match: (el) => el.tagName === 'OL' && el.classList.contains('ted-steps'),
   // Ted.fromBlocks: { "type": "steps", "items": [{ "title": "…", "text": "…" }] }
   fromJson: (b) => `<ol class="ted-steps">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.title)}</strong><br>${bjLines(i.text)}</li>`).join('')}</ol>`,
+  toJson: (el) => ({ type: 'steps', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { title: s ? s.textContent : '', text: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });
 
 // ---- blocks/facts/facts.js ----
@@ -6354,6 +6406,12 @@ registerBlock({
   },
   // Ted.fromBlocks: { "type": "facts", "items": [{ "value": "120+", "label": "…" }] }
   fromJson: (b) => `<ul class="ted-facts">${(b.items || []).map((i) => `<li><strong>${bjEsc(i.value)}</strong><br>${bjLines(i.label)}</li>`).join('')}</ul>`,
+  toJson: (el) => ({ type: 'facts', items: [...el.children].map((li) => {
+    const s = li.querySelector(':scope > strong');
+    const rest = [...li.childNodes].filter((n) => n !== s);
+    if (rest[0] && rest[0].nodeName === 'BR') rest.shift();
+    return { value: s ? s.textContent : '', label: rest.map((n) => (n.nodeName === 'BR' ? '\n' : n.textContent)).join('') };
+  }) }),
 });
 
 // ---- blocks/proscons/proscons.js ----
@@ -6424,6 +6482,10 @@ registerBlock({
     const card = (c, name, title) => `<li class="ted-${name}"><strong>${bjEsc(c?.title || title)}</strong><ul>${(c?.items || []).map((t) => `<li>${bjLines(t)}</li>`).join('')}</ul></li>`;
     return `<ul class="ted-proscons">${card(b.pros, 'pros', 'Плюсы')}${card(b.cons, 'cons', 'Минусы')}</ul>`;
   },
+  toJson: (el) => {
+    const card = (li) => (li ? { title: li.querySelector(':scope > strong')?.textContent || '', items: [...li.querySelectorAll(':scope > ul > li')].map((x) => bjText(x)) } : undefined);
+    return { type: 'proscons', pros: card(el.querySelector(':scope > li.ted-pros')), cons: card(el.querySelector(':scope > li.ted-cons')) };
+  },
 });
 
 // ---- blocks/button/button.js ----
@@ -6436,6 +6498,7 @@ registerBlock({
 const BUTTON_BLOCK = {
   "type": "button",
   "title": "Кнопка",
+  "jsonExample": "{ \"type\": \"button\", \"buttons\": [{ \"text\": \"Перейти в каталог\", \"url\": \"/catalog\" }], \"align\": \"center\" } — баннер: \"banner\": { \"title\": \"…\", \"text\": \"…\" }",
   "figma": "block-button (Action/button)",
   "menu": { "group": "Действия", "order": 0, "icon": "button", "words": "кнопка кнопки баннер призыв ссылка cta button banner", "convert": false, "sample": "<div class=\"ted-button\"><a class=\"ted-button__btn\">Подробнее</a><a class=\"ted-button__btn ted-button__btn--secondary\">Каталог</a></div>" },
   "selector": "div.ted-button",
@@ -6444,6 +6507,7 @@ const BUTTON_BLOCK = {
   "neverEmpty": true,
   "caretBelow": true
 };
+
 
 
 
@@ -6545,9 +6609,13 @@ function normalizeButton(el, doc) {
 
 /** Форма правки → HTML сайта (кнопки без текста не выводятся). */
 function serializeButton(el) {
+  return buttonHTML(readButtonBlock(el), el.id);
+}
+
+/** Данные кнопки → HTML сайта (serializeButton и Ted.fromBlocks). */
+function buttonHTML(d, elId = '') {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const d = readButtonBlock(el);
-  const id = el.id ? ` id="${esc(el.id)}"` : '';
+  const id = elId ? ` id="${esc(elId)}"` : '';
   const link = (b, i) => {
     if (!b.text) return '';
     const href = buttonHrefOk(b.href) ? ` href="${esc(b.href.trim())}"` : '';
@@ -6571,6 +6639,14 @@ registerBlock({
   // подложка баннера по умолчанию: светлая тема — main/color1/lighter («Акцентный»), тёмная — main/gray/dark («Стандартный»)
   defaultBg: (el) => (!el.classList.contains('ted-button--banner') ? '' : el.closest('[data-ted-theme="dark"]') ? 'gray' : 'color1'),
   ...BUTTON_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "button", "buttons": [{ "text": "Каталог", "url": "/catalog", "newTab": false }], "align": "center" }
+  // вторая кнопка — второй элемент buttons; баннер — "banner": { "title", "text" } и одна кнопка
+  fromJson: (b) => buttonHTML({
+    buttons: (b.buttons || [{ text: b.text, url: b.url, newTab: b.newTab }]).slice(0, b.banner ? 1 : 2).map((x) => ({ text: String(x?.text || '').trim(), href: String(x?.url || ''), blank: !!x?.newTab })),
+    banner: b.banner ? { title: String(b.banner.title || '').trim(), desc: String(b.banner.text || '').trim() } : null,
+    align: ['center', 'right'].includes(b.align) ? b.align : '',
+  }),
+  toJson: (el) => { const d = readButtonBlock(el); return bjCompact({ type: 'button', buttons: d.buttons.map((x) => bjCompact({ text: x.text, url: x.href, newTab: x.blank })), align: d.align, banner: d.banner ? bjCompact({ title: d.banner.title, text: d.banner.desc }) : null }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-button'),
   /** Макет block-button, state=empty: одна кнопка «Текст кнопки»; после вставки сразу открывается окно «Настройки кнопки». */
   create: (doc) => ({ el: makeButtonBlock(doc, { buttons: [{}] }), focus: null }),
@@ -6856,6 +6932,7 @@ class ButtonUI {
 const IFRAME_BLOCK = {
   "type": "iframe",
   "title": "iFrame",
+  "jsonExample": "{ \"type\": \"iframe\", \"url\": \"https://…\", \"ratio\": \"16:9\" }",
   "figma": "block-iframe (Embed/iframe)",
   "menu": { "group": "Встраивание", "order": 10, "icon": "iframe", "words": "iframe фрейм встроить форма калькулятор карта виджет", "convert": false },
   "selector": "figure.ted-iframe",
@@ -6864,6 +6941,7 @@ const IFRAME_BLOCK = {
   "caretBelow": true,
   "frames": true
 };
+
 
 
 const IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation';
@@ -6989,6 +7067,9 @@ function serializeIframe(fig) {
 registerBlock({
   toMarkdown: (el) => { const f = el.querySelector('iframe'); return f ? `[Встроенная страница](${f.getAttribute('src')})` : ''; },   // Ted.toMarkdown (22.11)
   ...IFRAME_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "iframe", "url": "https://…", "ratio": "16:9", "caption": "" } — ratio: 16:9, 4:3, 1:1, 21:9, 9:16
+  fromJson: (b) => serializeIframe(makeIframeBlock(document, { src: b.url, ratio: b.ratio, height: b.height, caption: b.caption })),
+  toJson: (el) => { const d = readIframe(el); return bjCompact({ type: 'iframe', url: d.src, ratio: d.ratio, height: d.height, caption: d.caption }); },
   match: (el) => el.tagName === 'FIGURE' && el.classList.contains('ted-iframe'),
   /** Макет block-iframe, state=empty: поле «Адрес страницы» и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeIframeBlock(doc), focus: null }),
@@ -7194,6 +7275,7 @@ class IframeUI {
 const EMBED_BLOCK = {
   "type": "embed",
   "title": "Встраивание",
+  "jsonExample": "{ \"type\": \"embed\", \"url\": \"https://…\", \"title\": \"Заголовок страницы\", \"text\": \"Описание\", \"image\": \"https://…/cover.jpg\" }",
   "figma": "block-embed (Embed/embed type=post)",
   "menu": { "group": "Встраивание", "order": 0, "icon": "embed", "words": "встраивание встроить карточка ссылка статья пост embed card link opengraph", "convert": false, "sample": "<div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">СШ</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Simflex Shop</span><span class=\"ted-embed__sub\">simflex.ru · 2 ч назад</span></span></div><p class=\"ted-embed__text\">Весенняя коллекция уже здесь.</p><div class=\"ted-embed__foot\"><span class=\"ted-embed__pill ted-embed__pill--views\">1.2K</span><span class=\"ted-embed__pill ted-embed__pill--likes\">128</span><a class=\"ted-embed__open\">Открыть</a></div></div>" },
   "selector": "div.ted-embed",
@@ -7202,6 +7284,7 @@ const EMBED_BLOCK = {
   "neverEmpty": true,
   "caretBelow": true
 };
+
 
 
 
@@ -7340,6 +7423,9 @@ function serializeEmbed(el) {
 
 registerBlock({
   ...EMBED_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "embed", "url": "https://…", "title": "Заголовок", "text": "Описание", "sub": "Сайт · дата", "image": "https://…/cover.jpg" }
+  fromJson: (b) => embedHTML(embedData(b)),
+  toJson: (el) => { const d = readEmbed(el); return bjCompact({ type: 'embed', url: d.url, title: d.title, sub: d.sub, text: d.text, image: d.image, avatar: d.avatar, views: d.views, likes: d.likes, compact: d.compact, button: d.button === 'Открыть' ? '' : d.button, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-embed'),
   /** Макет block-embed, state=empty: поле ссылки и «Добавить»; после вставки курсор — в поле. */
   create: (doc) => ({ el: makeEmbedBlock(doc), focus: null }),
@@ -7599,6 +7685,7 @@ class EmbedUI {
 const PRODUCT_BLOCK = {
   "type": "product",
   "title": "Товар",
+  "jsonExample": "{ \"type\": \"product\", \"name\": \"Наушники\", \"price\": \"12 900 ₽\", \"oldPrice\": \"16 900 ₽\", \"url\": \"/catalog/headphones\", \"image\": \"https://…/p.jpg\" }",
   "figma": "block-product (Action/product)",
   "menu": { "group": "Действия", "order": 10, "icon": "product", "words": "товар продукт каталог цена купить корзина product shop", "convert": false, "sample": "<div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Наушники Studio 5</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">12 900 ₽</span><s class=\"ted-product__old\">16 900 ₽</s></p></div><a class=\"ted-product__btn\">В корзину</a></div>" },
   "toolbar": { "align": false, "style": false, "marks": [] },
@@ -7609,6 +7696,7 @@ const PRODUCT_BLOCK = {
   "inNarrow": false,
   "caretBelow": true
 };
+
 
 
 
@@ -7728,6 +7816,10 @@ function serializeProduct(el) {
 
 registerBlock({
   ...PRODUCT_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "product", "name": "Наушники", "price": "12 900 ₽", "oldPrice": "16 900 ₽", "url": "/catalog/1", "image": "/uf/p.webp" }
+  // "id" — товар каталога CMS (кнопка «В корзину»), без id — ручной (кнопка «Перейти»)
+  fromJson: (b) => productHTML(productData({ ...b, manual: !b.id })),
+  toJson: (el) => { const d = readProduct(el); return bjCompact({ type: 'product', name: d.name, price: d.price, oldPrice: d.old, url: d.url, image: d.image, id: d.id }); },
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-product'),
   /** Макет block-product, state=empty: «Выберите товар», «0 ₽»; после вставки сразу открывается «Настройки товара». */
   create: (doc) => ({ el: makeProductBlock(doc, {}), focus: null }),
@@ -8218,6 +8310,17 @@ function mediaToMarkdown(el, md) {
   return [...imgs, ...links].join('\n\n') + (cap ? `\n\n*${md.inline(cap).trim()}*` : '');
 }
 
+// обратный путь (выгрузка в JSON, 29.11)
+const mediaCap = (fig) => fig.querySelector(':scope > figcaption')?.textContent || '';
+const mediaImg = (fig) => { const img = fig.querySelector('img'); return { url: img?.getAttribute('src') || '', alt: img?.getAttribute('alt') || '' }; };
+const MEDIA_TO_JSON = {
+  image: (fig) => bjCompact({ type: 'image', ...mediaImg(fig), caption: mediaCap(fig) }),
+  gallery: (fig) => bjCompact({ type: 'gallery', items: [...fig.querySelectorAll(':scope > figure')].map((f) => bjCompact({ ...mediaImg(f), caption: mediaCap(f) })), caption: mediaCap(fig) }),
+  video: (fig) => { const a = fig.querySelector(':scope > a[data-ted-video]'); return a ? bjCompact({ type: 'video', url: a.getAttribute('href') || '', embed: a.getAttribute('data-ted-video') || '', name: a.textContent }) : null; },
+  audio: (fig) => bjCompact({ type: 'audio', url: fig.querySelector('audio')?.getAttribute('src') || '', caption: mediaCap(fig) }),
+  file: (fig) => ({ type: 'file', items: [...fig.querySelectorAll(':scope > a')].map((a) => ({ url: a.getAttribute('href') || '', name: a.textContent })) }),
+};
+
 const MEDIA_JSON = {
   image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
@@ -8285,6 +8388,7 @@ for (const v of MEDIA_VARIANTS) {
     ...v,
     match: (el) => el.matches(v.selector),
     fromJson: MEDIA_JSON[v.type],
+    toJson: MEDIA_TO_JSON[v.type],
     clean: cleanMedia,
     serialize: serializeMedia,
     insert: (editor, block) => (editor.media ? editor.media.create(v.type, block) : null),
@@ -9095,6 +9199,7 @@ function savedInfo(kind, item) {
 const TABLE_BLOCK = {
   "type": "table",
   "title": "Таблица",
+  "jsonExample": "{ \"type\": \"table\", \"rows\": [[\"Тариф\", \"Цена\"], [\"Базовый\", \"990 ₽\"]] } — первая строка — шапка (\"head\": false — без шапки); ячейка с формулой — { \"text\": \"\", \"formula\": \"=A2*2\" }",
   "figma": "block-table (Table/table)",
   "menu": { "group": "Файлы и таблицы", "picker": "Таблицы", "order": 10, "icon": "table", "words": "таблица строки столбцы ячейки table excel", "convert": false, "sample": "<figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"3\"><thead><tr><th>Тариф</th><th>Цена</th><th>Срок</th></tr></thead><tbody><tr><td>Базовый</td><td>990 ₽</td><td>1 мес</td></tr><tr><td>Про</td><td>2 490 ₽</td><td>3 мес</td></tr></tbody></table></div></figure>" },
   "selector": "figure.ted-table",
@@ -9105,6 +9210,7 @@ const TABLE_BLOCK = {
   "neverEmpty": true,
   "lineAfter": true
 };
+
 
 
 
@@ -9489,6 +9595,26 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: (el, md) => { const t = el.querySelector('table'); const cap = el.querySelector('figcaption'); return (t ? md.table(t) : '') + (cap ? `\n\n*${md.inline(cap).trim()}*` : ''); },   // Ted.toMarkdown (22.11)
   ...TABLE_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "table", "rows": [["Тариф", "Цена"], ["Базовый", "990 ₽"]], "head": true, "plain": false, "caption": "" };
+  // ячейка — строка или { "text", "formula": "=A2*B2" }; head: false — без шапки, plain — без границ
+  fromJson: (b) => {
+    const rows = (Array.isArray(b.rows) ? b.rows : []).filter(Array.isArray);
+    const cols = Math.max(1, ...rows.map((r) => r.length));
+    const cell = (c, tag) => { const o = c && typeof c === 'object' ? c : { text: c }; const f = typeof o.formula === 'string' && o.formula.startsWith('=') ? ` data-formula="${bjEsc(o.formula)}"` : ''; return `<${tag}${f}>${bjLines(o.text ?? '')}</${tag}>`; };
+    const pad = (r) => [...r, ...Array(cols - r.length).fill('')];
+    const head = b.head !== false && rows.length;
+    const thead = head ? `<thead><tr>${pad(rows[0]).map((c) => cell(c, 'th')).join('')}</tr></thead>` : '';
+    const body = (head ? rows.slice(1) : rows).map((r) => `<tr>${pad(r).map((c) => cell(c, 'td')).join('')}</tr>`).join('');
+    return `<figure class="ted-table${b.plain ? ' ted-table--plain' : ''}"><div class="ted-table__wrap"><table data-cols="${cols}">${thead}<tbody>${body}</tbody></table></div>${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`;
+  },
+  toJson: (fig) => {
+    const out = { type: 'table', rows: tableRows(fig).map((tr) => [...tr.cells].map((c) => { const f = c.getAttribute('data-formula'); const t = bjText(c); return f ? { text: t, formula: f } : t; })) };
+    if (!hasHeader(fig)) out.head = false;
+    if (isPlain(fig)) out.plain = true;
+    const cap = fig.querySelector(':scope > figcaption');
+    if (cap) out.caption = cap.textContent;
+    return out;
+  },
   match: (el) => isTableBlock(el),
   /** Простая таблица со страницы или из Word (без объединённых ячеек, до 10 столбцов и 100 строк) — тоже блок «Таблица». */
   // …и таблица в <figure> без класса (со своей подписью figcaption) — из старых статей; иначе в наборе без таблиц пропадала (28.11)
@@ -10135,6 +10261,7 @@ function caretRect(r) {
 const ACCORDION_BLOCK = {
   "type": "accordion",
   "title": "Аккордеон",
+  "jsonExample": "{ \"type\": \"accordion\", \"items\": [{ \"question\": \"Вопрос\", \"blocks\": [{ \"type\": \"p\", \"text\": \"Ответ\" }] }] }",
   "figma": "block-accordion",
   "menu": { "group": "Интерактив", "order": 10, "icon": "accordion", "words": "аккордеон вопросы ответы faq раскрывающийся список spoiler accordion", "convert": false, "sample": "<div class=\"ted-accordion\"><details class=\"ted-accordion__item\" open><summary class=\"ted-accordion__q\">Как долго идёт доставка?</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>От одного до трёх дней.</p></div></div></details><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Можно ли вернуть товар?</summary></details></div>" },
   "selector": ".ted-accordion",
@@ -10143,6 +10270,7 @@ const ACCORDION_BLOCK = {
   "inContainers": false,
   "container": true
 };
+
 
 
 
@@ -10293,6 +10421,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): вопрос жирным, ответ — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll('details')].map((d) => `**${(d.querySelector('summary') || d).textContent.trim()}**\n\n${md.blocks(d.querySelector('.ted-accordion__body') || d)}`).join('\n\n'),
   ...ACCORDION_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "accordion", "items": [{ "question": "Вопрос", "blocks": [ … ], "open": false }] } — ответ любыми блоками; "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-accordion">${(b.items || []).map((i) => `<details class="ted-accordion__item"${i.open ? ' open' : ''}><summary class="ted-accordion__q">${bjEsc(i.question)}</summary><div class="ted-accordion__a"><div class="ted-accordion__body">${blocksToHtml(i.blocks || (i.text ? [{ type: 'p', text: i.text }] : []))}</div></div></details>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'accordion', items: [...el.querySelectorAll(':scope > details')].map((d) => { const body = d.querySelector('.ted-accordion__body'); return bjCompact({ question: d.querySelector(':scope > summary')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [], open: d.hasAttribute('open') }); }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-accordion'),
   /** Одиночный <details> со страницы — тоже аккордеон (один пункт). */
   adopt: (el) => el.tagName === 'DETAILS',
@@ -10545,6 +10676,7 @@ function atEnd(el, r) {
 const TABS_BLOCK = {
   "type": "tabs",
   "title": "Вкладки",
+  "jsonExample": "{ \"type\": \"tabs\", \"items\": [{ \"title\": \"Описание\", \"blocks\": [{ \"type\": \"p\", \"text\": \"Текст вкладки\" }] }] }",
   "figma": "block-tabs (Tabs/main underline m)",
   "menu": { "group": "Интерактив", "order": 20, "icon": "tabs", "words": "вкладки табы разделы переключатель tabs", "convert": false, "sample": "<div class=\"ted-tabs\" data-ted-tabs><div class=\"ted-tabs__bar\"><span class=\"ted-tabs__tab\" aria-selected=\"true\">Описание</span><span class=\"ted-tabs__tab\">Доставка</span></div><div class=\"ted-tabs__panel\"><div class=\"ted-tabs__body\"><p>Первая вкладка объясняет идею.</p></div></div></div>" },
   "selector": ".ted-tabs",
@@ -10554,6 +10686,7 @@ const TABS_BLOCK = {
   "container": true,
   "noBold": ".ted-tabs__title"
 };
+
 
 
 
@@ -10736,6 +10869,9 @@ registerBlock({
   // Ted.toMarkdown (22.11): название вкладки жирным, содержимое — блоками
   toMarkdown: (el, md) => [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => `**${(p.querySelector('.ted-tabs__title') || p).textContent.trim()}**\n\n${md.blocks(p.querySelector('.ted-tabs__body') || p)}`).join('\n\n'),
   ...TABS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "tabs", "items": [{ "title": "Описание", "blocks": [ … ] }] } — "text" вместо blocks — один абзац
+  fromJson: (b) => `<div class="ted-tabs">${(b.items || []).map((t) => `<div class="ted-tabs__panel"><p class="ted-tabs__title">${bjEsc(t.title)}</p><div class="ted-tabs__body">${blocksToHtml(t.blocks || (t.text ? [{ type: 'p', text: t.text }] : []))}</div></div>`).join('')}</div>`,
+  toJson: (el, doc) => ({ type: 'tabs', items: [...el.querySelectorAll(':scope > .ted-tabs__panel')].map((p) => { const body = p.querySelector(':scope > .ted-tabs__body'); return { title: p.querySelector(':scope > .ted-tabs__title')?.textContent || '', blocks: body ? htmlToBlocks(body.innerHTML, doc) : [] }; }) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-tabs'),
   /** Макет block-tabs, state=empty: три вкладки, курсор в названии первой. */
   create: (doc) => { const tabs = makeTabs(doc, 3); return { el: tabs, focus: tabs.querySelector('.ted-tabs__title') }; },
@@ -10997,6 +11133,7 @@ function edge(el, r, side) {
 const TOC_BLOCK = {
   "type": "toc",
   "title": "Содержание",
+  "jsonExample": "{ \"type\": \"toc\", \"title\": \"Содержание\", \"items\": [{ \"text\": \"Глава\", \"anchor\": \"glava\" }] } — anchor = поле anchor у заголовка",
   "figma": "block-navigation",
   "menu": { "group": "Интерактив", "order": 0, "icon": "toc", "words": "содержание оглавление навигация главы якоря toc navigation", "convert": false, "sample": "<nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\" style=\"width:30%\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"><li><a>Как всё начиналось</a></li><li><a>Что мы сделали</a></li><li><a>Что дальше</a></li></ul></div></nav>" },
   "selector": ".ted-toc",
@@ -11006,6 +11143,7 @@ const TOC_BLOCK = {
   "neverEmpty": true,
   "lineAfter": true
 };
+
 
 
 
@@ -11121,6 +11259,13 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: () => '',   // Ted.toMarkdown (22.11): содержание собирается заново по заголовкам
   ...TOC_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "toc", "title": "Содержание", "items": [{ "text": "Глава", "anchor": "glava" }] } — anchor = id заголовка (поле anchor у h2…h6)
+  fromJson: (b) => {
+    const items = (b.items || []).filter((i) => i && /^[\w-]{1,64}$/.test(String(i.anchor || ''))).map((i) => `<li><a href="#${i.anchor}">${bjEsc(i.text)}</a></li>`).join('');
+    const bg = bjBg(b);
+    return `<nav class="ted-toc${bg ? ` ${bg}` : ''}"><div class="ted-toc__progress"><div class="ted-toc__bar"></div></div><div class="ted-toc__panel"><p class="ted-toc__title">${bjEsc(b.title ?? 'Содержание')}</p><ul class="ted-toc__list">${items}</ul></div></nav>`;
+  },
+  toJson: (el) => bjCompact({ type: 'toc', title: el.querySelector('.ted-toc__title')?.textContent ?? '', items: [...el.querySelectorAll('.ted-toc__list > li > a[href^="#"]')].map((a) => ({ text: a.textContent, anchor: a.getAttribute('href').slice(1) })), bg: bjStyle(el).bg }),
   match: (el) => el.classList.contains('ted-toc'),   // <nav> на сайте, <div> в правке
   /** Макет block-navigation, state=empty: заголовок, глав пока нет — «Добавить главу» под блоком; курсор — в заголовке. */
   create: (doc) => { const toc = makeToc(doc); return { el: toc, focus: toc.querySelector('.ted-toc__title') }; },
@@ -11459,6 +11604,7 @@ class TocUI {
 const COLUMNS_BLOCK = {
   "type": "columns",
   "title": "Колонки",
+  "jsonExample": "{ \"type\": \"columns\", \"columns\": [{ \"blocks\": [{ \"type\": \"p\", \"text\": \"Левая\" }] }, { \"blocks\": [{ \"type\": \"p\", \"text\": \"Правая\" }] }] } — от 2 до 4",
   "figma": "block-columns",
   "menu": { "group": "Макет", "order": 0, "icon": "columns", "words": "колонки столбцы сетка карточки columns grid", "convert": false, "sample": "<div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><h6>Доставка</h6><p>От одного до трёх дней.</p></div><div class=\"ted-columns__col\"><h6>Возврат</h6><p>В течение двух недель.</p></div></div>" },
   "selector": ".ted-columns",
@@ -11467,6 +11613,7 @@ const COLUMNS_BLOCK = {
   "narrow": true,
   "container": true
 };
+
 
 
 
@@ -11566,6 +11713,9 @@ function unnestColumns(inner, doc) {
 registerBlock({
   toMarkdown: (el, md) => [...el.children].map((c) => md.blocks(c)).join('\n\n'),   // Ted.toMarkdown (22.11): колонки — друг за другом
   ...COLUMNS_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "columns", "columns": [{ "blocks": [ … ] }, { "blocks": [ … ] }] } — от 2 до 4 колонок
+  fromJson: (b) => { const cols = (b.columns || []).slice(0, 4); while (cols.length < 2) cols.push({}); return `<div class="ted-columns ted-columns--${cols.length}">${cols.map((c) => `<div class="ted-columns__col">${blocksToHtml(c.blocks || (c.text ? [{ type: 'p', text: c.text }] : []))}</div>`).join('')}</div>`; },
+  toJson: (el, doc) => ({ type: 'columns', columns: [...el.querySelectorAll(':scope > .ted-columns__col')].map((c) => ({ blocks: htmlToBlocks(c.innerHTML, doc) })) }),
   match: (el) => el.tagName === 'DIV' && el.classList.contains('ted-columns'),
   /** Две колонки рядом, в каждой — пустой абзац с обычной заглушкой (решение 22.11); курсор в первой. */
   create: (doc) => { const el = makeColumns(doc, 2); return { el, focus: el.querySelector('p') }; },
@@ -18401,6 +18551,9 @@ const Ted = {
     if (ed) ed.destroy();
   },
 };
+
+// выгрузка в JSON полями: описание блока берётся, только если Ted.fromBlocks собирает тот же чистый HTML (29.11)
+setJsonCanon((html) => Ted.clean(html));
 
 if (typeof window !== 'undefined') window.Ted = Ted;
 

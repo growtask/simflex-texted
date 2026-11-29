@@ -205,14 +205,28 @@ function dumpDom(string $browser, string $url, int $budget = 900000, string $win
         if (PHP_OS_FAMILY === 'Linux' && function_exists('posix_geteuid') && posix_geteuid() === 0) {
             $command[] = '--no-sandbox';   // Chrome от root (Docker) без песочницы не запускается
         }
-        $process = proc_open($command, [0 => ['file', getNullDevice(), 'r'], 1 => ['pipe', 'w'], 2 => ['file', getNullDevice(), 'a']], $pipes);
+        // вывод — в файл, а не в канал: так браузер можно ждать с пределом по настоящему времени (29.11 браузер без
+        // окна завис на обходе блоков, и прогон шёл 6 часов). Предел — TED_BROWSER_TIMEOUT, секунд (по умолчанию 600)
+        $out = $profile . DIRECTORY_SEPARATOR . 'dom.html';
+        $process = proc_open($command, [0 => ['file', getNullDevice(), 'r'], 1 => ['file', $out, 'w'], 2 => ['file', getNullDevice(), 'a']], $pipes);
         if (!is_resource($process)) {
             throw new \RuntimeException('Не удалось запустить браузер: ' . $browser);
         }
-        $dom = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
+        $limit = (int) (getenv('TED_BROWSER_TIMEOUT') ?: 600);
+        $deadline = microtime(true) + $limit;
+        while (proc_get_status($process)['running']) {
+            if (microtime(true) > $deadline) {
+                $pid = (int) proc_get_status($process)['pid'];
+                PHP_OS_FAMILY === 'Windows' ? exec("taskkill /T /F /PID $pid 2>NUL") : proc_terminate($process, 9);
+                proc_close($process);
+                echo "  браузер не ответил за $limit с — остановлен (предел TED_BROWSER_TIMEOUT)\n";
+                usleep(500_000);   // процессы браузера отпускают профиль
+                return '';
+            }
+            usleep(200_000);
+        }
         proc_close($process);
-        return $dom;
+        return (string) @file_get_contents($out);
     } finally {
         removeTempDir($profile, 'ted-browser-');
     }

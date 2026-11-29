@@ -1,6 +1,7 @@
 // Блок «Содержание» — полностью в папке (этап 5).
 import TOC_BLOCK from './block.json' with { type: 'json' };
 import { registerBlock } from '../../resources/js/core/registry.js';
+import { bjEsc, bjBg, bjStyle, bjCompact } from '../../resources/js/core/blocks-json.js';
 import { setPlaceholder } from '../../resources/js/core/blocks.js';
 import { TocUI } from './toc.editor.js';
 
@@ -117,6 +118,13 @@ registerBlock({
   defaultBg: 'gray',   // своя серая плашка — в меню «Цвет» → «Фон» по умолчанию отмечен «Стандартный» (заказчик 28.11)
   toMarkdown: () => '',   // Ted.toMarkdown (22.11): содержание собирается заново по заголовкам
   ...TOC_BLOCK,
+  // Ted.fromBlocks (29.11): { "type": "toc", "title": "Содержание", "items": [{ "text": "Глава", "anchor": "glava" }] } — anchor = id заголовка (поле anchor у h2…h6)
+  fromJson: (b) => {
+    const items = (b.items || []).filter((i) => i && /^[\w-]{1,64}$/.test(String(i.anchor || ''))).map((i) => `<li><a href="#${i.anchor}">${bjEsc(i.text)}</a></li>`).join('');
+    const bg = bjBg(b);
+    return `<nav class="ted-toc${bg ? ` ${bg}` : ''}"><div class="ted-toc__progress"><div class="ted-toc__bar"></div></div><div class="ted-toc__panel"><p class="ted-toc__title">${bjEsc(b.title ?? 'Содержание')}</p><ul class="ted-toc__list">${items}</ul></div></nav>`;
+  },
+  toJson: (el) => bjCompact({ type: 'toc', title: el.querySelector('.ted-toc__title')?.textContent ?? '', items: [...el.querySelectorAll('.ted-toc__list > li > a[href^="#"]')].map((a) => ({ text: a.textContent, anchor: a.getAttribute('href').slice(1) })), bg: bjStyle(el).bg }),
   match: (el) => el.classList.contains('ted-toc'),   // <nav> на сайте, <div> в правке
   /** Макет block-navigation, state=empty: заголовок, глав пока нет — «Добавить главу» под блоком; курсор — в заголовке. */
   create: (doc) => { const toc = makeToc(doc); return { el: toc, focus: toc.querySelector('.ted-toc__title') }; },
