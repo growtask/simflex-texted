@@ -134,8 +134,7 @@ $good = true;
 $browserSuites = array_values(array_intersect($selected, SUITES));
 $unknown = array_diff($selected, [...SUITES, 'config', ...array_keys(getPhpChecks())]);
 if ($unknown) {
-    echo 'Нет набора: ', implode(', ', $unknown), "
-";
+    echo 'Нет набора: ', implode(', ', $unknown), "\n";
     exit(2);
 }
 if ($browserSuites) {
@@ -189,7 +188,12 @@ if ($only === '') {
             try {
                 foreach (['' => 'ted.js', '?min&dark' => 'ted.min.js, тёмная'] as $query => $caption) {
                     echo "Обход всех блоков ($caption):\n";
-                    $dom = dumpDom($browser, "http://127.0.0.1:$port/tests/walkthrough.html$query");
+                    // обход идёт ~30 с; браузер без окна изредка зависает (29.11, дважды за день) — ждём 3 минуты и пробуем ещё раз
+                    $dom = dumpDom($browser, "http://127.0.0.1:$port/tests/walkthrough.html$query", 900000, '1200,900', 180);
+                    if (!str_contains($dom, '</title>')) {
+                        echo "  повтор обхода\n";
+                        $dom = dumpDom($browser, "http://127.0.0.1:$port/tests/walkthrough.html$query", 900000, '1200,900', 180);
+                    }
                     $title = preg_match('~<title>Ted — обход: (\d+)/(\d+)</title>~u', $dom, $m) ? $m : null;
                     preg_match_all('~<div class="bad">([^<\x27]*)</div>~u', $dom, $bad);   // в тексте скрипта страницы та же разметка в кавычках — её не берём
                     if ($title === null) {

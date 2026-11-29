@@ -124,6 +124,9 @@ export function cleanTableNode(node, doc, cleanInline, idOk) {
   // цвет текста и фон (меню «Цвет», 1.0.4)
   if (ours) for (const c of node.classList) if (/^ted-(tc|bg)-(gray|color1|color2|error|alert|success)$/.test(c) && c !== 'ted-tc-gray') fig.classList.add(c);
   if (idOk && idOk(node.id)) fig.id = node.id;
+  // направление письма (29.11): таблица на иврите или арабском — столбцы справа налево, ячейки — по своему тексту
+  const dirOk = (el) => /^(?:auto|rtl|ltr)$/.test((el && el.getAttribute('dir')) || '');
+  if (dirOk(node)) fig.setAttribute('dir', node.getAttribute('dir'));
   const wrap = doc.createElement('div');
   wrap.className = 'ted-table__wrap';
   const out = doc.createElement('table');
@@ -142,6 +145,7 @@ export function cleanTableNode(node, doc, cleanInline, idOk) {
         // формула ячейки (этап 6.1б): только допустимые знаки, иначе отбрасывается — на сайте остаётся число
         const f = from.getAttribute('data-formula');
         if (f && formulaAllowed(f)) cell.setAttribute('data-formula', f);
+        if (dirOk(from)) cell.setAttribute('dir', from.getAttribute('dir'));
       }
       tr.appendChild(cell);
     }

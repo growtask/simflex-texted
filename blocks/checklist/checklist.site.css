@@ -3,7 +3,7 @@
 /* ---------- Чек-лист (макет block-checklist, check-box size=s): ul.ted-checklist, пункт 32 px, чек-бокс 24 (значок 20), зазор 8 ---------- */
 
 .ted-content ul.ted-checklist {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
 }
 
@@ -19,7 +19,7 @@
 .ted-content ul.ted-checklist > li::before {
   content: "";
   position: absolute;
-  left: calc(2 * var(--ted-u));
+  inset-inline-start: calc(2 * var(--ted-u));
   top: calc(6 * var(--ted-u));
   width: calc(20 * var(--ted-u));
   height: calc(20 * var(--ted-u));

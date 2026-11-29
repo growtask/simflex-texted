@@ -401,7 +401,7 @@ function tidySteps(list, doc) {
 }
 
 function cleanListItem(node, doc) {
-  const li = doc.createElement('li');
+  const li = keepDir(doc.createElement('li'), node);
   for (const cls of ['ted-checked', 'ted-pros', 'ted-cons']) {
     if (node.classList && node.classList.contains(cls)) li.classList.add(cls);
   }
@@ -594,7 +594,15 @@ export function applyCodeMeta(pre, lang, nums) {
   if (nums) pre.removeAttribute('data-nonums'); else pre.setAttribute('data-nonums', '');
 }
 
+/** Направление письма (29.11): dir="auto" / "rtl" / "ltr" переносится в очищенный блок (абзац на иврите, статья справа налево). */
+function keepDir(el, src) {
+  const dir = src.getAttribute && src.getAttribute('dir');
+  if (dir === 'auto' || dir === 'rtl' || dir === 'ltr') el.setAttribute('dir', dir);
+  return el;
+}
+
 function withAlign(el, src) {
+  keepDir(el, src);
   const align = (src.style && src.style.textAlign) || src.getAttribute('align') || '';
   let cls = '';
   let bg = '';
@@ -752,10 +760,11 @@ export function serializeBlocks(frag) {
 
 function serializeList(list, indent) {
   const tag = list.tagName.toLowerCase();
-  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '');
+  const dirOf = (el) => (/^(?:auto|rtl|ltr)$/.test(el.getAttribute('dir') || '') ? ` dir="${el.getAttribute('dir')}"` : '');   // направление письма (29.11)
+  const cls = (list.className ? ` class="${list.className}"` : '') + (list.id ? ` id="${list.id}"` : '') + dirOf(list);
   const items = [];
   for (const li of list.children) {
-    const liCls = li.className ? ` class="${li.className}"` : '';
+    const liCls = (li.className ? ` class="${li.className}"` : '') + dirOf(li);
     let inline = '';
     const nested = [];
     for (const c of li.childNodes) {

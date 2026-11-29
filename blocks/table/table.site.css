@@ -34,14 +34,14 @@
 .ted-content .ted-table table[data-cols="8"] { min-width: calc(964 * var(--ted-u)); }
 .ted-content .ted-table table[data-cols="9"] { min-width: calc(1084 * var(--ted-u)); }
 .ted-content .ted-table table[data-cols="10"] { min-width: calc(1204 * var(--ted-u)); }
-.ted-content .ted-table :is(th, td) { padding: calc(10 * var(--ted-u)) calc(8 * var(--ted-u)); border: 0; font-size: calc(13 * var(--ted-u)); font-weight: 400; line-height: 1.5; text-align: left; vertical-align: top; color: var(--ted-table-text); overflow-wrap: anywhere; }
+.ted-content .ted-table :is(th, td) { padding: calc(10 * var(--ted-u)) calc(8 * var(--ted-u)); border: 0; font-size: calc(13 * var(--ted-u)); font-weight: 400; line-height: 1.5; text-align: start; vertical-align: top; color: var(--ted-table-text); overflow-wrap: anywhere; }
 .ted-content .ted-table th { background: var(--ted-table-head-bg); color: var(--ted-table-head); }
 .ted-content .ted-table tbody tr + tr > td { border-top: calc(2 * var(--ted-u)) solid var(--ted-table-line); }
-.ted-content .ted-table :is(th, td) + :is(th, td) { border-left: calc(2 * var(--ted-u)) solid var(--ted-table-line); }   /* линии между столбцами (решение заказчика 16.11) */
+.ted-content .ted-table :is(th, td) + :is(th, td) { border-inline-start: calc(2 * var(--ted-u)) solid var(--ted-table-line); }   /* линии между столбцами (решение заказчика 16.11) */
 .ted-content .ted-table :is(th, td) strong { font-weight: 700; }
 .ted-content .ted-table--plain table { border-color: transparent; }
 .ted-content .ted-table--plain tbody tr + tr > td,
-.ted-content .ted-table--plain :is(th, td) + :is(th, td) { border-top-color: transparent; border-left-color: transparent; }
+.ted-content .ted-table--plain :is(th, td) + :is(th, td) { border-top-color: transparent; border-inline-start-color: transparent; }
 /* подпись — как у изображений (решение заказчика 16.11): text/t3 13 / 1.5, через 12; на планшете и телефоне через 8 */
 .ted-content .ted-table > figcaption { margin-top: calc(12 * var(--ted-u)); font-size: calc(13 * var(--ted-u)); line-height: 1.5; color: var(--ted-c-muted); }
 [data-ted-theme='dark'] .ted-content .ted-table > figcaption { color: var(--color-text-icon-gray-light, #dadfe5); }

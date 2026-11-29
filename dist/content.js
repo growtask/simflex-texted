@@ -1,4 +1,4 @@
-/*! Ted content 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 17:20 */
+/*! Ted content 1.2.0 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 18:15 */
 (function () {
 'use strict';
 

@@ -3,7 +3,7 @@
 /* ---------- Шаги (макет block-steps): ol.ted-steps, номер 40 × 40 r12, линия 2 px, заголовок 16 / 700, описание 13 / 1.5 ---------- */
 
 .ted-content ol.ted-steps {
-  padding-left: 0;
+  padding-inline-start: 0;
   list-style: none;
   counter-reset: ted-step;
 }
@@ -23,7 +23,7 @@
 .ted-content ol.ted-steps > li::before {
   content: counter(ted-step);
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   display: grid;
   place-items: center;
@@ -41,7 +41,7 @@
 .ted-content ol.ted-steps > li:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: calc(19 * var(--ted-u));
+  inset-inline-start: calc(19 * var(--ted-u));
   top: calc(40 * var(--ted-u));
   bottom: 0;
   width: calc(2 * var(--ted-u));

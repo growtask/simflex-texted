@@ -59,6 +59,7 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
   presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
   autosave: false,        // true или строка-ключ: черновик в localStorage, восстанавливается после перезагрузки, пока не сохранён
@@ -106,6 +107,7 @@ export class Editor {
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
     this.setTheme(this.options.theme);
+    this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
       const key = this.draftKey() || `${location.pathname}#${this.target.id || this.target.getAttribute('name') || ''}`;
@@ -326,6 +328,9 @@ export class Editor {
   }
 
   setHTML(html, { silent = false, undoable = false } = {}) {
+    // статья, сохранённая справа налево (<div class="ted-content" dir="rtl">), так и открывается, если опция dir не задана (29.11)
+    const wrapDir = /^\s*<div class="ted-content"[^>]*\sdir="(rtl|ltr)"/.exec(html || '');
+    if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
     const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
@@ -382,6 +387,12 @@ export class Editor {
   }
 
   /** Итоговый HTML для сохранения. */
+  /** Направление письма всей статьи (29.11): 'rtl' — справа налево, 'ltr' или null — как обычно (блоки — по тексту). */
+  setDir(dir) {
+    this.options.dir = dir === 'rtl' || dir === 'ltr' ? dir : null;
+    if (this.options.dir) this.editable.setAttribute('dir', this.options.dir); else this.editable.removeAttribute('dir');   // просмотр берёт из опции при показе
+  }
+
   getHTML() {
     const inner = this.getInnerHTML();
     if (!inner) return '';
@@ -391,6 +402,7 @@ export class Editor {
       const s = this.getStats();
       attrs = ` data-words="${s.words}" data-chars="${s.chars}" data-minutes="${s.minutes}" data-blocks="${s.blocks}"`;
     }
+    if (this.options.dir === 'rtl' || this.options.dir === 'ltr') attrs = ` dir="${this.options.dir}"${attrs}`;   // статья справа налево (29.11)
     return `<div class="ted-content"${attrs}>\n${inner}\n</div>`;
   }
 
@@ -2098,7 +2110,9 @@ export class Editor {
   }
 
   onKeyDown(e) {
-    if (e.isComposing || this.composing) return;
+    // ввод через IME (китайский, японский, корейский): клавиши во время набора иероглифа — его, не редактора. Safari шлёт
+    // Enter подтверждения уже после compositionend, но с keyCode 229 (29.11)
+    if (e.isComposing || this.composing || e.keyCode === 229) return;
     // таблица: Enter (перенос / двойной — выход), Tab, ↑ ↓ между строками, края ячеек
     if (!e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKeyFirst && u.onKeyFirst(e))) return;   // ячейки таблицы
     if (['Enter', 'Backspace', 'Delete'].includes(e.key) && this.blockUis.some((u) => u.onKey && u.onKey(e))) return;

@@ -4,7 +4,7 @@
 /* ---------- Списки (Text/body, type list / list-numb) ---------- */
 
 .ted-content :is(ul, ol) {
-  padding-left: calc(var(--ted-list-pad) * var(--ted-u));
+  padding-inline-start: calc(var(--ted-list-pad) * var(--ted-u));
   list-style-position: outside;
 }
 

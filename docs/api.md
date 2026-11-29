@@ -25,6 +25,7 @@ ed.toast('Текст', { undo, action, onAction, timeout, status });
                          // timeout — мс (по умолчанию 3500); status — 'success' | 'error'. При toasts: false вернёт null
 ed.readDraft(); ed.clearDraft();
 ed.setLang('en');        // язык интерфейса ('ru' | 'en'), запоминается
+ed.setDir('rtl');        // направление письма всей статьи: 'rtl' | 'ltr' | null (по тексту), сохраняется в обёртке
 ed.lang;                 // текущий язык интерфейса
 
 Ted.version;                     // версия пакета, например '1.1.3'
