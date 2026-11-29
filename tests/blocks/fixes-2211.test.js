@@ -827,6 +827,59 @@ group('Две вкладки и печать (22.11)', () => {
     p.destroy();
     ed.destroy();
   });
+  // «Правит одна» (29.11): две вкладки — два редактора, связанные поддельным каналом (на одной странице вкладки друг друга не видят)
+  const linkTabs = (a, b) => {
+    for (const [x, y, page] of [[a, b, 'вкладка-b'], [b, a, 'вкладка-a']]) {
+      x.presence.channel?.close();
+      x.presence.channel = { postMessage: (m) => setTimeout(() => y.presence && y.presence.receive({ ...m, page })), close() {} };
+    }
+  };
+  test('правит одна вкладка (29.11): вторая — просмотр с надписью и «Править здесь»; по кнопке правки переходят туда, первая — в просмотр без сохранения; закрыли — снова «Редактировать»', async () => {
+    let saves = 0;
+    const onSave = () => { saves++; return Promise.resolve(); };
+    const A = make('<p>старое</p>', { onSave }, { width: 1000 });
+    const B = make('<p>старое</p>', { onSave }, { width: 1000 });
+    try {
+      linkTabs(A, B);
+      A.presence.since = 1; B.presence.since = 2;
+      B.presence.send('hello');
+      await wait(30);
+      eq(A.mode, 'edit', 'первая правит');
+      ok(B.tabLocked && B.mode === 'view', 'вторая — просмотр');
+      eq(B.toolbar.stats.textContent, 'Статьёй правят в другой вкладке');
+      eq(B.toolbar.modeBtn.getAttribute('aria-label'), 'Править здесь');
+      A.setHTML('<p>несохранённое в первой</p>');
+      B.toolbar.modeBtn.click();
+      await wait(60);
+      eq(B.mode, 'edit', 'вторая правит');
+      ok(/несохранённое в первой/.test(B.getInnerHTML()), 'правки первой переданы');
+      ok(B.lastHTML !== B.savedHTML, 'переданное остаётся несохранённым');
+      ok(A.tabLocked && A.mode === 'view', 'первая — просмотр');
+      eq(saves, 0, 'уход первой в просмотр ничего не сохранил');
+      eq(A.toolbar.modeBtn.getAttribute('aria-label'), 'Править здесь');
+      B.presence.destroy();
+      B.presence = null;
+      await wait(30);
+      ok(!A.tabLocked, 'вторую закрыли — первая свободна');
+      eq(A.toolbar.modeBtn.getAttribute('aria-label'), 'Редактировать');
+      A.setMode('edit');
+      eq(A.mode, 'edit');
+    } finally { A.destroy(); B.destroy(); }
+  });
+  test('правит одна вкладка в админке (previewMode: false): занятая вкладка всё равно в просмотре, двойной клик забирает правку', async () => {
+    const A = make('<p>a</p>', { previewMode: false }, { width: 1000 });
+    const B = make('<p>a</p>', { previewMode: false }, { width: 1000 });
+    try {
+      linkTabs(A, B);
+      A.presence.since = 1; B.presence.since = 2;
+      B.presence.send('hello');
+      await wait(30);
+      ok(B.mode === 'view' && B.tabLocked, 'вторая — просмотр');
+      B.setMode('edit');   // двойной клик и Ctrl+Shift+P идут сюда же
+      await wait(60);
+      ok(B.mode === 'edit' && A.mode === 'view' && A.tabLocked, 'правка перешла во вторую');
+    } finally { A.destroy(); B.destroy(); }
+  });
   test('печать: страница A4 со стилями сайта, аккордеон раскрыт, служебное скрыто; окно печати браузера', async () => {
     const { printDoc } = await import('../../resources/js/ui/exchange.js');
     const ed = make('<h2>Заголовок</h2><div class="ted-accordion"><details class="ted-accordion__item"><summary class="ted-accordion__q">В</summary><div class="ted-accordion__body"><p>ответ</p></div></details></div><p>x</p>', {}, { width: 1000 });

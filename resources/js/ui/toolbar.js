@@ -187,6 +187,11 @@ export class Toolbar {
     if (mode !== 'edit') {
       this.setVariant(this.editor.options.readOnly ? 'viewRo' : 'view');
       this.refreshStats();
+      // «Правит одна» (29.11): в другой вкладке правят — вместо сводки надпись, «Редактировать» забирает правку сюда
+      const locked = !!this.editor.tabLocked;
+      if (locked) this.stats.textContent = t('Статьёй правят в другой вкладке');
+      const label = t(locked ? 'Править здесь' : 'Редактировать');
+      if (this.modeBtn.getAttribute('aria-label') !== label) { this.modeBtn.setAttribute('aria-label', label); this.modeBtn.dataset.tip = label; }
     } else {
       if (!focused) this.setVariant('default');
       else this.setVariant(type === 'raw' || isObjectType(type) ? 'line' : 'text');   // блок без текста — панель «line»

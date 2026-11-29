@@ -60,7 +60,7 @@ const DEFAULTS = {
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
-  presence: true,         // один документ в двух вкладках: предупреждение и подтверждение перед сохранением поверх чужого (22.11)
+  presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
   autosave: false,        // true или строка-ключ: черновик в localStorage, восстанавливается после перезагрузки, пока не сохранён
   autosaveDelay: 800,     // мс после последнего изменения
   saveAfterUpload: true,  // после загрузки файлов сразу сохранять страницу (onSave): файл привязан к сохранённому тексту и не остаётся на сервере «сиротой»
@@ -109,10 +109,7 @@ export class Editor {
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
       const key = this.draftKey() || `${location.pathname}#${this.target.id || this.target.getAttribute('name') || ''}`;
-      this.presence = new Presence(key, (type) => {
-        if (type === 'other') this.toast('Этот документ открыт ещё в одной вкладке. Правьте в одной — иначе сохранение одной перезапишет другую', { timeout: 8000 });
-        if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
-      });
+      this.presence = new Presence(key, (type, data) => this.onPresence(type, data), () => this.mode === 'edit' && !this.options.readOnly && !this.tabLocked);
     }
     // открытие: панель и блоки появляются по очереди сверху вниз (motion.css → .is-appearing), без сдвигов раскладки
     if (this.options.appear !== false) {
@@ -538,9 +535,11 @@ export class Editor {
   // Режимы и тема
   // -------------------------------------------------------------------------
 
-  setMode(mode, { silent = false } = {}) {
-    if (this.options.readOnly) mode = 'view';   // только просмотр: в правку не пускаем
+  setMode(mode, { silent = false, save = !silent } = {}) {
+    if (this.options.readOnly || (this.tabLocked && mode === 'view')) mode = 'view';   // только просмотр / правят в другой вкладке
     else if (mode !== 'view' || this.options.previewMode === false) mode = 'edit';
+    // в другой вкладке правят («Правит одна», 29.11): «Редактировать», двойной клик, Ctrl+Shift+P — забрать правку сюда
+    if (mode === 'edit' && this.tabLocked) { this.takeEditing(); return; }
     if (mode === this.mode) return;
     this.popover.close();
     this.blockMenu.closePicker();
@@ -555,7 +554,7 @@ export class Editor {
       this.preview.render(this.getInnerHTML());
       this.canvas.hidden = true;
       this.preview.show();
-      if (!silent && this.options.onSave && this.lastHTML !== this.savedHTML) {
+      if (save && this.options.onSave && this.lastHTML !== this.savedHTML) {
         this.persist(this.lastHTML).then(() => this.toast('Сохранено'), () => this.toast('Не удалось сохранить'));
       }
     } else {
@@ -568,6 +567,7 @@ export class Editor {
     this.ui.dataset.mode = mode;
     this.state.mode = mode;
     this.toolbar.update(this.state);
+    this.presence?.state(mode === 'edit');   // другим вкладкам: здесь правят / больше не правят
     if (!silent && this.options.onModeChange) this.options.onModeChange(mode, this);
     this.ui.dispatchEvent(new CustomEvent('ted:mode', { bubbles: true, detail: { mode, editor: this } }));
   }
@@ -668,6 +668,70 @@ export class Editor {
       this.target.form.requestSubmit();
     } else {
       this.toast('Не задан onSave — сохранять некуда');
+    }
+  }
+
+  /**
+   * «Правит одна» (29.11): события вкладок (core/presence.js). busy — в другой вкладке правят: здесь просмотр с надписью
+   * и «Править здесь»; take — другая вкладка забрала правку: отдать ей несохранённое и уйти в просмотр; free — там закончили.
+   */
+  onPresence(type, data) {
+    if (type === 'saved') this.toast('В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки', { status: 'error', timeout: 8000 });
+    if (type === 'busy' && !this.tabLocked && !this.options.readOnly) {
+      this.flush();   // своё несохранённое (если успели набрать) остаётся в черновике
+      this.lockTab(true);
+      this.tabToast = this.toast('Статьёй правят в другой вкладке', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'take' && this.mode === 'edit' && !this.tabLocked) {
+      this.flush();
+      this.presence.handover(data.from, { html: this.lastHTML, saved: this.savedHTML, base: this.baseHTML });
+      this.lockTab(true);
+      this.tabToast = this.toast('Правку забрали в другую вкладку — несохранённое передано туда', { action: 'Править здесь', onAction: () => this.takeEditing(), timeout: 8000 });
+    }
+    if (type === 'free' && this.tabLocked) {
+      this.lockTab(false);
+      this.toast('В другой вкладке правку закончили — можно править здесь');
+    }
+  }
+
+  /** Вкладка уступила правку (on) или снова может править. В просмотре надпись в шапке и «Править здесь» вместо «Редактировать». */
+  lockTab(on) {
+    this.tabLocked = !!on;
+    if (!on) this.closeTabToast();
+    if (on) {
+      this.popover.close();
+      // своё уже передано или лежит в черновике — не отправляем поверх чужого; в админке (previewMode: false) — тоже просмотр
+      this.setMode('view', { save: false });
+    }
+    this.toolbar.variant = null;
+    this.toolbar.update(this.state);
+  }
+
+  /** Уведомление «правят в другой вкладке» больше не нужно (правка здесь или там закончили). */
+  closeTabToast() {
+    if (this.tabToast && this.toaster) this.toaster.close(this.tabToast);
+    this.tabToast = null;
+  }
+
+  /** «Править здесь»: другая вкладка отдаёт несохранённые правки и уходит в просмотр, эта — в правку с ними. */
+  async takeEditing() {
+    if (this.taking) return;
+    this.taking = true;
+    try {
+      const got = await this.presence?.take();
+      this.tabLocked = false;
+      this.closeTabToast();
+      if (got && typeof got.html === 'string' && got.html !== this.lastHTML) {
+        this.setHTML(got.html, { silent: true });
+        this.savedHTML = got.saved ?? this.savedHTML;
+        this.baseHTML = got.base ?? this.baseHTML;
+        if (this.lastHTML !== this.savedHTML) this.writeDraft(this.lastHTML);
+      }
+      this.toolbar.variant = null;
+      this.setMode('edit');
+      this.presence?.state(true);
+    } finally {
+      this.taking = false;
     }
   }
 

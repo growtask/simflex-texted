@@ -330,7 +330,10 @@ addLang('en', {
   'Нужна ссылка: https://… или адрес страницы сайта': 'A link is needed: https://… or a site page address',
   'Ссылка: https://… или адрес страницы сайта': 'Link: https://… or a site page address',
   'Ссылка: адрес страницы, https://, mailto: или tel:': 'Link: page address, https://, mailto: or tel:',
-  'Этот документ открыт ещё в одной вкладке. Правьте в одной — иначе сохранение одной перезапишет другую': 'This document is open in another tab. Edit in one tab — otherwise saving one will overwrite the other',
+  'Статьёй правят в другой вкладке': 'The article is being edited in another tab',
+  'Править здесь': 'Edit here',
+  'Правку забрали в другую вкладку — несохранённое передано туда': 'Editing moved to another tab — unsaved changes went with it',
+  'В другой вкладке правку закончили — можно править здесь': 'Editing in the other tab has ended — you can edit here',
   'В другой вкладке документ сохранён. Сохранение здесь перезапишет те правки': 'The document was saved in another tab. Saving here will overwrite those changes',
   'Документ сохранён в другой вкладке позже. Сохранить здесь и перезаписать те правки?': 'The document was saved later in another tab. Save here and overwrite those changes?',
   // типограф
