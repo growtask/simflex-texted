@@ -12,11 +12,11 @@ composer require simflex/texted
 ```
 
 ```
-/texted/ted.js       ← скрипт редактора           (vendor/simflex/texted/dist/ted.js)
-/texted/ted.css      ← стили редактора и оформления блоков
+/texted/ted.min.js   ← скрипт редактора, сжатый    (vendor/simflex/texted/dist/ted.min.js; ted.js — он же для отладки)
+/texted/ted.min.css  ← стили редактора и оформления блоков (ted.css — для отладки)
 /texted/ted.vw.css   ← vw-размеры блоков (только для сайтов на vw)
-/texted/content.js   ← поведение блоков на сайте
-/texted/fonts/       ← шрифты
+/texted/content.min.js ← поведение блоков на сайте (content.js — для отладки)
+/texted/fonts/       ← шрифты: InterVariable-core.woff2 (153 КБ, латиница и кириллица), полный Inter — для редких символов
 /texted/tiles/       ← картинки для меню блоков (нужны только админке)
 /texted/icons/       ← значки медиа (файл, скачать)
 ```
@@ -24,8 +24,8 @@ composer require simflex/texted
 **2. Подключите в админке** и превратите поле в редактор:
 
 ```html
-<link rel="stylesheet" href="/texted/ted.css">
-<script src="/texted/ted.js"></script>
+<link rel="stylesheet" href="/texted/ted.min.css">
+<script src="/texted/ted.min.js"></script>
 
 <textarea name="content"><?= htmlspecialchars($page['content']) ?></textarea>
 
@@ -58,14 +58,14 @@ $ted->createStorage()->respondToUpload($pagePath);    // маршрут загр
 
 `server` — `{ filesUrl, limits, opengraph, iframeHosts, preset, presets, canEdit }` (набор поля и право — `getClientJson($preset, $canEdit)`, см. «Наборы блоков и право на правку»): по адресу папки редактор узнаёт свои файлы (удаление после сохранения), файл больше лимита не отправляет, при выключенных карточках не предлагает «Встроить карточкой», в «iFrame» принимает только сайты из списка (сервер проверяет то же самое). Проверка настроек и сервера: `php vendor/simflex/texted/bin/check.php ted.config.php`.
 
-**4. Выведите на сайте.** На странице подключите `ted.css` (и `ted.vw.css`, если сайт на vw-размерах) и выведите сохранённый HTML внутри контейнера:
+**4. Выведите на сайте.** На странице подключите `ted.min.css` (и `ted.vw.css`, если сайт на vw-размерах) и выведите сохранённый HTML внутри контейнера:
 
 ```html
-<link rel="stylesheet" href="/texted/ted.css">
+<link rel="stylesheet" href="/texted/ted.min.css">
 <?= $page['content'] ?>   <!-- уже обёрнут в <div class="ted-content"> -->
 ```
 
-Поведение блоков на сайте — `<script src="/texted/content.js" defer></script>`: аудиоплеер по макету Media/audio, плеер видеоплощадки, вкладки, свёртывание и прогресс «Содержания», копирование кода, «В корзину» у товара, высота iFrame, прокрутка широкой таблицы (подробнее — [Блоки](blocks.md)). Этот файл **собирается** (`php bin/build.php`) по списку `bin/build.json` → `content`: `blocks/media/file-names.js`, `video-link.js`, `audio-player.js`, `resources/js/site/blocks.js`, файлы блоков `blocks/<тип>/<тип>.site.js` и `resources/js/site/content.js`; вручную его не правьте. Без него блоки остаются обычным HTML: родной `<audio controls>`, видео — ссылкой, вкладки — разделами подряд.
+Поведение блоков на сайте — `<script src="/texted/content.min.js" defer></script>`: аудиоплеер по макету Media/audio, плеер видеоплощадки, вкладки, свёртывание и прогресс «Содержания», копирование кода, «В корзину» у товара, высота iFrame, прокрутка широкой таблицы (подробнее — [Блоки](blocks.md)). Этот файл **собирается** (`php bin/build.php`) по списку `bin/build.json` → `content`: `blocks/media/file-names.js`, `video-link.js`, `audio-player.js`, `resources/js/site/blocks.js`, файлы блоков `blocks/<тип>/<тип>.site.js` и `resources/js/site/content.js`; вручную его не правьте. Без него блоки остаются обычным HTML: родной `<audio controls>`, видео — ссылкой, вкладки — разделами подряд.
 
 `content.js` запускается сам по всем `.ted-content` страницы (кроме редактора). Для содержимого, добавленного позже (подгрузка без перезагрузки страницы), вызовите `window.TedContent.mount(элемент)`; `mount()` без аргумента — снова все `.ted-content`, `mount(элемент, { embed: false })` — видео площадок остаются ссылками.
 

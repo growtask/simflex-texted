@@ -149,3 +149,42 @@ group('Перетаскивание: блок не выбран (тащат за
     eq(problems.join('\n'), '');
   });
 });
+
+group('Перетаскивание пальцем: тап и отмена жеста', () => {
+  test('палец на 364: тап по ⠿ открывает меню блока, перенос вниз и Undo, отменённый браузером жест (pointercancel) возвращает блок (29.11)', async () => {
+    const ed = make('<p>один</p><p>два</p><p>три</p><p>четыре</p>', {}, { width: NARROW });
+    try {
+      const order = () => [...ed.editable.children].map((p) => p.textContent).join(',');
+      const grip = ed.handle.ctrlGrip;
+      const touch = (type, dy, buttons = 1) => {
+        const g = rect(grip);
+        grip.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons, clientX: g.left + 5, clientY: g.top + 5 + dy }));
+      };
+      focusBlock(ed, ed.editable.children[0]);
+      ok(ed.handle.focused === ed.editable.children[0], 'выбран первый абзац');
+      touch('pointerdown', 0); touch('pointermove', 2); touch('pointerup', 2, 0);
+      ok(ed.popover.isOpen, 'тап по ⠿ — меню блока');
+      ed.popover.close();
+
+      focusBlock(ed, ed.editable.children[0]);
+      const step = rect(ed.editable.children[1]).top - rect(ed.editable.children[0]).top;
+      touch('pointerdown', 0);
+      for (let i = 1; i <= 6; i++) touch('pointermove', (i * step * 1.5) / 6);
+      ok(ed.editable.children[0].hasAttribute('data-tedui-drag'), 'тащится пальцем');
+      touch('pointerup', step * 1.5, 0);
+      await wait(350);
+      ok(order() !== 'один,два,три,четыре' && order().indexOf('один') > 0, 'абзац уехал вниз: ' + order());
+      ed.exec('undo');
+      eq(order(), 'один,два,три,четыре');
+
+      focusBlock(ed, ed.editable.children[0]);
+      touch('pointerdown', 0);
+      for (let i = 1; i <= 4; i++) touch('pointermove', i * step / 2);
+      grip.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 3, pointerType: 'touch' }));
+      await wait(350);
+      ok(!ed.ui.classList.contains('is-dragging') && !ed.editable.querySelector('[data-tedui-drag]'), 'после pointercancel перетаскивания нет');
+      eq(order(), 'один,два,три,четыре');
+      eq(translateY(ed.editable.children[0]), 0);
+    } finally { cancelDrag(); ed.destroy(); }
+  });
+});
