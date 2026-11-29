@@ -136,17 +136,26 @@ export class TabsUI {
   }
 
   /** Enter, Backspace, Delete в названии и на краях содержимого. true — нажатие обработано. */
-  /** Tab / Shift+Tab в названии — к соседней вкладке (как ячейки таблицы и колонки, проверка 22.11); у крайней — остаётся. */
+  /** Tab / Shift+Tab в названии — к соседней вкладке (как ячейки таблицы и колонки, проверка 22.11); у крайней — остаётся.
+   *  В содержимом (заказчик 30.11: с клавиатуры не перейти на следующую вкладку): Tab — к названию следующей вкладки,
+   *  Shift+Tab — к названию своей. В пункте списка Tab, как везде, вкладывает пункт. */
   onKeyFirst(e) {
     if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return false;
     const r = getRange(this.root);
     const n = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode);
-    const title = n && n.closest && n.closest('.ted-tabs__bar > .ted-tabs__title');
+    let title = n && n.closest && n.closest('.ted-tabs__bar > .ted-tabs__title');
+    let fromBody = false;
+    if (!title) {
+      const body = n && n.closest && n.closest('.ted-tabs__body');
+      if (!body || n.closest('li') || n.closest('pre')) return false;
+      title = body.parentNode.querySelector(`:scope > .ted-tabs__bar > .ted-tabs__title[data-tedui-key="${keyOf(body)}"]`);
+      fromBody = true;
+    }
     const tabs = title && title.closest('.ted-tabs');
     if (!tabs || !this.root.contains(tabs)) return false;
     e.preventDefault();
     const titles = [...tabs.querySelectorAll(':scope > .ted-tabs__bar > .ted-tabs__title')];
-    const next = titles[titles.indexOf(title) + (e.shiftKey ? -1 : 1)];
+    const next = fromBody && e.shiftKey ? title : titles[titles.indexOf(title) + (e.shiftKey ? -1 : 1)];
     if (next) {
       this.activate(tabs, keyOf(next));
       placeCaret(next, true);
