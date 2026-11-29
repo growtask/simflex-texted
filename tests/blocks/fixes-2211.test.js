@@ -843,6 +843,31 @@ group('Две вкладки и печать (22.11)', () => {
     void orig;
     ed.destroy();
   });
+  test('печать в просмотре (29.11): принтер слева от «Редактировать», рядом с ней; нажатие — кадр печати; «только просмотр» — печать есть, правки нет', async () => {
+    const ed = make('<h2>Заголовок</h2><p>текст</p>', { mode: 'view' }, { width: 1000 });
+    try {
+      ed.updateState?.();
+      const tb = ed.toolbar;
+      eq(tb.el.dataset.variant, 'view');
+      const btns = [...tb.el.children].filter((c) => c.matches('button'));
+      eq(btns.map((b) => b.getAttribute('aria-label')).join('|'), 'Печать и PDF|Редактировать');
+      // offsetLeft — без transform: кнопки шапки плавно переезжают при смене набора
+      const [pr, edit] = btns.map((b) => ({ left: b.offsetLeft, right: b.offsetLeft + b.offsetWidth }));
+      ok(edit.left - pr.right <= 4, `кнопки рядом: зазор ${edit.left - pr.right}`);
+      ok(tb.stats.offsetLeft + tb.stats.offsetWidth <= pr.left + 1, 'сводка слева');
+      let printed = 0;
+      const origOpen = Document.prototype.open;
+      tb.printBtn.click();
+      const frame = document.querySelector('iframe[data-ted-print]');
+      ok(frame && frame.contentDocument.querySelector('.ted-content h2'), 'кадр печати со статьёй');
+      if (frame) { frame.contentWindow.print = () => { printed++; }; frame.remove(); }
+      void origOpen; void printed;
+      ed.setReadOnly(true);
+      ed.updateState?.();
+      eq(tb.el.dataset.variant, 'viewRo');
+      ok(tb.printBtn.isConnected && !tb.modeBtn.isConnected, 'только просмотр: печать есть, «Редактировать» нет');
+    } finally { ed.destroy(); }
+  });
 });
 
 group('Английский интерфейс (22.11)', () => {
