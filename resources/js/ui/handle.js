@@ -241,7 +241,7 @@ export class BlockHandle {
     const mobile = this.editor.ui.clientWidth < 480 || this.noRoomLeft(block);   // во второй колонке — как на телефоне
     this.ctrlAnchor.hidden = !block.id;
     // узкий редактор: строка кнопок над блоком, над его рамкой (рамка — 8 вокруг блока), поверх — блок не сдвигается.
-    // Одно правило для всех блоков (MODULAR_PLAN.md, этап 0)
+    // Одно правило для всех блоков
     const lift = mobile ? (this.controls.offsetHeight || 30) + 10 : 0;
     this.controls.style.top = `${br.top - cr.top - lift}px`;
     // На мобильном группа расширяется влево, когда к ней добавляется кнопка якоря.

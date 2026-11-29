@@ -127,12 +127,47 @@ group('Код: шапка, язык, номера, копирование, по�
     eq(copied, JS, 'копируется весь код');
   });
   test('подсветка в правке: CSS Custom Highlight API, текст не меняется', () => {
-    if (!(window.CSS && CSS.highlights && window.Highlight)) return;
+    ok(CSS.highlights && window.Highlight, 'браузер тестов поддерживает CSS Custom Highlight API');
     const ed = make('<pre>' + JS + '</pre>');
     ed.refreshCode();
     ok(CSS.highlights.get('ted-kw') && CSS.highlights.get('ted-kw').size > 0, 'ключевые слова подсвечены');
     eq(code(ed).textContent, JS, 'текст кода без разметки');
     ok(!code(ed).querySelector('span'), 'в DOM правки нет span');
+  });
+
+  test('код правится без CSS Custom Highlight API', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(CSS, 'highlights');
+    const errors = [];
+    const record = (event) => errors.push(event.message ?? String(event.reason));
+    Object.defineProperty(CSS, 'highlights', { configurable: true, value: undefined });
+    window.addEventListener('error', record);
+    window.addEventListener('unhandledrejection', record);
+    let ed;
+    try {
+      ed = make('<pre>' + JS + '</pre>');
+      ed.refreshCode();
+      eq(code(ed).textContent, JS, 'исходный текст кода сохраняется');
+
+      ed.focus();
+      const caret = document.createRange();
+      caret.selectNodeContents(code(ed));
+      caret.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(caret);
+      ok(document.execCommand('insertText', false, ' ✓'), 'ввод в блоке доступен');
+      ed.afterChange({ immediate: true });
+      ed.refreshCode();
+      await wait(0);
+      eq(code(ed).textContent, JS + ' ✓', 'только введённые символы меняют текст');
+      ok(!code(ed).querySelector('span'), 'текст в редакторе остаётся без обёрток подсветки');
+      eq(errors.join('\n'), '', 'в браузере нет ошибок');
+    } finally {
+      window.removeEventListener('error', record);
+      window.removeEventListener('unhandledrejection', record);
+      if (descriptor) Object.defineProperty(CSS, 'highlights', descriptor);
+      else delete CSS.highlights;
+      if (ed) ed.destroy();
+    }
   });
 
   for (const width of WIDTHS) {
@@ -250,7 +285,8 @@ group('Код: больше 1000 строк, колонка номеров ра�
     eq(pre.getAttribute('data-nums').split('\n').length, 1200);
     eq(pre.getAttribute('data-nums-d'), '4');
     eq(pre.getAttribute('data-lang'), 'js', 'язык определился и у большого кода');
-    if (window.CSS && CSS.highlights && window.Highlight) ok(CSS.highlights.get('ted-kw') && CSS.highlights.get('ted-kw').size >= 1200, 'подсветка и у 1200 строк: ' + (CSS.highlights.get('ted-kw') || { size: 0 }).size);
+    ok(CSS.highlights && window.Highlight, 'браузер тестов поддерживает CSS Custom Highlight API');
+    ok(CSS.highlights.get('ted-kw') && CSS.highlights.get('ted-kw').size >= 1200, 'подсветка и у 1200 строк: ' + (CSS.highlights.get('ted-kw') || { size: 0 }).size);
     const t1 = performance.now();
     document.execCommand('insertText', false, 'x');
     ed.afterChange({ immediate: true });
@@ -378,7 +414,7 @@ group('Шапка кода: настоящие кнопки и горячие к
 group('Сайт: «Копировать код» (1.0.4)', () => {
   // на сайте texted по http галочка была, а в буфер не попадало, и тоста не было — проверка вручную 27.11
   test('кнопка копирует весь код (запасной способ, если Clipboard API нет или отказал) и показывает тост, как в редакторе', async () => {
-    if (!window.TedContent) return;
+    ok(window.TedContent?.mount, 'content.js подключён');
     const box = document.createElement('div');
     box.className = 'ted-content';
     box.innerHTML = Ted.clean('<pre data-lang="js"><code>let a = 1;\nlet b = 2;</code></pre>');

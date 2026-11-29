@@ -1,4 +1,4 @@
-// Мини-раннер автотестов Ted (чистый JS, без зависимостей). Запускается в браузере: tests/index.html.
+// Мини-раннер автотестов Ted (чистый JS, без зависимостей). Запускается в браузере: tests/run.html.
 // Тест: test('название', () => { eq(a, b); ok(x); }) — может быть async. group('имя', () => {...}) — группа.
 
 const tests = [];
@@ -40,15 +40,10 @@ export const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Нбсп → «·», чтобы в сообщениях и ожиданиях было видно неразрывные пробелы. */
 export const vis = (s) => String(s).replace(/ /g, '·');
 
-// Быстрый режим: проверки раскладки по матрице «ширина × тема» идут только для 1000 px, light.
-// Остальные 7 сочетаний (860, 768, 414 и тёмная тема) — в полном прогоне (bin/test.php --full).
-export const MATRIX_SKIP = /(?:860|768|414) px, (?:light|dark)|1000 px, dark/;
-
-export async function run(report, only = null, { fast = false } = {}) {
+export async function run(report, only = null) {
   const results = [];
   for (const t of tests) {
     if (only && !t.name.toLowerCase().includes(only.toLowerCase())) continue;
-    if (fast && MATRIX_SKIP.test(t.name)) continue;
     const started = performance.now();
     try {
       await t.fn();

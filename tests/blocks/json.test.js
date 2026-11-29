@@ -1,5 +1,5 @@
-import { group, test, eq, ok } from './harness.js';
-import { Ted, make } from './helpers.js';
+import { group, test, eq, ok } from '../harness.js';
+import { Ted, make } from '../helpers.js';
 
 const DOC = [
   { type: 'h2', text: 'Заголовок <b>' },

@@ -125,13 +125,13 @@ group('Вкладки: правка', () => {
 
 group('Вкладки: сайт и вид', () => {
   test('content.js: ряд вкладок (tablist), одна панель, нажатие и стрелки переключают', () => {
+    ok(window.TedContent?.mount, 'content.js подключён');
     const box = document.createElement('div');
     box.className = 'ted-content';
     box.innerHTML = T3;
     document.body.appendChild(box);
-    window.TedContent && window.TedContent.mount(box);
+    window.TedContent.mount(box);
     const tabs = box.querySelector('.ted-tabs');
-    if (!window.TedContent) { box.remove(); return; }
     const btn = [...tabs.querySelectorAll('.ted-tabs__tab')];
     eq(btn.map((b) => b.textContent).join(','), 'Описание,Характеристики,Доставка');
     eq([...tabs.querySelectorAll('.ted-tabs__panel')].map((p) => p.hidden).join(','), 'false,true,true');

@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-// Реестр блоков на сервере (этап 5 MODULAR_PLAN.md): php ted/php/test-blocks.php — код выхода 0, если всё в порядке.
+// Реестр блоков на сервере: php tests/php/test-blocks.php — код выхода 0, если всё в порядке.
 // Сервер читает те же blocks/<тип>/block.json, что сборка подставляет в ted.js.
 
 $fails = [];
