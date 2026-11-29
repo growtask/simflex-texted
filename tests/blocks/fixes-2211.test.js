@@ -388,7 +388,14 @@ group('Правки 22.11: содержание, вкладки, выноска,
     const ed = make('<p>a</p><p>b</p>', { appear: true });
     ok(ed.ui.classList.contains('is-appearing'), 'появление включено');
     const d1 = getComputedStyle(ed.editable.children[1]).animationDelay;
-    ok(d1 && d1 !== '0s', 'второй блок с задержкой: ' + d1);
+    ok(d1 === '0.09s', 'второй блок с задержкой 90 мс: ' + d1);
+    // 29.11: очередь — меткой data-tedui-appear, без правил :nth-child у блоков статьи (иначе вставка блока пересчитывала
+    // стили всей статьи: Enter и Ctrl+Z на 1000 блоках ~170 мс); метка в HTML не попадает
+    ok(!/data-tedui-appear/.test(ed.getInnerHTML()), 'метки нет в сохранённом HTML');
+    const bad = [];
+    const walk = (list) => { for (const r of list) { if (r.selectorText && /ted-ui-editable\s*>\s*:nth-/.test(r.selectorText)) bad.push(r.selectorText); else if (r.cssRules) walk(r.cssRules); } };
+    for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) { /* чужой файл стилей */ } }
+    eq(bad.join('\n'), '');
     ed.destroy();
   });
   test('окно у блока идёт за ним, когда выше меняется высота (раскрылся аккордеон)', async () => {
