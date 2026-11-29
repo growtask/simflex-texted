@@ -578,6 +578,27 @@
     return 'сырых блоков: ' + E.querySelectorAll('.ted-ui-raw').length;
   });
 
+  // Word — отдельный файл ted.docx.js (ted.docx.min.js у сжатой сборки), грузится при первом обращении (29.11)
+  await scenario('Word · выгрузка подгружает ted.docx.js', async function () {
+    if (window.TedLazy && window.TedLazy.docx) throw new Error('ted.docx.js загружен заранее');
+    var saved = null; var origClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) saved = this; else origClick.call(this); };
+    try {
+      caretAt(tail()); await fin();
+      var st = await menuPick('more', /Выгрузить в Word/);
+      if (st !== 'ok') throw new Error(st);
+      for (var i = 0; i < 100 && !saved; i++) await sleep(50);
+    } finally { HTMLAnchorElement.prototype.click = origClick; }
+    if (!saved) throw new Error('файл .docx не выгружен');
+    var script = Array.from(document.scripts).find(function (s) { return /ted\.docx(\.min)?\.js/.test(s.src); });
+    if (!script) throw new Error('ted.docx.js не подключён');
+    expect(/\.min/.test(script.src) === !!TED_MIN, 'у сжатой сборки — сжатый файл: ' + script.src.split('/').pop());
+    var buf = await (await fetch(saved.href)).arrayBuffer();
+    var doc = await window.TedLazy.docx.docxToHtml(buf);
+    expect(/<h2|<p/.test(doc.html), 'выгруженный .docx читается обратно');
+    return saved.download + ', ' + Math.round(buf.byteLength / 1024) + ' КБ, ' + script.src.split('/').pop();
+  });
+
   // =============== ИТОГ ===============
   var inner1 = ed.getInnerHTML();
   var hostB = document.createElement('div'); hostB.style.display = 'none'; document.body.appendChild(hostB);
