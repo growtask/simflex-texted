@@ -226,7 +226,7 @@ export function exchangeItems(ed, anchor) {
     menuItem({ value: 'out-json', label: 'Выгрузить в JSON', iconName: 'save', onSelect: () => { close(); exportJson(ed); } }),
     menuItem({ value: 'out-word', label: 'Выгрузить в Word', iconName: 'save', onSelect: () => { close(); exportWord(ed); } }),
     // «Microsoft Print to PDF» пишет файл со сдвигом ссылок — Яндекс Браузер его не открывает (22.11); подсказываем пункт браузера
-    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'file', onSelect: () => { close(); ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 }); printDoc(ed); } }),
+    menuItem({ value: 'print', label: 'Печать и PDF', iconName: 'printer', onSelect: () => { close(); printWithHint(ed); } }),
     langItem(ed),
   ];
 }
@@ -236,6 +236,12 @@ export function exchangeItems(ed, anchor) {
  * (A4, поля; заголовок не отрывается от текста; картинки, таблицы, код, выноски не рвутся между страницами;
  * аккордеон раскрыт, вкладки — разделами подряд, как без скрипта). Дальше — окно печати браузера («Сохранить как PDF»).
  */
+/** Печать с подсказкой про PDF: пункт «Ещё → Печать и PDF» и кнопка-принтер в просмотре (29.11). */
+export function printWithHint(ed) {
+  ed.toast('Для PDF выберите в окне печати «Сохранить как PDF»', { timeout: 6000 });
+  printDoc(ed);
+}
+
 export function printDoc(ed) {
   // прежний кадр печати (если afterprint не пришёл) — убираем
   for (const old of document.querySelectorAll('iframe[data-ted-print]')) old.remove();

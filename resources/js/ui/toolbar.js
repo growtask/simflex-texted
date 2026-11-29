@@ -7,7 +7,7 @@
 
 import { h, button, icon, formatKeys, menuItem, keepFocus } from './widgets.js';
 import { t, getLang } from '../core/i18n.js';
-import { exchangeItems } from './exchange.js';
+import { exchangeItems, printWithHint } from './exchange.js';
 import { styleTypes, blockAllowed, tcAllowed, bgAllowed, tcOfBlock, bgOfBlock } from '../core/blocks.js';
 import { HOTKEYS, keysFor } from '../core/keys.js';
 import { isObjectType, blockDef, registeredBlocks, defOf } from '../core/registry.js';
@@ -78,6 +78,8 @@ export class Toolbar {
     this.helpBtn = b({ name: 'help', label: 'Помощь', iconName: 'help', keys: keysFor('help'), onClick: () => this.openHelp() });
     // кнопка режима есть только в просмотре («Редактировать»); в правке глаза нет — только «Сохранить»
     this.modeBtn = b({ name: 'mode', label: 'Редактировать', iconName: 'edit', keys: keysFor('mode'), onClick: () => editor.toggleMode() });
+    // печать в просмотре (29.11): слева от «Редактировать», та же печать, что «Ещё → Печать и PDF»
+    this.printBtn = b({ name: 'print', label: 'Печать и PDF', iconName: 'printer', onClick: () => printWithHint(editor) });
     this.saveBtn = b({ name: 'save', label: 'Сохранить', iconName: 'save', keys: keysFor('save'), onClick: () => editor.save() });
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
@@ -95,8 +97,8 @@ export class Toolbar {
       text: [...this.common, div(), ...Object.values(this.marks), this.anchorBtn, div(), this.mediaBtn, this.allBlocksBtn, this.magicBtn, this.moreBtn, div(), ...tail],
       // editor-toolbar style=line; «Цвет» — у разделителя, кнопки, товара (фон и текст, 1.0.4), у остальных скрыт
       line: [this.colorBtn, this.lineDiv = div(), this.moreBtn, div(), ...tail],
-      view: [this.stats, this.modeBtn],
-      viewRo: [this.stats],   // только просмотр: сводка без кнопки «Редактировать»
+      view: [this.stats, this.printBtn, this.modeBtn],
+      viewRo: [this.stats, this.printBtn],   // только просмотр: сводка и печать, без «Редактировать»
     };
 
     this.el = h('div', { class: 'ted-ui-toolbar', role: 'toolbar', 'aria-label': 'Панель редактора' });
