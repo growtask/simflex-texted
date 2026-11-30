@@ -6,7 +6,7 @@ import { menuGroups } from '../../resources/js/core/blocks.js';
 import { isBlockTag } from '../../resources/js/core/sanitize.js';
 
 const BUILD = await (await fetch(new URL('../../bin/build.json', import.meta.url), { cache: 'no-store' })).json();
-const FIELDS = ['type', 'title', 'aliases', 'figma', 'menu', 'object', 'outline', 'handleAt', 'selector', 'markdown', 'hotkey', 'html', 'degrade', 'text', 'style', 'placeholder', 'variants', 'jsonType', 'classes', 'compound', 'inContainers', 'core', 'toolbar', 'neverEmpty', 'caretBelow', 'frames', 'ids', 'wrap', 'insertMenu', 'lineAfter', 'container', 'linePlaceholder', 'noBold', 'narrow', 'inNarrow', 'jsonExample'];
+const FIELDS = ['type', 'title', 'aliases', 'figma', 'menu', 'object', 'outline', 'handleAt', 'selector', 'markdown', 'hotkey', 'html', 'degrade', 'text', 'style', 'placeholder', 'variants', 'jsonType', 'classes', 'compound', 'inContainers', 'core', 'toolbar', 'neverEmpty', 'caretBelow', 'frames', 'ids', 'wrap', 'insertMenu', 'lineAfter', 'container', 'linePlaceholder', 'noBold', 'narrow', 'inNarrow', 'jsonExample', 'unnestText'];
 
 /** Виды блоков папки: у семейства (заголовки, списки) — variants, иначе — type. */
 async function folderTypes(b) {
