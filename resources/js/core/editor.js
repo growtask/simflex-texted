@@ -59,6 +59,7 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  title: '',              // название документа (30.11): первым заголовком в печати и PDF, Word и Markdown, имя файла выгрузки (кириллица остаётся); меняется на лету — editor.setTitle()
   dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
   presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
@@ -333,8 +334,10 @@ export class Editor {
     if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
-    const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
-    this.editable.replaceChildren(frag);
+    // разбор и очистка — в отдельном пустом документе (как getInnerHTML): картинки статьи создаются сразу с loading="lazy" (30.11)
+    const work = this.inertDoc();
+    const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '', work)), work);
+    this.editable.replaceChildren(document.importNode(frag, true));
     if (!this.editable.firstChild) {
       if (this.options.startWithHeading) this.editable.appendChild(emptyBlock(document, 'h2'));
       this.editable.appendChild(emptyBlock(document, 'p'));
@@ -370,12 +373,17 @@ export class Editor {
   /** Привести блоки фрагмента к разрешённым (опция blocks): запрещённые становятся обычным текстом. */
   restrict(frag, doc = document) { return this.allowedBlocks ? restrictBlocks(frag, this.allowedBlocks, doc) : frag; }
 
+  /** Отдельный пустой документ для разбора и копий: его картинки не грузятся, а правки не трогают страницу. */
+  inertDoc() {
+    if (!this.workDoc) this.workDoc = document.implementation.createHTMLDocument('');
+    return this.workDoc;
+  }
+
   /** Чистый HTML блоков без обёртки. */
   getInnerHTML() {
     // копия правки — в отдельном рабочем документе: в Safari каждое изменение документа пересчитывает все «живые» диапазоны
     // подсветки кода (тысячи у длинного кода), и сборка HTML кода на 2000 строк шла 17 с (проверка 22.11)
-    if (!this.workDoc) this.workDoc = document.implementation.createHTMLDocument('');
-    const doc = this.workDoc;
+    const doc = this.inertDoc();
     const clone = doc.importNode(this.editable, true);
     clone.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
     // ячейка, в которой правится формула: сохраняется результат, а не текст формулы
@@ -384,6 +392,11 @@ export class Editor {
       for (const a of Array.from(el.attributes)) if (a.name.startsWith('data-tedui-')) el.removeAttribute(a.name);
     }
     return serializeBlocks(this.restrict(sanitizeNodes(clone.childNodes, doc), doc));
+  }
+
+  /** Название документа (30.11): для печати и PDF, Word, Markdown и имени файла выгрузки; статью переименовали — без пересоздания редактора. */
+  setTitle(title) {
+    this.options.title = String(title ?? '').trim();
   }
 
   /** Итоговый HTML для сохранения. */
@@ -1766,9 +1779,9 @@ export class Editor {
   /** Вставленным ссылкам без явного target ставим «в новой вкладке» (опция linkBlank). */
   blankLinks(html) {
     if (!this.options.linkBlank || !html) return html;
-    const box = document.createElement('div');
+    const box = document.createElement('template');   // инертный разбор: картинки вставки здесь не грузятся (30.11)
     box.innerHTML = html;
-    for (const a of box.querySelectorAll('a[href]')) {
+    for (const a of box.content.querySelectorAll('a[href]')) {
       if (a.hasAttribute('target')) continue;
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener');
@@ -3055,6 +3068,9 @@ export class Editor {
   }
 
   onPaste(e) {
+    // вставка в поле внутри блока (ссылка на видео или картинку, подпись, поля товара) — обычной вставкой браузера в это поле;
+    // раньше редактор забирал её себе и клал текст рядом с полем, а поле оставалось пустым (Team, 30.11)
+    if (this.fromField(e)) return;
     const cd = e.clipboardData;
     if (!cd) return;
     e.preventDefault();

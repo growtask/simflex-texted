@@ -22,7 +22,7 @@ export const DROP_WITH_CONTENT = [
 ];
 export const ALLOWED_ATTRS = {
   "a": ["href", "target", "rel", "download", "data-ted-video"],
-  "img": ["src", "alt", "width", "height", "loading", "srcset", "sizes"],
+  "img": ["src", "alt", "width", "height", "loading", "decoding", "srcset", "sizes"],
   "source": ["src", "srcset", "type", "media", "sizes"],
   "video": ["src", "controls", "preload", "playsinline", "poster", "width", "height", "loop", "muted"],
   "audio": ["src", "controls", "preload", "loop", "muted", "title"],

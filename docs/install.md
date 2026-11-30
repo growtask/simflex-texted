@@ -47,9 +47,13 @@ $clean = Sanitizer::clean($_POST['content']);   // класс загружает
 
 ```php
 $ted = Config::load('/var/www/site/ted.config.php');   // путь к настройкам (или переменная TED_CONFIG)
-$clean = $ted->clean($_POST['content']);           // то же, что Sanitizer::clean, плюс сайты iFrame из настроек
+$clean = $ted->clean($_POST['content']);           // то же, что Sanitizer::clean, плюс сайты iFrame из настроек и размеры картинок
 $ted->createStorage()->respondToUpload($pagePath);    // маршрут загрузки — после проверки входа и CSRF
 ```
+
+`$ted->clean()` проставляет `width` и `height` картинкам из папки файлов, у которых их нет (старые статьи): место под фото
+занято до загрузки, страница не «прыгает», а ленивая загрузка берёт только картинки у экрана. Читается только заголовок файла
+и только внутри `files.dir`.
 
 Браузеру нужна только часть настроек — передайте её в `Ted.init`; путь на диске, ffmpeg и ключи в неё не входят:
 
@@ -176,8 +180,8 @@ Ted.init({ selector: '#content', server: …, opengraph: Ted.createOpenGraph('/a
 
 | Класс | Методы |
 |-------|--------|
-| `Config` | `load($file = null)`, `fromArray($values)`; `clean($html, $preset = null)`, `save($html, $preset, $canEdit)`, `isEditable($preset, $canEdit)`; `respondToUpload($pagePath, $preset, $canEdit, $isReferenced = null)`, `respondToOpenGraph()`; `getClient($preset = null, $canEdit = true)`, `getClientJson(…)`; `getPreset($name)`, `getPresets()`; `getLimit($kind)`, `getLimits()`, `getFilesDir()`, `getFilesUrl()`, `getFfmpeg()`, `isOpenGraphEnabled()`, `getIframeHosts()`, `getRates()`; `createStorage()` → `MediaStorage`, `createRateLimit($kind)` (`upload` / `fetch`) |
-| `Sanitizer` | `clean($html, $allowHosts = [], $frameHosts = null)` — `$allowHosts`: свои https-хосты для `iframe` сверх видеоплощадок; `$frameHosts`: сайты блока «iFrame», `null` — любой https (так делает `Config::clean`); `urlOk($value, $kind = 'link')` |
+| `Config` | `load($file = null)`, `fromArray($values)`; `clean($html, $preset = null)`, `save($html, $preset, $canEdit)`, `isEditable($preset, $canEdit)`; `respondToUpload($pagePath, $preset, $canEdit, $isReferenced = null)`, `respondToOpenGraph()`; `getClient($preset = null, $canEdit = true)`, `getClientJson(…)`; `getPreset($name)`, `getPresets()`; `getLimit($kind)`, `getLimits()`, `getFilesDir()`, `getFilesUrl()`, `imageSize($src)` (размеры своей картинки), `getFfmpeg()`, `isOpenGraphEnabled()`, `getIframeHosts()`, `getRates()`; `createStorage()` → `MediaStorage`, `createRateLimit($kind)` (`upload` / `fetch`) |
+| `Sanitizer` | `clean($html, $allowHosts = [], $frameHosts = null, $imageSize = null)` — `$imageSize`: `fn($src) => [ширина, высота] | null` для картинок без размеров (так делает `Config::clean`); `$allowHosts`: свои https-хосты для `iframe` сверх видеоплощадок; `$frameHosts`: сайты блока «iFrame», `null` — любой https (так делает `Config::clean`); `urlOk($value, $kind = 'link')` |
 | `MediaStorage` | `new MediaStorage($filesDir, $filesUrl = '/uf', $limits = [], $ffmpeg = 'auto')`; `respondToUpload($pagePath, $isReferenced = null)`; `store($_FILES['file'], $kind, $pagePath, $maxSide = null)`, `storeFromUrl($url, $pagePath)` → `{ url, name, type, size, originalSize, converted, … }`; `deleteFiles($pagePath, $urls, $isReferenced = null)`, `removeUnused($pagePath, $before, $after, $isReferenced = null)` → сколько удалено; `slugify($name)`, `findFfmpeg($path = null)` (статические), `hasFfmpeg()` |
 | `OpenGraph` | `respondToRequest($isEnabled = true)`, `fetch($url)` → карточка |
 | `Exception\AccessDenied` | Полное имя `Simflex\Texted\Exception\AccessDenied`: нет права на правку (`Config::save`) — ответьте 403 |

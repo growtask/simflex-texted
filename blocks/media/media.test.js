@@ -565,18 +565,86 @@ group('Медиа: единый вид с окнами редактора (ра�
     } finally { ed.destroy(); }
   });
 
-  test('фото, открытое заново: под подписью тип, размеры и вес («WebP · 600×400 · 96 КБ»)', async () => {
+  test('фото, открытое заново: под подписью тип и размеры, вес («WebP · 600×400 · 96 КБ») — когда блок выбран щелчком (30.11)', async () => {
     const real = window.fetch;
     const asked = [];
     window.fetch = (url, opts) => { asked.push((opts?.method || 'GET') + ' ' + new URL(url).pathname); return Promise.resolve(new Response(null, { status: 200, headers: { 'content-length': String(96 * 1024) } })); };
     const ed = make(fig('image', '<img src="/uf/images/company/saved-photo.webp" alt="" width="600" height="400">'), mgr);
     try {
       await wait(60);
+      eq(ed.editable.querySelector('.ted-ui-media__info')?.textContent, 'WebP · 600×400', 'на открытии — без веса');
+      eq(asked.filter((a) => a.includes('saved-photo')).length, 0, 'на открытии HEAD-запроса нет');
+      const img = ed.editable.querySelector('.ted-media img');
+      img.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+      for (let i = 0; i < 40 && !/КБ/.test(ed.editable.querySelector('.ted-ui-media__info')?.textContent || ''); i++) await wait(25);
       eq(ed.editable.querySelector('.ted-ui-media__info')?.textContent, 'WebP · 600×400 · 96 КБ');
       // только запросы к этому фото: редакторы прошлых тестов могут ещё догружать свои картинки (Firefox)
       eq(asked.filter((a) => a.includes('saved-photo')).join(), 'HEAD /uf/images/company/saved-photo.webp', 'вес узнаётся HEAD-запросом, файл не качается');
       ok(!ed.getInnerHTML().includes('ted-ui-media__info'), 'строки нет в HTML');
     } finally { ed.destroy(); window.fetch = real; }
+  });
+
+  test('вставка ссылки в поле «YouTube, RuTube, VK Видео или MP4» и «Ссылка на картинку» (Ctrl+V) — в само поле, «Вставить» срабатывает (30.11)', async () => {
+    const upload = async () => ({ url: '/uf/x.webp' });
+    upload.fromUrl = async (u) => ({ url: u });   // поле «Ссылка на картинку» есть, когда сервер умеет брать картинку по ссылке
+    const ed = make('<p>Текст</p>', { upload });
+    try {
+      for (const kind of ['video', 'image']) {
+        const block = ed.media.create(kind, ed.editable.lastElementChild);
+        const input = block.querySelector('.ted-ui-media__url');
+        input.focus();
+        const dt = new DataTransfer();
+        const url = kind === 'video' ? 'https://vkvideo.ru/video-203826482_456239038' : '/uf/images/pasted.webp';
+        dt.setData('text/plain', url);
+        const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+        input.dispatchEvent(ev);
+        ok(!ev.defaultPrevented, kind + ': вставку делает браузер, в поле');
+        eq(block.querySelector('.ted-ui-media__link').textContent.trim(), 'Вставить', kind + ': рядом с полем текста нет');
+        input.value = url;   // то, что браузер вставил бы сам
+        block.querySelector('.ted-ui-media__link-go').click();
+        await wait(50);
+        ok(ed.getInnerHTML().includes(kind === 'video' ? 'vkvideo.ru/video-203826482_456239038' : '/uf/images/pasted.webp'), kind + ': «Вставить» вставил ' + ed.getInnerHTML());
+      }
+    } finally { ed.destroy(); }
+  });
+
+  test('просмотр (mode: view, 30.11): ни одного HEAD-запроса за весом фото; переход в правку — тоже без запросов, пока блок не выбран', async () => {
+    const real = window.fetch;
+    const asked = [];
+    window.fetch = (url, opts) => { asked.push((opts?.method || 'GET') + ' ' + String(url)); return Promise.resolve(new Response(null, { status: 200, headers: { 'content-length': '1000' } })); };
+    const imgs = Array.from({ length: 6 }, (_, i) => fig('image', `<img src="/uf/images/company/view-${i}.webp" alt="" width="600" height="400">`)).join('');
+    const ed = make(imgs, { ...mgr, mode: 'view' });
+    try {
+      await wait(120);
+      eq(asked.filter((a) => a.includes('/view-')).length, 0, 'в просмотре запросов нет');
+      ed.setMode('edit');
+      await wait(120);
+      eq(asked.filter((a) => a.includes('/view-')).length, 0, 'в правке до выбора блока запросов нет');
+    } finally { ed.destroy(); window.fetch = real; }
+  });
+
+  test('история правок и разбор статьи — вне страницы (30.11): копии с картинками не создаются в документе страницы', () => {
+    const orig = Node.prototype.cloneNode;
+    let liveCopies = 0;
+    Node.prototype.cloneNode = function (deep) {
+      const out = orig.call(this, deep);
+      if (deep && out.ownerDocument === document && out.querySelector && out.querySelector('img')) liveCopies++;
+      return out;
+    };
+    let ed;
+    try {
+      ed = make(fig('image', '<img src="/uf/images/company/hist.webp" alt="" width="600" height="400">') + '<p>Текст</p>', { ...mgr, mode: 'view' });
+      ed.setMode('edit');
+      ed.history.commit();
+      eq(liveCopies, 0, 'полных копий поля правки в странице нет');
+      ok(ed.history.doc && ed.history.doc !== document, 'снимок истории — в отдельном документе');
+      ok(ed.history.stack[0].html.includes('hist.webp'), 'снимок содержит картинку');
+    } finally { Node.prototype.cloneNode = orig; ed?.destroy(); }
+  });
+
+  test('картинка в сохранённом HTML: loading="lazy" и decoding="async", размеры из разметки сохраняются', () => {
+    const out = Ted.clean('<figure class="ted-media ted-media--image"><img src="/uf/images/a.webp" alt="" width="600" height="400"></figure>');
+    eq(out, '<figure class="ted-media ted-media--image"><img src="/uf/images/a.webp" alt="" width="600" height="400" loading="lazy" decoding="async"></figure>');
   });
 
   test('под превью площадки кнопка «Смотреть на YouTube»: первый щелчок выбирает блок, второй открывает видео; в HTML её нет', async () => {

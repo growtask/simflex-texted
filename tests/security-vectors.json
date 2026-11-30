@@ -4,6 +4,7 @@
  "<scr<script>ipt>alert(1)</scr</script>ipt>",
  "<img src=x onerror=alert(1)>",
  "<img src=\"x\" onerror=\"alert(1)\" alt=\"a\">",
+ "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/a.webp\" decoding=\"async\" loading=\"lazy\" width=\"600\" height=\"400\" onload=\"alert(1)\" alt=\"\"></figure>",
  "<p onclick=\"alert(1)\">текст</p>",
  "<a href=\"javascript:alert(1)\">ссылка</a>",
  "<a href=\" javascript:alert(1)\">ссылка</a>",
