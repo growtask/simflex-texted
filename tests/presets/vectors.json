@@ -162,15 +162,15 @@
    }
   },
   {
-   "html": "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\"><figcaption>Подпись</figcaption></figure>",
+   "html": "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"><figcaption>Подпись</figcaption></figure>",
    "expect": {
-    "mini": "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\"><figcaption>Подпись</figcaption></figure>",
+    "mini": "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"><figcaption>Подпись</figcaption></figure>",
     "text": "<p>Подпись</p>",
     "custom": "<p>Подпись</p>"
    }
   },
   {
-   "html": "<figure class=\"ted-media ted-media--gallery\"><figure><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\"></figure><figure><img src=\"/uf/images/b.webp\" alt=\"\" loading=\"lazy\"></figure></figure>",
+   "html": "<figure class=\"ted-media ted-media--gallery\"><figure><img src=\"/uf/images/a.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure><figure><img src=\"/uf/images/b.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure></figure>",
    "expect": {
     "mini": "",
     "text": "",

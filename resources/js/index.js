@@ -113,9 +113,10 @@ const Ted = {
 
   /** Очистить произвольный HTML так же, как редактор; { blocks } или { preset } — ещё и привести блоки к разрешённым (запрещённые → текст). */
   clean(html, { blocks, preset } = {}) {
-    const frag = sanitizeHTML(html);
+    const doc = document.implementation.createHTMLDocument('');   // очистка вне страницы: картинки не грузятся (30.11)
+    const frag = sanitizeHTML(html, doc);
     const set = resolveBlocks(preset || blocks);
-    return serializeBlocks(set ? restrictBlocks(frag, set, document) : frag);
+    return serializeBlocks(set ? restrictBlocks(frag, set, doc) : frag);
   },
 
   /** Уничтожить редактор по элементу, селектору или экземпляру (все три способа равнозначны). */

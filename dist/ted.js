@@ -1,4 +1,4 @@
-/*! Ted 1.3.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-29 20:08 */
+/*! Ted 1.3.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-30 07:44 */
 (function () {
 'use strict';
 
@@ -676,7 +676,7 @@ const DROP_WITH_CONTENT = [
 ];
 const ALLOWED_ATTRS = {
   "a": ["href", "target", "rel", "download", "data-ted-video"],
-  "img": ["src", "alt", "width", "height", "loading", "srcset", "sizes"],
+  "img": ["src", "alt", "width", "height", "loading", "decoding", "srcset", "sizes"],
   "source": ["src", "srcset", "type", "media", "sizes"],
   "video": ["src", "controls", "preload", "playsinline", "poster", "width", "height", "loop", "muted"],
   "audio": ["src", "controls", "preload", "loop", "muted", "title"],
@@ -2115,7 +2115,12 @@ class History {
   snapshot() {
     // обёртки правки (медиа) — без их панелей; служебные поля блоков (data-tedui-m: адрес, подпись) — тоже: их собирает интерфейс
     // заново, а восстановленные из снимка остались бы без обработчиков и лишний раз отличали бы снимки (22.11)
-    const root = this.root.querySelector(wrapSelector() + ', [data-tedui-m]') ? this.root.cloneNode(true) : this.root;
+    // копия — в отдельном пустом документе, а не в странице: картинки копии не грузятся и не попадают в загрузки (30.11)
+    let root = this.root;
+    if (root.querySelector(wrapSelector() + ', [data-tedui-m]')) {
+      if (!this.doc) this.doc = root.ownerDocument.implementation.createHTMLDocument('');
+      root = this.doc.importNode(root, true);
+    }
     if (root !== this.root) root.querySelectorAll('[data-tedui-media-panel], [data-tedui-m]').forEach(node => node.remove());
     return {
       html: root.innerHTML.replace(UI_ATTRS, ''),
@@ -3233,7 +3238,8 @@ function blockJsonTypes() { return [...Object.keys(BJ_RENDER), ...registeredBloc
  * Ted.fromBlocks собирает из описания тот же HTML; иначе (жирный в тексте, цвет, свои атрибуты) — { type: "html", html }
  * без потерь. Контейнеры (аккордеон, вкладки, колонки) описывают своё содержимое тем же списком blocks.
  */
-function htmlToBlocks(html, doc = document) {
+// разбор — в отдельном пустом документе: картинки статьи при выгрузке не грузятся (30.11)
+function htmlToBlocks(html, doc = document.implementation.createHTMLDocument('')) {
   const box = doc.createElement('div');
   box.innerHTML = String(html || '');
   const root = box.querySelector(':scope > .ted-content') || box;
@@ -3480,7 +3486,8 @@ function blocksMd(root) {
 }
 
 /** Сохранённый HTML texted → Markdown-документ. */
-function htmlToMarkdown(html, doc = document) {
+// разбор — в отдельном пустом документе: картинки статьи при выгрузке не грузятся (30.11)
+function htmlToMarkdown(html, doc = document.implementation.createHTMLDocument('')) {
   const box = doc.createElement('div');
   box.innerHTML = String(html || '');
   const root = box.querySelector(':scope > .ted-content') || box;
@@ -7752,12 +7759,15 @@ function makeMediaFigure(doc, kind, items = [], caption = '') {
     let node;
     if (kind === 'image' || kind === 'gallery') {
       node = doc.createElement('img');
+      // порядок атрибутов — как в сохранённом HTML (src первым). Статья разбирается в отдельном пустом документе
+      // (Editor.inertDoc, Ted.clean), там картинки не грузятся, так что порядок на загрузку не влияет (замер 30.11)
       node.src = url;
       node.alt = item.alt || '';
       // размеры из ответа сервера: место под фото резервируется до загрузки картинки, страница не «прыгает»
       const w = Number(item.width); const hh = Number(item.height);
       if (Number.isInteger(w) && Number.isInteger(hh) && w > 0 && hh > 0 && w <= 20000 && hh <= 20000) { node.setAttribute('width', String(w)); node.setAttribute('height', String(hh)); }
       node.loading = 'lazy';
+      node.decoding = 'async';   // декодирование не задерживает прокрутку и показ текста (30.11)
       if (kind === 'gallery') {
         const tile = doc.createElement('figure');
         tile.appendChild(node);
@@ -7864,8 +7874,8 @@ const MEDIA_TO_JSON = {
 };
 
 const MEDIA_JSON = {
-  image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
-  gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
+  image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy" decoding="async">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
+  gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy" decoding="async">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   video: (b) => `<figure class="ted-media ted-media--video"><a href="${bjUrl(b.url)}" data-ted-video="${bjUrl(b.embed || b.url)}">${bjEsc(b.name || 'Смотреть видео')}</a></figure>`,
   audio: (b) => `<figure class="ted-media ted-media--audio"><audio src="${bjUrl(b.url)}" controls preload="metadata"></audio>${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   file: (b) => `<figure class="ted-media ted-media--file">${(b.items || [b]).map((i) => `<a href="${bjUrl(i.url)}" download="">${bjEsc(i.name || 'Скачать файл')}</a>`).join('')}</figure>`,
@@ -7960,10 +7970,14 @@ class MediaBlocks {
     this.jobs = new Map();
     this.rendered = new WeakSet();   // блоки, у которых панель собрана именно здесь (копия блока приходит с мёртвой панелью и пересобирается)
     this.info = new WeakMap();   // что сделал сервер с файлом: «WebP · 1200×630 · 410 КБ (было 3,2 МБ)»
+    this.weigh = new WeakMap();   // фото, открытые заново: вес файла (HEAD-запрос) — только когда блок выбран, не на открытии статьи (30.11)
     const root = editor.editable;
     editor.listen(root, 'dragover', (event) => this.dragOver(event));
     editor.listen(root, 'dragleave', (event) => this.dragLeave(event));
     editor.listen(root, 'drop', (event) => this.drop(event));
+    // выбор фото щелчком или фокус в его подписи — дописать вес файла (курсор с клавиатуры — в sync)
+    editor.listen(root, 'click', (event) => this.weighAt(event.target));
+    editor.listen(root, 'focusin', (event) => this.weighAt(event.target));
     // ссылки в медиа в правке не открываются; кнопка «Смотреть на YouTube» — как превью: первый щелчок выбирает блок, второй открывает видео
     editor.listen(root, 'click', (e) => {
       const t = e.target;
@@ -8022,6 +8036,26 @@ class MediaBlocks {
     for (const block of editable.querySelectorAll(':scope > .ted-ui-media, .ted-ui-host > .ted-ui-media')) {
       if (!this.rendered.has(block)) this.render(block);
     }
+  }
+
+  /** Выбран блок фото (щелчок, курсор в подписи): дописать в строку под ним вес файла. */
+  sync() {
+    if (this.editor.mode !== 'edit') return;
+    const sel = document.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    const at = this.editor.fieldRange?.()?.startContainer || r.startContainer;
+    const node = at.nodeType === 1 && at === r.startContainer ? (at.childNodes[r.startOffset] || at) : at;
+    this.weighAt(node.nodeType === 1 ? node : node.parentElement);
+  }
+
+  weighAt(el) {
+    if (this.editor.mode !== 'edit') return;
+    const block = el && el.closest && el.closest('.ted-ui-media');
+    const run = block && this.weigh.get(block);
+    if (!run || !this.editor.editable.contains(block)) return;
+    this.weigh.delete(block);
+    run();
   }
 
   destroy() {
@@ -8222,7 +8256,11 @@ class MediaBlocks {
       if (info) {
         const line = h('div', { class: 'ted-ui-media__info', text: info });
         panel.appendChild(line);
-        if (!this.info.has(block) && kind === 'image') savedImageDetails(line, info, items[0], figure.querySelector(':scope > img'));
+        if (!this.info.has(block) && kind === 'image') {
+          const img = figure.querySelector(':scope > img');
+          savedImageDetails(line, info, items[0], img, false);   // размеры — из разметки или самой картинки, без запросов
+          this.weigh.set(block, () => savedImageDetails(line, info, items[0], img, true));
+        }
       }
     }
     if (!items.length && !pending.length && kind === 'video') panel.appendChild(this.linkField(block));
@@ -8707,7 +8745,7 @@ function uploadReport(assets) {
 
 /** Фото, открытое заново: к типу добавляются размеры (из разметки или из самой картинки) и вес (HEAD-запрос к своему серверу). */
 const savedSizes = new Map();
-async function savedImageDetails(line, type, item, img) {
+async function savedImageDetails(line, type, item, img, weigh = true) {
   const dims = item.width && item.height ? { w: item.width, h: item.height }
     : await new Promise((resolve) => {
       const read = () => resolve(img?.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null);
@@ -8717,6 +8755,7 @@ async function savedImageDetails(line, type, item, img) {
   try {
     const url = new URL(item.url, line.ownerDocument.baseURI);
     if (url.origin === line.ownerDocument.defaultView?.location.origin) {
+      if (!weigh && !savedSizes.has(url.href)) throw 0;   // вес не спрашиваем, пока блок не выбран; уже известный — показываем сразу
       if (!savedSizes.has(url.href)) savedSizes.set(url.href, fetch(url.href, { method: 'HEAD', credentials: 'same-origin' }).then((r) => (r.ok ? Number(r.headers.get('content-length')) || 0 : 0)).catch(() => 0));
       size = await savedSizes.get(url.href);
     }
@@ -12110,7 +12149,19 @@ function pickText(accept) {
   });
 }
 
-const fileName = (ed, ext) => `${(ed.options.fileName || 'statya').replace(/[^\w.-]+/g, '-')}.${ext}`;
+/**
+ * Имя файла выгрузки без расширения (30.11): из названия статьи (опция title) или fileName, кириллица остаётся —
+ * убираются только знаки, недопустимые в именах файлов (\ / : * ? " < > | и управляющие); до 100 знаков; пусто — «statya».
+ */
+function exportName(ed) {
+  const raw = String(ed.options.title || ed.options.fileName || '');
+  const name = raw.replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100).replace(/[. ]+$/, '');
+  return name || 'statya';
+}
+const fileName = (ed, ext) => `${exportName(ed)}.${ext}`;
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Название документа (опция title) — для печати, Word и Markdown; без него — как раньше. */
+const docTitle = (ed) => String(ed.options.title || '').trim();
 
 /** Статья в JSON: { format, version, blocks } — блоки как у Ted.fromBlocks. */
 function exportJson(ed) {
@@ -12118,9 +12169,10 @@ function exportJson(ed) {
   download(fileName(ed, 'json'), JSON.stringify(data, null, 2), 'application/json');
 }
 
-/** Статья в Markdown. */
+/** Статья в Markdown; с названием (title) — первой строкой «# Название». */
 function exportMarkdown(ed) {
-  download(fileName(ed, 'md'), htmlToMarkdown(ed.getInnerHTML()), 'text/markdown');
+  const title = docTitle(ed);
+  download(fileName(ed, 'md'), (title ? `# ${title.replace(/\s+/g, ' ')}\n\n` : '') + htmlToMarkdown(ed.getInnerHTML()), 'text/markdown');
 }
 
 /** JSON (массив блоков или { blocks }) или Markdown → HTML; ошибка — понятное сообщение. */
@@ -12196,7 +12248,10 @@ async function loadDocx() {
 async function exportWord(ed) {
   let htmlToDocx;
   try { ({ htmlToDocx } = await loadDocx()); } catch { ed.toast('Не удалось загрузить выгрузку в Word (файл ted.docx.js). Обновите страницу', { status: 'error' }); return; }
-  const { blob, missedImages } = await htmlToDocx(ed.getInnerHTML(), { title: ed.options.fileName || document.title || '' });
+  // с названием (title) документ начинается с заголовка 1 — как первая страница печати (30.11)
+  const title = docTitle(ed);
+  const html = (title ? `<h1>${escHtml(title)}</h1>` : '') + ed.getInnerHTML();
+  const { blob, missedImages } = await htmlToDocx(html, { title: title || ed.options.fileName || document.title || '' });
   download(fileName(ed, 'docx'), blob);
   if (missedImages) ed.toast(tf('Выгружено в Word. Картинок не удалось встроить: {n} — вместо них ссылки', { n: missedImages }), { timeout: 8000 });
 }
@@ -12325,7 +12380,7 @@ function printDoc(ed) {
   const doc = frame.contentDocument;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   doc.open();
-  doc.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><base href="${esc(document.baseURI)}"><title>${esc(ed.options.fileName || document.title || 'Статья')}</title>
+  doc.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><base href="${esc(document.baseURI)}"><title>${esc(docTitle(ed) || ed.options.fileName || document.title || 'Статья')}</title>
 ${css.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>
   @page { size: A4; margin: 18mm 16mm; }
@@ -12339,7 +12394,10 @@ ${css.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
   .ted-content details::details-content { block-size: auto !important; content-visibility: visible !important; }
   .ted-content :is(iframe, video, audio, button) { display: none !important; }
   .ted-content a { color: inherit; }
-</style></head><body><div class="ted-content">${ed.getInnerHTML()}</div></body></html>`);
+  /* название статьи (опция title, 30.11) — первым на странице, как заголовок статьи */
+  .ted-content > .ted-print-title { margin: 0 0 calc(var(--ted-gap) * var(--ted-u)); font-family: var(--ted-font-heading); font-weight: 700; font-size: calc(var(--ted-h2) * var(--ted-u)); line-height: 1.1; color: var(--ted-c-heading); break-after: avoid; page-break-after: avoid; }
+  .ted-content > .ted-print-title + :is(h2, h3, h4, h5, h6) { margin-top: calc(var(--ted-gap-h) * var(--ted-u)); }
+</style></head><body><div class="ted-content">${docTitle(ed) ? `<h1 class="ted-print-title">${esc(docTitle(ed))}</h1>` : ''}${ed.getInnerHTML()}</div></body></html>`);
   doc.close();
   for (const d of doc.querySelectorAll('details')) d.open = true;
   const done = () => setTimeout(() => frame.remove(), 500);
@@ -15019,6 +15077,7 @@ const DEFAULTS = {
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
   stats: true,            // писать в обёртку .ted-content data-words / data-chars / data-minutes / data-blocks (для SEO и «время чтения» на сайте)
+  title: '',              // название документа (30.11): первым заголовком в печати и PDF, Word и Markdown, имя файла выгрузки (кириллица остаётся); меняется на лету — editor.setTitle()
   dir: null,              // направление письма всей статьи: 'rtl' — справа налево (иврит, арабский); null — по тексту: блок с такими буквами сам получает dir="auto" (29.11). Интерфейс остаётся слева направо
   lang: null,             // язык интерфейса: 'ru' | 'en'; null — выбор пользователя («Ещё» → English / Русский) или русский (22.11)
   presence: true,         // один документ в нескольких вкладках: правит одна, остальные — просмотр с «Править здесь» (29.11); подтверждение перед сохранением поверх чужого (22.11)
@@ -15293,8 +15352,10 @@ class Editor {
     if (wrapDir && !this.options.dir && this.editable) this.setDir(wrapDir[1]);
     // undoable: замена записывается в историю — Ctrl+Z и «Отменить» в уведомлении вернут прежний текст (сброс демо, 1.0.4)
     if (undoable) this.history.commit();
-    const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '')));
-    this.editable.replaceChildren(frag);
+    // разбор и очистка — в отдельном пустом документе (как getInnerHTML): картинки статьи создаются сразу с loading="lazy" (30.11)
+    const work = this.inertDoc();
+    const frag = this.restrict(withoutTokens(() => sanitizeHTML(html || '', work)), work);
+    this.editable.replaceChildren(document.importNode(frag, true));
     if (!this.editable.firstChild) {
       if (this.options.startWithHeading) this.editable.appendChild(emptyBlock(document, 'h2'));
       this.editable.appendChild(emptyBlock(document, 'p'));
@@ -15330,12 +15391,17 @@ class Editor {
   /** Привести блоки фрагмента к разрешённым (опция blocks): запрещённые становятся обычным текстом. */
   restrict(frag, doc = document) { return this.allowedBlocks ? restrictBlocks(frag, this.allowedBlocks, doc) : frag; }
 
+  /** Отдельный пустой документ для разбора и копий: его картинки не грузятся, а правки не трогают страницу. */
+  inertDoc() {
+    if (!this.workDoc) this.workDoc = document.implementation.createHTMLDocument('');
+    return this.workDoc;
+  }
+
   /** Чистый HTML блоков без обёртки. */
   getInnerHTML() {
     // копия правки — в отдельном рабочем документе: в Safari каждое изменение документа пересчитывает все «живые» диапазоны
     // подсветки кода (тысячи у длинного кода), и сборка HTML кода на 2000 строк шла 17 с (проверка 22.11)
-    if (!this.workDoc) this.workDoc = document.implementation.createHTMLDocument('');
-    const doc = this.workDoc;
+    const doc = this.inertDoc();
     const clone = doc.importNode(this.editable, true);
     clone.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
     // ячейка, в которой правится формула: сохраняется результат, а не текст формулы
@@ -15344,6 +15410,11 @@ class Editor {
       for (const a of Array.from(el.attributes)) if (a.name.startsWith('data-tedui-')) el.removeAttribute(a.name);
     }
     return serializeBlocks(this.restrict(sanitizeNodes(clone.childNodes, doc), doc));
+  }
+
+  /** Название документа (30.11): для печати и PDF, Word, Markdown и имени файла выгрузки; статью переименовали — без пересоздания редактора. */
+  setTitle(title) {
+    this.options.title = String(title ?? '').trim();
   }
 
   /** Итоговый HTML для сохранения. */
@@ -16726,9 +16797,9 @@ class Editor {
   /** Вставленным ссылкам без явного target ставим «в новой вкладке» (опция linkBlank). */
   blankLinks(html) {
     if (!this.options.linkBlank || !html) return html;
-    const box = document.createElement('div');
+    const box = document.createElement('template');   // инертный разбор: картинки вставки здесь не грузятся (30.11)
     box.innerHTML = html;
-    for (const a of box.querySelectorAll('a[href]')) {
+    for (const a of box.content.querySelectorAll('a[href]')) {
       if (a.hasAttribute('target')) continue;
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener');
@@ -18015,6 +18086,9 @@ class Editor {
   }
 
   onPaste(e) {
+    // вставка в поле внутри блока (ссылка на видео или картинку, подпись, поля товара) — обычной вставкой браузера в это поле;
+    // раньше редактор забирал её себе и клал текст рядом с полем, а поле оставалось пустым (Team, 30.11)
+    if (this.fromField(e)) return;
     const cd = e.clipboardData;
     if (!cd) return;
     e.preventDefault();
@@ -18270,9 +18344,10 @@ const Ted = {
 
   /** Очистить произвольный HTML так же, как редактор; { blocks } или { preset } — ещё и привести блоки к разрешённым (запрещённые → текст). */
   clean(html, { blocks, preset } = {}) {
-    const frag = sanitizeHTML(html);
+    const doc = document.implementation.createHTMLDocument('');   // очистка вне страницы: картинки не грузятся (30.11)
+    const frag = sanitizeHTML(html, doc);
     const set = resolveBlocks(preset || blocks);
-    return serializeBlocks(set ? restrictBlocks(frag, set, document) : frag);
+    return serializeBlocks(set ? restrictBlocks(frag, set, doc) : frag);
   },
 
   /** Уничтожить редактор по элементу, селектору или экземпляру (все три способа равнозначны). */

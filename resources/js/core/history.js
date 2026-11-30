@@ -23,7 +23,12 @@ export class History {
   snapshot() {
     // обёртки правки (медиа) — без их панелей; служебные поля блоков (data-tedui-m: адрес, подпись) — тоже: их собирает интерфейс
     // заново, а восстановленные из снимка остались бы без обработчиков и лишний раз отличали бы снимки (22.11)
-    const root = this.root.querySelector(wrapSelector() + ', [data-tedui-m]') ? this.root.cloneNode(true) : this.root;
+    // копия — в отдельном пустом документе, а не в странице: картинки копии не грузятся и не попадают в загрузки (30.11)
+    let root = this.root;
+    if (root.querySelector(wrapSelector() + ', [data-tedui-m]')) {
+      if (!this.doc) this.doc = root.ownerDocument.implementation.createHTMLDocument('');
+      root = this.doc.importNode(root, true);
+    }
     if (root !== this.root) root.querySelectorAll('[data-tedui-media-panel], [data-tedui-m]').forEach(node => node.remove());
     return {
       html: root.innerHTML.replace(UI_ATTRS, ''),
