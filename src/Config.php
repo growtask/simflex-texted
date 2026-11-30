@@ -237,6 +237,18 @@ final class Config
         return $allowed === null ? $clean : Sanitizer::clean(Presets::restrict($clean, $allowed), [], $this->getIframeHosts(), $sizes);
     }
 
+    /**
+     * Статья из описания JSON (агенты, скрипты): список блоков → HTML, как Ted.fromBlocks в браузере, и та же очистка,
+     * что clean(): набор поля (блоки вне набора — текстом), сайты iFrame, размеры картинок. Неизвестные виды — в $skipped.
+     * Блок «markdown» — Markdown → блоки; адреса картинок — уже загруженных файлов, сборка ничего не скачивает.
+     * @param mixed $list список блоков ([{ "type": "h2", "text": "…" }, …]) — json_decode(…, true)
+     * @param list<mixed> $skipped
+     */
+    public function fromJson(mixed $list, ?string $preset = null, array &$skipped = []): string
+    {
+        return $this->clean(Blocks::fromJson($list, $skipped), $preset);
+    }
+
     /** @var array<string, array{0: int, 1: int}|null> размеры уже прочитанных файлов (на время запроса) */
     private array $imageSizes = [];
 

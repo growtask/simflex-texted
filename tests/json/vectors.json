@@ -1,0 +1,1148 @@
+[
+ {
+  "name": "абзацы: фон, выравнивание, переносы, спецсимволы",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Строка 1\nСтрока 2\r\nСтрока 3"
+   },
+   {
+    "type": "p",
+    "text": "<b>не тег</b> & \"кавычки\" 'апостроф'",
+    "bg": "gray",
+    "align": "center"
+   },
+   {
+    "type": "p",
+    "text": "",
+    "bg": "red",
+    "align": "left"
+   },
+   {
+    "type": "p"
+   },
+   {
+    "type": "p",
+    "text": 42,
+    "bg": "color2",
+    "align": "right"
+   },
+   {
+    "type": "p",
+    "text": true
+   },
+   {
+    "type": "p",
+    "text": 1.5
+   },
+   {
+    "type": "p",
+    "text": [
+     "a",
+     "b",
+     null,
+     3
+    ]
+   },
+   {
+    "type": "p",
+    "text": {
+     "x": 1
+    }
+   }
+  ],
+  "html": "<p>Строка 1<br>Строка 2<br>Строка 3</p><p class=\"ted-bg-gray ted-align-center\">&lt;b&gt;не тег&lt;/b&gt; &amp; &quot;кавычки&quot; 'апостроф'</p><p></p><p></p><p class=\"ted-bg-color2 ted-align-right\">42</p><p>true</p><p>1.5</p><p>a,b,,3</p><p>[object Object]</p>",
+  "skipped": []
+ },
+ {
+  "name": "заголовки: якорь, фон, плохой якорь, псевдонимы",
+  "blocks": [
+   {
+    "type": "h2",
+    "text": "Раздел",
+    "anchor": "plan",
+    "bg": "color1"
+   },
+   {
+    "type": "h3",
+    "text": "Плохой якорь",
+    "anchor": "не латиница"
+   },
+   {
+    "type": "h4",
+    "text": "Якорь-число",
+    "anchor": 12
+   },
+   {
+    "type": "h5",
+    "text": "Длинный якорь",
+    "anchor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   {
+    "type": "h6",
+    "text": "Шестой\nуровень",
+    "align": "center"
+   }
+  ],
+  "html": "<h2 id=\"plan\" class=\"ted-bg-color1\">Раздел</h2><h3>Плохой якорь</h3><h4 id=\"12\">Якорь-число</h4><h5>Длинный якорь</h5><h6 class=\"ted-align-center\">Шестой<br>уровень</h6>",
+  "skipped": []
+ },
+ {
+  "name": "списки, чек-лист, факты, шаги, плюсы и минусы",
+  "blocks": [
+   {
+    "type": "ul",
+    "items": [
+     "один",
+     "два\nстроки",
+     3,
+     null
+    ]
+   },
+   {
+    "type": "ol",
+    "items": []
+   },
+   {
+    "type": "ol"
+   },
+   {
+    "type": "checklist",
+    "items": [
+     "задача",
+     {
+      "text": "сделано",
+      "checked": true
+     },
+     {
+      "text": "нет",
+      "checked": 0
+     },
+     5
+    ]
+   },
+   {
+    "type": "facts",
+    "items": [
+     {
+      "value": "120+",
+      "label": "клиентов\nпо стране"
+     },
+     {
+      "value": 24
+     },
+     "строка"
+    ]
+   },
+   {
+    "type": "steps",
+    "items": [
+     {
+      "title": "Скачайте",
+      "text": "Файл"
+     },
+     {
+      "title": "Установите"
+     }
+    ]
+   },
+   {
+    "type": "proscons",
+    "pros": {
+     "items": [
+      "Быстро",
+      "Дёшево"
+     ]
+    },
+    "cons": {
+     "title": "Но",
+     "items": []
+    }
+   },
+   {
+    "type": "proscons"
+   }
+  ],
+  "html": "<ul><li>один</li><li>два<br>строки</li><li>3</li><li></li></ul><ol></ol><ol></ol><ul class=\"ted-checklist\"><li>задача</li><li class=\"ted-checked\">сделано</li><li>нет</li><li></li></ul><ul class=\"ted-facts\"><li><strong>120+</strong><br>клиентов<br>по стране</li><li><strong>24</strong><br></li><li><strong></strong><br></li></ul><ol class=\"ted-steps\"><li><strong>Скачайте</strong><br>Файл</li><li><strong>Установите</strong><br></li></ol><ul class=\"ted-proscons\"><li class=\"ted-pros\"><strong>Плюсы</strong><ul><li>Быстро</li><li>Дёшево</li></ul></li><li class=\"ted-cons\"><strong>Но</strong><ul></ul></li></ul><ul class=\"ted-proscons\"><li class=\"ted-pros\"><strong>Плюсы</strong><ul></ul></li><li class=\"ted-cons\"><strong>Минусы</strong><ul></ul></li></ul>",
+  "skipped": []
+ },
+ {
+  "name": "цитата, выноска, код, линия",
+  "blocks": [
+   {
+    "type": "quote",
+    "text": "Цитата\nв две строки",
+    "author": {
+     "name": "Имя",
+     "role": "Роль"
+    }
+   },
+   {
+    "type": "quote",
+    "text": "Без роли",
+    "author": {
+     "name": "Имя"
+    }
+   },
+   {
+    "type": "quote",
+    "text": "Без автора",
+    "author": "строка"
+   },
+   {
+    "type": "blockquote",
+    "text": "Другое имя блока"
+   },
+   {
+    "type": "callout",
+    "title": "Важно",
+    "text": "Текст\nвыноски"
+   },
+   {
+    "type": "callout"
+   },
+   {
+    "type": "code",
+    "lang": "php",
+    "code": "<?php echo \"&amp;\";\n  $a = 1;"
+   },
+   {
+    "type": "pre",
+    "code": "без языка"
+   },
+   {
+    "type": "code",
+    "lang": "<script>",
+    "code": ""
+   },
+   {
+    "type": "hr"
+   }
+  ],
+  "html": "<blockquote><p>Цитата<br>в две строки</p><p class=\"ted-author\"><strong>Имя</strong><br>Роль</p></blockquote><blockquote><p>Без роли</p><p class=\"ted-author\"><strong>Имя</strong></p></blockquote><blockquote><p>Без автора</p></blockquote><blockquote><p>Другое имя блока</p></blockquote><blockquote class=\"ted-callout\"><p><strong>Важно</strong></p><p>Текст<br>выноски</p></blockquote><blockquote class=\"ted-callout\"><p><strong></strong></p><p></p></blockquote><pre data-lang=\"php\"><code>&lt;?php echo &quot;&amp;amp;&quot;;\n  $a = 1;</code></pre><pre><code>без языка</code></pre><pre data-lang=\"&lt;script&gt;\"><code></code></pre><hr>",
+  "skipped": []
+ },
+ {
+  "name": "таблица: шапка, без шапки, формулы, разная длина строк, подпись",
+  "blocks": [
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Тариф",
+      "Цена",
+      "Кол-во"
+     ],
+     [
+      "Базовый",
+      "990 ₽"
+     ],
+     [
+      "Итого",
+      {
+       "text": "990",
+       "formula": "=B2"
+      },
+      {
+       "text": "",
+       "formula": "не формула"
+      }
+     ]
+    ],
+    "caption": "Цены"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "a",
+      "b"
+     ],
+     [
+      "c\nd",
+      null
+     ]
+    ],
+    "head": false,
+    "plain": true
+   },
+   {
+    "type": "table",
+    "rows": []
+   },
+   {
+    "type": "table"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "x"
+     ],
+     "не строка",
+     {
+      "a": 1
+     }
+    ],
+    "head": 0
+   }
+  ],
+  "html": "<figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"3\"><thead><tr><th>Тариф</th><th>Цена</th><th>Кол-во</th></tr></thead><tbody><tr><td>Базовый</td><td>990 ₽</td><td></td></tr><tr><td>Итого</td><td data-formula=\"=B2\">990</td><td></td></tr></tbody></table></div><figcaption>Цены</figcaption></figure><figure class=\"ted-table ted-table--plain\"><div class=\"ted-table__wrap\"><table data-cols=\"2\"><tbody><tr><td>a</td><td>b</td></tr><tr><td>c<br>d</td><td></td></tr></tbody></table></div></figure><figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"1\"><tbody></tbody></table></div></figure><figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"1\"><tbody></tbody></table></div></figure><figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"1\"><thead><tr><th>x</th></tr></thead><tbody></tbody></table></div></figure>",
+  "skipped": []
+ },
+ {
+  "name": "аккордеон, вкладки, колонки: вложенные блоки и текст",
+  "blocks": [
+   {
+    "type": "accordion",
+    "items": [
+     {
+      "question": "Вопрос?",
+      "text": "Ответ",
+      "open": true
+     },
+     {
+      "question": "Второй",
+      "blocks": [
+       {
+        "type": "h3",
+        "text": "Заголовок"
+       },
+       {
+        "type": "ul",
+        "items": [
+         "пункт"
+        ]
+       },
+       {
+        "type": "неизвестный"
+       }
+      ]
+     },
+     {
+      "question": "Пустой"
+     }
+    ]
+   },
+   {
+    "type": "tabs",
+    "items": [
+     {
+      "title": "Первая",
+      "text": "Текст"
+     },
+     {
+      "title": "Вторая",
+      "blocks": [
+       {
+        "type": "table",
+        "rows": [
+         [
+          "a"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "columns",
+    "columns": [
+     {
+      "text": "Одна колонка"
+     }
+    ]
+   },
+   {
+    "type": "columns",
+    "columns": [
+     {
+      "text": "1"
+     },
+     {
+      "text": "2"
+     },
+     {
+      "text": "3"
+     },
+     {
+      "text": "4"
+     },
+     {
+      "text": "5"
+     }
+    ]
+   },
+   {
+    "type": "columns"
+   },
+   {
+    "type": "columns",
+    "columns": [
+     {
+      "blocks": [
+       {
+        "type": "accordion",
+        "items": [
+         {
+          "question": "В колонке",
+          "text": "ответ"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "blocks": [
+       {
+        "type": "markdown",
+        "text": "**жирный** в колонке"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-accordion\"><details class=\"ted-accordion__item\" open><summary class=\"ted-accordion__q\">Вопрос?</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>Ответ</p></div></div></details><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Второй</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><h3>Заголовок</h3><ul><li>пункт</li></ul></div></div></details><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Пустой</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"></div></div></details></div><div class=\"ted-tabs\"><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Первая</p><div class=\"ted-tabs__body\"><p>Текст</p></div></div><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Вторая</p><div class=\"ted-tabs__body\"><figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"1\"><thead><tr><th>a</th></tr></thead><tbody></tbody></table></div></figure></div></div></div><div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><p>Одна колонка</p></div><div class=\"ted-columns__col\"></div></div><div class=\"ted-columns ted-columns--4\"><div class=\"ted-columns__col\"><p>1</p></div><div class=\"ted-columns__col\"><p>2</p></div><div class=\"ted-columns__col\"><p>3</p></div><div class=\"ted-columns__col\"><p>4</p></div></div><div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"></div><div class=\"ted-columns__col\"></div></div><div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><div class=\"ted-accordion\"><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">В колонке</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>ответ</p></div></div></details></div></div><div class=\"ted-columns__col\"><p><strong>жирный</strong> в колонке</p></div></div>",
+  "skipped": []
+ },
+ {
+  "name": "медиа: фото, галерея, видео, аудио, файлы",
+  "blocks": [
+   {
+    "type": "image",
+    "url": "/uf/images/a.webp",
+    "alt": "Описание \"в кавычках\"",
+    "caption": "Подпись"
+   },
+   {
+    "type": "image",
+    "url": "javascript:alert(1)"
+   },
+   {
+    "type": "gallery",
+    "items": [
+     {
+      "url": "/uf/images/a.webp",
+      "alt": "А",
+      "caption": "Первая"
+     },
+     {
+      "url": "/uf/images/b.webp"
+     }
+    ],
+    "caption": "Галерея"
+   },
+   {
+    "type": "video",
+    "url": "https://youtu.be/dQw4w9WgXcQ",
+    "embed": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    "name": "Смотреть"
+   },
+   {
+    "type": "video",
+    "url": "/uf/video/a.mp4"
+   },
+   {
+    "type": "audio",
+    "url": "/uf/audio/a.mp3",
+    "caption": "Запись"
+   },
+   {
+    "type": "file",
+    "url": "/uf/files/a.pdf",
+    "name": "Договор.pdf"
+   },
+   {
+    "type": "file",
+    "items": [
+     {
+      "url": "/uf/files/a.pdf"
+     },
+     {
+      "url": "/uf/files/b.docx",
+      "name": "Б"
+     }
+    ]
+   }
+  ],
+  "html": "<figure class=\"ted-media ted-media--image\"><img src=\"/uf/images/a.webp\" alt=\"Описание &quot;в кавычках&quot;\" loading=\"lazy\" decoding=\"async\"><figcaption>Подпись</figcaption></figure><figure class=\"ted-media ted-media--image\"><img src=\"javascript:alert(1)\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure><figure class=\"ted-media ted-media--gallery\"><figure><img src=\"/uf/images/a.webp\" alt=\"А\" loading=\"lazy\" decoding=\"async\"><figcaption>Первая</figcaption></figure><figure><img src=\"/uf/images/b.webp\" alt=\"\" loading=\"lazy\" decoding=\"async\"></figure><figcaption>Галерея</figcaption></figure><figure class=\"ted-media ted-media--video\"><a href=\"https://youtu.be/dQw4w9WgXcQ\" data-ted-video=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\">Смотреть</a></figure><figure class=\"ted-media ted-media--video\"><a href=\"/uf/video/a.mp4\" data-ted-video=\"/uf/video/a.mp4\">Смотреть видео</a></figure><figure class=\"ted-media ted-media--audio\"><audio src=\"/uf/audio/a.mp3\" controls preload=\"metadata\"></audio><figcaption>Запись</figcaption></figure><figure class=\"ted-media ted-media--file\"><a href=\"/uf/files/a.pdf\" download=\"\">Договор.pdf</a></figure><figure class=\"ted-media ted-media--file\"><a href=\"/uf/files/a.pdf\" download=\"\">Скачать файл</a><a href=\"/uf/files/b.docx\" download=\"\">Б</a></figure>",
+  "skipped": []
+ },
+ {
+  "name": "кнопка и баннер",
+  "blocks": [
+   {
+    "type": "button",
+    "buttons": [
+     {
+      "text": "Каталог",
+      "url": "/catalog"
+     },
+     {
+      "text": "Позвонить",
+      "url": "tel:+79990000000",
+      "newTab": true
+     },
+     {
+      "text": "Третья",
+      "url": "/x"
+     }
+    ],
+    "align": "center"
+   },
+   {
+    "type": "button",
+    "text": "  Одна кнопка  ",
+    "url": " https://example.com/ ",
+    "newTab": 1,
+    "align": "left"
+   },
+   {
+    "type": "button",
+    "buttons": [
+     {
+      "text": "Плохая ссылка",
+      "url": "javascript:alert(1)"
+     },
+     {
+      "text": "",
+      "url": "/empty"
+     }
+    ]
+   },
+   {
+    "type": "button",
+    "buttons": [
+     {
+      "url": "/без-текста"
+     }
+    ]
+   },
+   {
+    "type": "button",
+    "banner": {
+     "title": "Скидка 10%",
+     "text": "До конца месяца"
+    },
+    "buttons": [
+     {
+      "text": "Купить",
+      "url": "/sale"
+     },
+     {
+      "text": "Вторая",
+      "url": "/no"
+     }
+    ]
+   },
+   {
+    "type": "button",
+    "banner": {
+     "title": " "
+    }
+   },
+   {
+    "type": "button",
+    "banner": true,
+    "buttons": [
+     {
+      "text": "Только кнопка"
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-button ted-align-center\"><a class=\"ted-button__btn\" href=\"/catalog\">Каталог</a><a class=\"ted-button__btn ted-button__btn--secondary\" href=\"tel:+79990000000\" target=\"_blank\" rel=\"noopener\">Позвонить</a></div><div class=\"ted-button\"><a class=\"ted-button__btn\" href=\"https://example.com/\" target=\"_blank\" rel=\"noopener\">Одна кнопка</a></div><div class=\"ted-button\"><a class=\"ted-button__btn\">Плохая ссылка</a></div><div class=\"ted-button ted-button--banner\"><div class=\"ted-button__text\"><p class=\"ted-button__title\">Скидка 10%</p><p class=\"ted-button__desc\">До конца месяца</p></div><a class=\"ted-button__btn\" href=\"/sale\">Купить</a></div><div class=\"ted-button ted-button--banner\"><div class=\"ted-button__text\"></div><a class=\"ted-button__btn\">Только кнопка</a></div>",
+  "skipped": []
+ },
+ {
+  "name": "карточка ссылки: полная, компактная, соцсеть, русский домен, плохие поля",
+  "blocks": [
+   {
+    "type": "embed",
+    "url": "https://www.example.com/article",
+    "title": "  Заголовок   статьи ",
+    "text": "Описание\nв две строки",
+    "image": "https://example.com/cover.jpg",
+    "date": "30.11.2026",
+    "views": "1.2K",
+    "likes": "12 300",
+    "button": "Читать"
+   },
+   {
+    "type": "embed",
+    "url": "https://t.me/channel/123",
+    "title": "Канал Гротеска",
+    "compact": true
+   },
+   {
+    "type": "embed",
+    "url": "https://сайт.рф/статья",
+    "description": "Только описание"
+   },
+   {
+    "type": "embed",
+    "url": "/blog/post",
+    "site": "Блог",
+    "author": "Не возьмётся",
+    "id": "post-1 <x>",
+    "avatar": "/uf/images/av.webp"
+   },
+   {
+    "type": "embed",
+    "url": "javascript:alert(1)",
+    "title": "Не будет"
+   },
+   {
+    "type": "embed",
+    "url": "https://example.com/",
+    "views": "много",
+    "image": "data:image/png;base64,AAA",
+    "title": "😀😀😀 эмодзи в начале"
+   },
+   {
+    "type": "embed",
+    "url": "https://vk.com/wall-1_2",
+    "title": "",
+    "sub": "Своя подпись"
+   }
+  ],
+  "html": "<div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">EC</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Заголовок статьи</span><span class=\"ted-embed__sub\">example.com · 30.11.2026</span></span></div><p class=\"ted-embed__text\">Описание в две строки</p><img class=\"ted-embed__img\" src=\"https://example.com/cover.jpg\" alt=\"\" loading=\"lazy\"><div class=\"ted-embed__foot\"><span class=\"ted-embed__pill ted-embed__pill--views\">1.2K</span><span class=\"ted-embed__pill ted-embed__pill--likes\">12 300</span><a class=\"ted-embed__open\" href=\"https://www.example.com/article\" target=\"_blank\" rel=\"noopener\">Читать</a></div></div><div class=\"ted-embed ted-embed--compact\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">КГ</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Канал Гротеска</span><span class=\"ted-embed__sub\">t.me</span></span><a class=\"ted-embed__open\" href=\"https://t.me/channel/123\" target=\"_blank\" rel=\"noopener\">Открыть</a></div></div><div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">X8</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">xn--80aswg.xn--p1ai</span><span class=\"ted-embed__sub\">xn--80aswg.xn--p1ai</span></span></div><p class=\"ted-embed__text\">Только описание</p><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"https://сайт.рф/статья\" target=\"_blank\" rel=\"noopener\">Открыть</a></div></div><div class=\"ted-embed\" data-ted-article=\"post-1x\"><div class=\"ted-embed__head\"><img class=\"ted-embed__avatar\" src=\"/uf/images/av.webp\" alt=\"\"><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Блог</span><span class=\"ted-embed__sub\">Блог</span></span></div><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"/blog/post\">Открыть</a></div></div><div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">EC</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">😀😀😀 эмодзи в начале</span><span class=\"ted-embed__sub\">example.com</span></span></div><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"https://example.com/\" target=\"_blank\" rel=\"noopener\">Открыть</a></div></div><div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">VC</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">vk.com</span><span class=\"ted-embed__sub\">Своя подпись</span></span></div><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"https://vk.com/wall-1_2\" target=\"_blank\" rel=\"noopener\">Открыть</a></div></div>",
+  "skipped": []
+ },
+ {
+  "name": "товар: цены числом и строкой, старая цена, каталог",
+  "blocks": [
+   {
+    "type": "product",
+    "name": "Наушники",
+    "price": 12900,
+    "oldPrice": 16900,
+    "url": "/catalog/headphones",
+    "image": "https://example.com/p.jpg"
+   },
+   {
+    "type": "product",
+    "name": "Дешёвый",
+    "price": 1234.5,
+    "oldPrice": 999
+   },
+   {
+    "type": "product",
+    "title": "Строкой",
+    "price": "1 990",
+    "old": "2 490 ₽",
+    "url": "https://shop.example.com/x"
+   },
+   {
+    "type": "product",
+    "name": "Валюта",
+    "price": "$19.99"
+   },
+   {
+    "type": "product",
+    "name": "Плохая цена",
+    "price": "дорого"
+   },
+   {
+    "type": "product",
+    "id": "SKU-42 x",
+    "name": "Из каталога",
+    "price": 100000.129,
+    "url": "/p/42"
+   },
+   {
+    "type": "product",
+    "name": "",
+    "price": ""
+   },
+   {
+    "type": "product",
+    "name": "Цена нулём",
+    "price": 0
+   }
+  ],
+  "html": "<div class=\"ted-product\"><img class=\"ted-product__img\" src=\"https://example.com/p.jpg\" alt=\"\"><div class=\"ted-product__text\"><p class=\"ted-product__name\">Наушники</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">12 900 ₽</span><s class=\"ted-product__old\">16 900 ₽</s></p></div><a class=\"ted-product__btn\" href=\"/catalog/headphones\">Перейти</a></div><div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Дешёвый</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">1 234,5 ₽</span></p></div><a class=\"ted-product__btn\">Перейти</a></div><div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Строкой</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">1 990 ₽</span><s class=\"ted-product__old\">2 490 ₽</s></p></div><a class=\"ted-product__btn\" href=\"https://shop.example.com/x\" target=\"_blank\" rel=\"noopener\">Перейти</a></div><div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Валюта</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">$19.99</span></p></div><a class=\"ted-product__btn\">Перейти</a></div><div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Плохая цена</p><p class=\"ted-product__price\"><span class=\"ted-product__now\"></span></p></div><a class=\"ted-product__btn\">Перейти</a></div><div class=\"ted-product\" data-ted-product=\"SKU-42x\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Из каталога</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">100 000,13 ₽</span></p></div><a class=\"ted-product__btn\" href=\"/p/42\" data-ted-cart=\"SKU-42x\">В корзину</a></div><div class=\"ted-product\"><span class=\"ted-product__img\"></span><div class=\"ted-product__text\"><p class=\"ted-product__name\">Цена нулём</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">0 ₽</span></p></div><a class=\"ted-product__btn\">Перейти</a></div>",
+  "skipped": []
+ },
+ {
+  "name": "iFrame: пропорция, высота, плохие адреса",
+  "blocks": [
+   {
+    "type": "iframe",
+    "url": "https://example.com/widget",
+    "ratio": "4:3",
+    "caption": "Виджет"
+   },
+   {
+    "type": "iframe",
+    "url": "https://example.com/form",
+    "height": "600px"
+   },
+   {
+    "type": "iframe",
+    "url": "https://example.com/tall",
+    "height": 99999
+   },
+   {
+    "type": "iframe",
+    "url": "https://example.com/low",
+    "height": 10,
+    "ratio": "5:4"
+   },
+   {
+    "type": "iframe",
+    "url": "http://example.com/"
+   },
+   {
+    "type": "iframe",
+    "url": "https://user:pass@example.com/"
+   },
+   {
+    "type": "iframe",
+    "url": "https://example.com:8443/"
+   },
+   {
+    "type": "iframe",
+    "url": "https://example.com/a b"
+   }
+  ],
+  "html": "<figure class=\"ted-iframe\" data-ratio=\"4:3\"><iframe src=\"https://example.com/widget\" title=\"Виджет\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe><figcaption>Виджет</figcaption></figure><figure class=\"ted-iframe\"><iframe src=\"https://example.com/form\" height=\"600\" title=\"Встроенная страница\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></figure><figure class=\"ted-iframe\"><iframe src=\"https://example.com/tall\" height=\"2000\" title=\"Встроенная страница\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></figure><figure class=\"ted-iframe\"><iframe src=\"https://example.com/low\" height=\"120\" title=\"Встроенная страница\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></figure>",
+  "skipped": []
+ },
+ {
+  "name": "содержание: якоря, фон, заголовок",
+  "blocks": [
+   {
+    "type": "toc",
+    "title": "Оглавление",
+    "items": [
+     {
+      "text": "Глава",
+      "anchor": "glava"
+     },
+     {
+      "text": "Плохая",
+      "anchor": "плохая"
+     },
+     {
+      "text": "Без якоря"
+     },
+     null
+    ],
+    "bg": "gray"
+   },
+   {
+    "type": "toc"
+   },
+   {
+    "type": "toc",
+    "title": ""
+   }
+  ],
+  "html": "<nav class=\"ted-toc ted-bg-gray\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Оглавление</p><ul class=\"ted-toc__list\"><li><a href=\"#glava\">Глава</a></li></ul></div></nav><nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"></ul></div></nav><nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\"></p><ul class=\"ted-toc__list\"></ul></div></nav>",
+  "skipped": []
+ },
+ {
+  "name": "html, markdown, неизвестные и испорченные описания",
+  "blocks": [
+   {
+    "type": "html",
+    "html": "<p>Как <strong>есть</strong></p>"
+   },
+   {
+    "type": "html"
+   },
+   {
+    "type": "неизвестный",
+    "text": "x"
+   },
+   {
+    "type": "background",
+    "text": "блок без сборки из JSON"
+   },
+   {
+    "text": "без вида"
+   },
+   null,
+   "строка",
+   {
+    "type": 5
+   },
+   {
+    "type": "markdown",
+    "text": "## Подзаголовок\n\nТекст"
+   }
+  ],
+  "html": "<p>Как <strong>есть</strong></p><h3>Подзаголовок</h3>\n<p>Текст</p>",
+  "skipped": [
+   "неизвестный",
+   "background",
+   null,
+   null,
+   null,
+   5
+  ]
+ },
+ {
+  "name": "markdown: весь документ",
+  "blocks": [
+   {
+    "type": "markdown",
+    "text": "# Заголовок\n\nАбзац **жирный**, __тоже__, *курсив*, _курсив_, слово_с_подчёркиванием, ~~зачёркнутый~~, `код <b>`, [ссылка](https://example.com \"title\"), ![картинка](/uf/images/a.webp), <https://example.com/auto>.\nВторая строка абзаца  \nс переносом\\\nи ещё.\n\nЭкранирование: \\*не курсив\\*, \\<тег\\>, 2 \\+ 2.\n\n## Списки\n\n- один\n- два\n  - вложенный\n  - ещё\n    1. глубже\n- три\n  продолжение пункта\n\n1. первый\n2) второй\n\n* [ ] задача\n* [x] сделано\n\n- [ ] смешанный\n- обычный\n\n---\n\nТекст\n---\n\n***\n\n> Цитата\n> в две строки\n>\n> - и список\n\n> [!WARNING]\n> Без своего заголовка\n\n> [!tip] Свой заголовок\n> текст *выноски*\n\n```JS\nconst a = 1 < 2;\n\tотступ табом\n```\n\n~~~\nбез языка\n~~~\n\n| Имя | Цена |\n|:---|---:|\n| Коврик | 990 |\n| Одна ячейка |\n| a | b | лишняя |\n\n###### Шестой уровень #####\n\n####### семь решёток — абзац\n\nПоследний абзац\n"
+   },
+   {
+    "type": "markdown",
+    "text": "```\nнезакрытый код\nдо конца"
+   },
+   {
+    "type": "markdown",
+    "text": ""
+   },
+   {
+    "type": "markdown"
+   },
+   {
+    "type": "markdown",
+    "text": "Неразрывный пробел,  два подряд и тире — «кавычки» _русский курсив_ и *ещё*\r\nWindows-перенос"
+   }
+  ],
+  "html": "<h2>Заголовок</h2>\n<p>Абзац <strong>жирный</strong>, <strong>тоже</strong>, <em>курсив</em>, <em>курсив</em>, слово<em>с</em>подчёркиванием, <s>зачёркнутый</s>, <code>код &lt;b&gt;</code>, <a href=\"https://example.com\">ссылка</a>, <img src=\"/uf/images/a.webp\" alt=\"картинка\">, <a href=\"https://example.com/auto\">https://example.com/auto</a>. Вторая строка абзаца<br>с переносом<br>и ещё.</p>\n<p>Экранирование: *не курсив*, &lt;тег&gt;, 2 + 2.</p>\n<h3>Списки</h3>\n<ul><li>один</li><li>два<ul><li>вложенный</li><li>ещё<ol><li>глубже</li></ol></li></ul></li><li>три продолжение пункта</li></ul>\n<ol><li>первый</li><li>второй</li></ol>\n<ul class=\"ted-checklist\"><li>задача</li><li class=\"ted-checked\">сделано</li></ul>\n<ul><li>смешанный</li><li>обычный</li></ul>\n<hr>\n<p>Текст ---</p>\n<hr>\n<blockquote><p>Цитата в две строки</p>\n<ul><li>и список</li></ul></blockquote>\n<blockquote class=\"ted-callout\"><p><strong>Внимание</strong></p><p>Без своего заголовка</p></blockquote>\n<blockquote class=\"ted-callout\"><p><strong>Свой заголовок</strong></p><p>текст <em>выноски</em></p></blockquote>\n<pre data-lang=\"js\"><code>const a = 1 &lt; 2;\n    отступ табом</code></pre>\n<pre><code>без языка</code></pre>\n<table><thead><tr><th>Имя</th><th>Цена</th></tr></thead><tbody><tr><td>Коврик</td><td>990</td></tr><tr><td>Одна ячейка</td><td></td></tr><tr><td>a</td><td>b</td></tr></tbody></table>\n<h6>Шестой уровень</h6>\n<p>####### семь решёток — абзац</p>\n<p>Последний абзац</p><pre><code>незакрытый код\nдо конца</code></pre><p>Неразрывный пробел,  два подряд и тире — «кавычки» <em>русский курсив</em> и <em>ещё</em> Windows-перенос</p>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → hr",
+  "blocks": [
+   {
+    "type": "hr"
+   }
+  ],
+  "html": "<hr>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → p",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Абзац"
+   }
+  ],
+  "html": "<p>Абзац</p>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → h2",
+  "blocks": [
+   {
+    "type": "h2",
+    "text": "Заголовок раздела"
+   }
+  ],
+  "html": "<h2>Заголовок раздела</h2>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → ol",
+  "blocks": [
+   {
+    "type": "ul",
+    "items": [
+     "пункт",
+     "пункт"
+    ]
+   }
+  ],
+  "html": "<ul><li>пункт</li><li>пункт</li></ul>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → blockquote",
+  "blocks": [
+   {
+    "type": "quote",
+    "text": "Цитата",
+    "author": {
+     "name": "Имя",
+     "role": "Должность"
+    }
+   }
+  ],
+  "html": "<blockquote><p>Цитата</p><p class=\"ted-author\"><strong>Имя</strong><br>Должность</p></blockquote>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → callout",
+  "blocks": [
+   {
+    "type": "callout",
+    "title": "Важно",
+    "text": "Текст выноски"
+   }
+  ],
+  "html": "<blockquote class=\"ted-callout\"><p><strong>Важно</strong></p><p>Текст выноски</p></blockquote>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → pre",
+  "blocks": [
+   {
+    "type": "code",
+    "lang": "js",
+    "code": "const a = 1;"
+   }
+  ],
+  "html": "<pre data-lang=\"js\"><code>const a = 1;</code></pre>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → checklist",
+  "blocks": [
+   {
+    "type": "checklist",
+    "items": [
+     "задача",
+     {
+      "text": "сделано",
+      "checked": true
+     }
+    ]
+   }
+  ],
+  "html": "<ul class=\"ted-checklist\"><li>задача</li><li class=\"ted-checked\">сделано</li></ul>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → steps",
+  "blocks": [
+   {
+    "type": "steps",
+    "items": [
+     {
+      "title": "Шаг",
+      "text": "Пояснение"
+     }
+    ]
+   }
+  ],
+  "html": "<ol class=\"ted-steps\"><li><strong>Шаг</strong><br>Пояснение</li></ol>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → facts",
+  "blocks": [
+   {
+    "type": "facts",
+    "items": [
+     {
+      "value": "120+",
+      "label": "клиентов"
+     }
+    ]
+   }
+  ],
+  "html": "<ul class=\"ted-facts\"><li><strong>120+</strong><br>клиентов</li></ul>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → proscons",
+  "blocks": [
+   {
+    "type": "proscons",
+    "pros": {
+     "title": "Плюсы",
+     "items": [
+      "…"
+     ]
+    },
+    "cons": {
+     "title": "Минусы",
+     "items": [
+      "…"
+     ]
+    }
+   }
+  ],
+  "html": "<ul class=\"ted-proscons\"><li class=\"ted-pros\"><strong>Плюсы</strong><ul><li>…</li></ul></li><li class=\"ted-cons\"><strong>Минусы</strong><ul><li>…</li></ul></li></ul>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → button",
+  "blocks": [
+   {
+    "type": "button",
+    "buttons": [
+     {
+      "text": "Перейти в каталог",
+      "url": "/catalog"
+     }
+    ],
+    "align": "center"
+   }
+  ],
+  "html": "<div class=\"ted-button ted-align-center\"><a class=\"ted-button__btn\" href=\"/catalog\">Перейти в каталог</a></div>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → iframe",
+  "blocks": [
+   {
+    "type": "iframe",
+    "url": "https://…",
+    "ratio": "16:9"
+   }
+  ],
+  "html": "",
+  "skipped": []
+ },
+ {
+  "name": "block.json → embed",
+  "blocks": [
+   {
+    "type": "embed",
+    "url": "https://…",
+    "title": "Заголовок страницы",
+    "text": "Описание",
+    "image": "https://…/cover.jpg"
+   }
+  ],
+  "html": "<div class=\"ted-embed\"><div class=\"ted-embed__head\"><span class=\"ted-embed__avatar\">ЗС</span><span class=\"ted-embed__who\"><span class=\"ted-embed__name\">Заголовок страницы</span></span></div><p class=\"ted-embed__text\">Описание</p><img class=\"ted-embed__img\" src=\"https://…/cover.jpg\" alt=\"\" loading=\"lazy\"><div class=\"ted-embed__foot\"><a class=\"ted-embed__open\" href=\"https://…\" target=\"_blank\" rel=\"noopener\">Открыть</a></div></div>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → product",
+  "blocks": [
+   {
+    "type": "product",
+    "name": "Наушники",
+    "price": "12 900 ₽",
+    "oldPrice": "16 900 ₽",
+    "url": "/catalog/headphones",
+    "image": "https://…/p.jpg"
+   }
+  ],
+  "html": "<div class=\"ted-product\"><img class=\"ted-product__img\" src=\"https://…/p.jpg\" alt=\"\"><div class=\"ted-product__text\"><p class=\"ted-product__name\">Наушники</p><p class=\"ted-product__price\"><span class=\"ted-product__now\">12 900 ₽</span><s class=\"ted-product__old\">16 900 ₽</s></p></div><a class=\"ted-product__btn\" href=\"/catalog/headphones\">Перейти</a></div>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → image",
+  "blocks": [
+   {
+    "type": "image",
+    "url": "https://…/photo.jpg",
+    "alt": "Описание",
+    "caption": "Подпись"
+   }
+  ],
+  "html": "<figure class=\"ted-media ted-media--image\"><img src=\"https://…/photo.jpg\" alt=\"Описание\" loading=\"lazy\" decoding=\"async\"><figcaption>Подпись</figcaption></figure>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → table",
+  "blocks": [
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Тариф",
+      "Цена"
+     ],
+     [
+      "Базовый",
+      "990 ₽"
+     ]
+    ]
+   }
+  ],
+  "html": "<figure class=\"ted-table\"><div class=\"ted-table__wrap\"><table data-cols=\"2\"><thead><tr><th>Тариф</th><th>Цена</th></tr></thead><tbody><tr><td>Базовый</td><td>990 ₽</td></tr></tbody></table></div></figure>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → accordion",
+  "blocks": [
+   {
+    "type": "accordion",
+    "items": [
+     {
+      "question": "Вопрос",
+      "blocks": [
+       {
+        "type": "p",
+        "text": "Ответ"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-accordion\"><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Вопрос</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>Ответ</p></div></div></details></div>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → tabs",
+  "blocks": [
+   {
+    "type": "tabs",
+    "items": [
+     {
+      "title": "Описание",
+      "blocks": [
+       {
+        "type": "p",
+        "text": "Текст вкладки"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-tabs\"><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Описание</p><div class=\"ted-tabs__body\"><p>Текст вкладки</p></div></div></div>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → toc",
+  "blocks": [
+   {
+    "type": "toc",
+    "title": "Содержание",
+    "items": [
+     {
+      "text": "Глава",
+      "anchor": "glava"
+     }
+    ]
+   }
+  ],
+  "html": "<nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"><li><a href=\"#glava\">Глава</a></li></ul></div></nav>",
+  "skipped": []
+ },
+ {
+  "name": "block.json → columns",
+  "blocks": [
+   {
+    "type": "columns",
+    "columns": [
+     {
+      "blocks": [
+       {
+        "type": "p",
+        "text": "Левая"
+       }
+      ]
+     },
+     {
+      "blocks": [
+       {
+        "type": "p",
+        "text": "Правая"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><p>Левая</p></div><div class=\"ted-columns__col\"><p>Правая</p></div></div>",
+  "skipped": []
+ }
+]
