@@ -112,6 +112,57 @@ final class Blocks
         return array_keys($out);
     }
 
+    /** @var array<string, JsonBlock|null> сборка блоков из JSON по папке */
+    private static array $jsonBlocks = [];
+
+    /**
+     * Описание документа списком блоков (JSON) → HTML, как Ted.fromBlocks в браузере, без очистки
+     * (сохранять — через Config::fromJson). Неизвестный вид пропускается и попадает в $skipped.
+     * @param list<mixed> $skipped
+     */
+    public static function fromJson(mixed $list, array &$skipped = []): string
+    {
+        return (new Json())->blocks($list, $skipped);
+    }
+
+    /** Сборка блока из JSON — класс <Тип>Json в папке блока (blocks/list → Simflex\Texted\Blocks\ListJson); нет — null. */
+    public static function getJsonBlock(string $type): ?JsonBlock
+    {
+        $def = self::get($type);
+        if (!$def) {
+            return null;
+        }
+        $dir = $def['_dir'];
+        if (!array_key_exists($dir, self::$jsonBlocks)) {
+            $class = self::getServerBlockClass(basename($dir)) . 'Json';
+            self::$jsonBlocks[$dir] = class_exists($class) && is_subclass_of($class, JsonBlock::class) ? new $class() : null;
+        }
+        return self::$jsonBlocks[$dir];
+    }
+
+    /** Блок Markdown-разметки из block.json → markdown («---» — линия): [вид, сборка] или null. */
+    public static function getMarkdownBlock(string $text): ?array
+    {
+        foreach (self::all() as $type => $def) {
+            if (($def['markdown'] ?? null) === $text && ($block = self::getJsonBlock($type))) {
+                return [$type, $block];
+            }
+        }
+        return null;
+    }
+
+    /** Блок, который принимает выноску Markdown «> [!NOTE]» (MarkdownAlert); нет — null. */
+    public static function getMarkdownAlert(): ?MarkdownAlert
+    {
+        foreach (array_keys(self::all()) as $type) {
+            $block = self::getJsonBlock($type);
+            if ($block instanceof MarkdownAlert) {
+                return $block;
+            }
+        }
+        return null;
+    }
+
     /** Блок по виду или другому имени. */
     public static function get(string $type): ?array
     {

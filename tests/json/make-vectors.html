@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>texted — примеры «JSON → HTML» (vectors.json)</title>
+</head>
+<body>
+<p>Собирает <code>tests/json/vectors.json</code>: описания из <code>tests/json/cases.json</code> и <code>jsonExample</code> всех блоков →
+  HTML, как его собирает браузер (resources/js/core/blocks-json.js → blocksToHtml). Сервер (Blocks::fromJson) обязан дать тот же HTML
+  байт в байт — это проверяет <code>tests/php/test-json.php</code>, а набор <code>editor</code> — что браузер не разошёлся с файлом.
+  Пересобрать: <code>php bin/make-json-vectors.php</code>.</p>
+<pre id="out">…</pre>
+<script type="module">
+  import '../../resources/js/index.js';
+  import { blocksToHtml } from '../../resources/js/core/blocks-json.js';
+  import { registeredBlocks } from '../../resources/js/core/registry.js';
+
+  /** Первый объект JSON из строки примера (после него — пояснение: «— также h3…»). */
+  const firstJson = (s) => {
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === '{') depth++;
+      if (s[i] === '}' && --depth === 0) return JSON.parse(s.slice(0, i + 1));
+    }
+    return null;
+  };
+
+  const cases = await (await fetch(new URL('./cases.json', import.meta.url))).json();
+  const seen = new Set();
+  for (const d of registeredBlocks()) {
+    if (!d.jsonExample || seen.has(d.jsonExample)) continue;
+    seen.add(d.jsonExample);
+    const block = firstJson(d.jsonExample);
+    if (block) cases.push({ name: `block.json → ${d.type}`, blocks: [block] });
+  }
+  const vectors = cases.map((c) => {
+    const skipped = [];
+    const html = blocksToHtml(c.blocks, skipped);
+    return { name: c.name, blocks: c.blocks, html, skipped };
+  });
+  document.getElementById('out').textContent = JSON.stringify(vectors, null, 1);
+</script>
+</body>
+</html>

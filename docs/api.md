@@ -86,6 +86,17 @@ editor.setHTML(html);
 Типы: `p h2–h6 ul ol checklist steps callout facts proscons quote code hr image gallery video audio file` (список — `Ted.blockJsonTypes`).
 Для готового HTML — `Ted.clean(html, { blocks })` или на сервере `Sanitizer::clean`.
 
+**На сервере (PHP, 1.5.0)** — то же самое без браузера, байт в байт с `Ted.fromBlocks` (общие примеры `tests/json/vectors.json`):
+
+```php
+$skipped = [];
+$html = $ted->fromJson($blocks, $preset, $skipped);   // Config: сборка + та же очистка, что $ted->clean() (набор, iFrame, размеры картинок)
+// $skipped — неизвестные виды; блоки вне набора — текстом, как в браузере
+```
+
+`Blocks::fromJson($list, $skipped)` — только сборка, без очистки; `Markdown::toHtml($md)` — Markdown → HTML блоков, как
+`markdownToHtml` в браузере. Для агентов — [инструкция: форматы, блоки, правила](agents.md).
+
 ## Горячие клавиши
 
 Без мыши: **Ctrl+.** — меню блока (стрелки, Enter), **Ctrl+Shift+↑ / ↓** — перенести блок, **Esc**, затем **Tab** — из текста к панели. Полный список — «Помощь» в редакторе.
