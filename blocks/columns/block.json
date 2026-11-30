@@ -8,5 +8,6 @@
   "html": {},
   "inContainers": false,
   "narrow": true,
-  "container": true
+  "container": true,
+  "unnestText": true
 }

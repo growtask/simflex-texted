@@ -11,7 +11,7 @@
   Пересобрать: <code>php bin/make-json-vectors.php</code>.</p>
 <pre id="out">…</pre>
 <script type="module">
-  import '../../resources/js/index.js';
+  import Ted from '../../resources/js/index.js';
   import { blocksToHtml } from '../../resources/js/core/blocks-json.js';
   import { registeredBlocks } from '../../resources/js/core/registry.js';
 
@@ -36,7 +36,10 @@
   const vectors = cases.map((c) => {
     const skipped = [];
     const html = blocksToHtml(c.blocks, skipped);
-    return { name: c.name, blocks: c.blocks, html, skipped };
+    const v = { name: c.name, blocks: c.blocks, html, skipped };
+    // clean: true в cases.json — ещё и результат Ted.clean (то же делает Ted.fromBlocks): сервер (Config::clean) обязан совпасть по составу блоков и тексту
+    if (c.clean) v.cleaned = Ted.clean(html);
+    return v;
   });
   document.getElementById('out').textContent = JSON.stringify(vectors, null, 1);
 </script>
