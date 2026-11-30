@@ -144,6 +144,17 @@ OpenGraph::respondToRequest(false);
 $out = (string) ob_get_clean();
 $ok(str_contains($out, 'выключены') && (PHP_SAPI !== 'cli' || http_response_code() === false || http_response_code() === 403), 'карточки выключены — отказ без запроса наружу');
 
+// --- размеры картинок при очистке (30.11): своим файлам без width/height — из файла; чужим и вне папки — нет ---
+copy(dirname(__DIR__, 2) . '/dist/tiles/toc-light.webp', $page . DIRECTORY_SEPARATOR . 'size test.webp');
+[$tw, $th] = getimagesize($page . DIRECTORY_SEPARATOR . 'size test.webp');
+$sized = $c->clean('<figure class="ted-media ted-media--image"><img src="/media/files/images/company/size%20test.webp" alt="" loading="lazy"></figure>');
+$ok(str_contains($sized, 'width="' . $tw . '" height="' . $th . '"'), 'своя картинка без размеров — width/height из файла');
+$kept = $c->clean('<p><img src="/media/files/images/company/size%20test.webp" width="10" height="5"></p>');
+$ok(str_contains($kept, 'width="10" height="5"') && !str_contains($kept, (string) $tw), 'заданные размеры не меняются');
+$ok(!str_contains($c->clean('<p><img src="https://evil.example/media/files/images/company/size%20test.webp"></p>'), 'width='), 'чужой сайт — без размеров');
+$ok(!str_contains($c->clean('<p><img src="/media/files/../ted.config.php"><img src="/media/files/images/..%2F..%2Fted.config.php"></p>'), 'width='), 'выход из папки файлов — без размеров');
+$ok($c->imageSize('/media/files/images/company/photo.webp') === null, 'не картинка — null');
+$ok(!str_contains(Sanitizer::clean('<p><img src="/media/files/images/company/size%20test.webp"></p>'), 'width='), 'Sanitizer::clean без настроек размеры не читает (как в браузере)');
 // уборка
 $rm = static function (string $dir) use (&$rm): void {
     foreach (scandir($dir) ?: [] as $n) {

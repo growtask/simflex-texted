@@ -36,7 +36,19 @@ function pickText(accept) {
   });
 }
 
-const fileName = (ed, ext) => `${(ed.options.fileName || 'statya').replace(/[^\w.-]+/g, '-')}.${ext}`;
+/**
+ * Имя файла выгрузки без расширения (30.11): из названия статьи (опция title) или fileName, кириллица остаётся —
+ * убираются только знаки, недопустимые в именах файлов (\ / : * ? " < > | и управляющие); до 100 знаков; пусто — «statya».
+ */
+export function exportName(ed) {
+  const raw = String(ed.options.title || ed.options.fileName || '');
+  const name = raw.replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100).replace(/[. ]+$/, '');
+  return name || 'statya';
+}
+const fileName = (ed, ext) => `${exportName(ed)}.${ext}`;
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Название документа (опция title) — для печати, Word и Markdown; без него — как раньше. */
+const docTitle = (ed) => String(ed.options.title || '').trim();
 
 /** Статья в JSON: { format, version, blocks } — блоки как у Ted.fromBlocks. */
 export function exportJson(ed) {
@@ -44,9 +56,10 @@ export function exportJson(ed) {
   download(fileName(ed, 'json'), JSON.stringify(data, null, 2), 'application/json');
 }
 
-/** Статья в Markdown. */
+/** Статья в Markdown; с названием (title) — первой строкой «# Название». */
 export function exportMarkdown(ed) {
-  download(fileName(ed, 'md'), htmlToMarkdown(ed.getInnerHTML()), 'text/markdown');
+  const title = docTitle(ed);
+  download(fileName(ed, 'md'), (title ? `# ${title.replace(/\s+/g, ' ')}\n\n` : '') + htmlToMarkdown(ed.getInnerHTML()), 'text/markdown');
 }
 
 /** JSON (массив блоков или { blocks }) или Markdown → HTML; ошибка — понятное сообщение. */
@@ -122,7 +135,10 @@ export async function loadDocx() {
 export async function exportWord(ed) {
   let htmlToDocx;
   try { ({ htmlToDocx } = await loadDocx()); } catch { ed.toast('Не удалось загрузить выгрузку в Word (файл ted.docx.js). Обновите страницу', { status: 'error' }); return; }
-  const { blob, missedImages } = await htmlToDocx(ed.getInnerHTML(), { title: ed.options.fileName || document.title || '' });
+  // с названием (title) документ начинается с заголовка 1 — как первая страница печати (30.11)
+  const title = docTitle(ed);
+  const html = (title ? `<h1>${escHtml(title)}</h1>` : '') + ed.getInnerHTML();
+  const { blob, missedImages } = await htmlToDocx(html, { title: title || ed.options.fileName || document.title || '' });
   download(fileName(ed, 'docx'), blob);
   if (missedImages) ed.toast(tf('Выгружено в Word. Картинок не удалось встроить: {n} — вместо них ссылки', { n: missedImages }), { timeout: 8000 });
 }
@@ -251,7 +267,7 @@ export function printDoc(ed) {
   const doc = frame.contentDocument;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   doc.open();
-  doc.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><base href="${esc(document.baseURI)}"><title>${esc(ed.options.fileName || document.title || 'Статья')}</title>
+  doc.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><base href="${esc(document.baseURI)}"><title>${esc(docTitle(ed) || ed.options.fileName || document.title || 'Статья')}</title>
 ${css.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 <style>
   @page { size: A4; margin: 18mm 16mm; }
@@ -265,7 +281,10 @@ ${css.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
   .ted-content details::details-content { block-size: auto !important; content-visibility: visible !important; }
   .ted-content :is(iframe, video, audio, button) { display: none !important; }
   .ted-content a { color: inherit; }
-</style></head><body><div class="ted-content">${ed.getInnerHTML()}</div></body></html>`);
+  /* название статьи (опция title, 30.11) — первым на странице, как заголовок статьи */
+  .ted-content > .ted-print-title { margin: 0 0 calc(var(--ted-gap) * var(--ted-u)); font-family: var(--ted-font-heading); font-weight: 700; font-size: calc(var(--ted-h2) * var(--ted-u)); line-height: 1.1; color: var(--ted-c-heading); break-after: avoid; page-break-after: avoid; }
+  .ted-content > .ted-print-title + :is(h2, h3, h4, h5, h6) { margin-top: calc(var(--ted-gap-h) * var(--ted-u)); }
+</style></head><body><div class="ted-content">${docTitle(ed) ? `<h1 class="ted-print-title">${esc(docTitle(ed))}</h1>` : ''}${ed.getInnerHTML()}</div></body></html>`);
   doc.close();
   for (const d of doc.querySelectorAll('details')) d.open = true;
   const done = () => setTimeout(() => frame.remove(), 500);

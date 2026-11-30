@@ -60,7 +60,8 @@ export function blockJsonTypes() { return [...Object.keys(BJ_RENDER), ...registe
  * Ted.fromBlocks собирает из описания тот же HTML; иначе (жирный в тексте, цвет, свои атрибуты) — { type: "html", html }
  * без потерь. Контейнеры (аккордеон, вкладки, колонки) описывают своё содержимое тем же списком blocks.
  */
-export function htmlToBlocks(html, doc = document) {
+// разбор — в отдельном пустом документе: картинки статьи при выгрузке не грузятся (30.11)
+export function htmlToBlocks(html, doc = document.implementation.createHTMLDocument('')) {
   const box = doc.createElement('div');
   box.innerHTML = String(html || '');
   const root = box.querySelector(':scope > .ted-content') || box;

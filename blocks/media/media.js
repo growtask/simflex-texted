@@ -56,12 +56,15 @@ export function makeMediaFigure(doc, kind, items = [], caption = '') {
     let node;
     if (kind === 'image' || kind === 'gallery') {
       node = doc.createElement('img');
+      // порядок атрибутов — как в сохранённом HTML (src первым). Статья разбирается в отдельном пустом документе
+      // (Editor.inertDoc, Ted.clean), там картинки не грузятся, так что порядок на загрузку не влияет (замер 30.11)
       node.src = url;
       node.alt = item.alt || '';
       // размеры из ответа сервера: место под фото резервируется до загрузки картинки, страница не «прыгает»
       const w = Number(item.width); const hh = Number(item.height);
       if (Number.isInteger(w) && Number.isInteger(hh) && w > 0 && hh > 0 && w <= 20000 && hh <= 20000) { node.setAttribute('width', String(w)); node.setAttribute('height', String(hh)); }
       node.loading = 'lazy';
+      node.decoding = 'async';   // декодирование не задерживает прокрутку и показ текста (30.11)
       if (kind === 'gallery') {
         const tile = doc.createElement('figure');
         tile.appendChild(node);
@@ -168,8 +171,8 @@ const MEDIA_TO_JSON = {
 };
 
 const MEDIA_JSON = {
-  image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
-  gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
+  image: (b) => `<figure class="ted-media ted-media--image"><img src="${bjUrl(b.url)}" alt="${bjEsc(b.alt)}" loading="lazy" decoding="async">${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
+  gallery: (b) => `<figure class="ted-media ted-media--gallery">${(b.items || []).map((i) => `<figure><img src="${bjUrl(i.url)}" alt="${bjEsc(i.alt)}" loading="lazy" decoding="async">${i.caption ? `<figcaption>${bjEsc(i.caption)}</figcaption>` : ''}</figure>`).join('')}${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   video: (b) => `<figure class="ted-media ted-media--video"><a href="${bjUrl(b.url)}" data-ted-video="${bjUrl(b.embed || b.url)}">${bjEsc(b.name || 'Смотреть видео')}</a></figure>`,
   audio: (b) => `<figure class="ted-media ted-media--audio"><audio src="${bjUrl(b.url)}" controls preload="metadata"></audio>${b.caption ? `<figcaption>${bjEsc(b.caption)}</figcaption>` : ''}</figure>`,
   file: (b) => `<figure class="ted-media ted-media--file">${(b.items || [b]).map((i) => `<a href="${bjUrl(i.url)}" download="">${bjEsc(i.name || 'Скачать файл')}</a>`).join('')}</figure>`,

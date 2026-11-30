@@ -228,12 +228,46 @@ final class Config
      */
     public function clean(string $html, ?string $preset = null): string
     {
-        $clean = Sanitizer::clean($html, [], $this->getIframeHosts());
+        $sizes = fn (string $src): ?array => $this->imageSize($src);
+        $clean = Sanitizer::clean($html, [], $this->getIframeHosts(), $sizes);
         if ($preset === null) {
             return $clean;
         }
         $allowed = Presets::allowed($this->getPreset($preset));
-        return $allowed === null ? $clean : Sanitizer::clean(Presets::restrict($clean, $allowed), [], $this->getIframeHosts());
+        return $allowed === null ? $clean : Sanitizer::clean(Presets::restrict($clean, $allowed), [], $this->getIframeHosts(), $sizes);
+    }
+
+    /** @var array<string, array{0: int, 1: int}|null> размеры уже прочитанных файлов (на время запроса) */
+    private array $imageSizes = [];
+
+    /**
+     * Размеры картинки из папки файлов по её адресу (30.11): только свои файлы (files.url), только внутри files.dir,
+     * читается заголовок файла (getimagesize). Чужой адрес, нет файла, не картинка — null.
+     * @return array{0: int, 1: int}|null
+     */
+    public function imageSize(string $src): ?array
+    {
+        $base = $this->getFilesUrl() . '/';
+        if (!str_starts_with($src, $base)) {
+            return null;
+        }
+        $rest = rawurldecode((string) strtok(substr($src, strlen($base)), '?#'));
+        if ($rest === '' || str_contains($rest, "\0") || str_contains($rest, chr(92)) || in_array('..', explode('/', $rest), true)) {
+            return null;
+        }
+        if (array_key_exists($rest, $this->imageSizes)) {
+            return $this->imageSizes[$rest];
+        }
+        $dir = realpath($this->getFilesDir());
+        $file = $dir === false ? false : realpath($dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rest));
+        $size = null;
+        if ($file !== false && str_starts_with($file, $dir . DIRECTORY_SEPARATOR) && is_file($file)) {
+            $info = @getimagesize($file);
+            if (is_array($info) && $info[0] > 0 && $info[1] > 0 && $info[0] <= 20000 && $info[1] <= 20000) {
+                $size = [(int) $info[0], (int) $info[1]];
+            }
+        }
+        return $this->imageSizes[$rest] = $size;
     }
 
     /**

@@ -25,10 +25,14 @@ export class MediaBlocks {
     this.jobs = new Map();
     this.rendered = new WeakSet();   // блоки, у которых панель собрана именно здесь (копия блока приходит с мёртвой панелью и пересобирается)
     this.info = new WeakMap();   // что сделал сервер с файлом: «WebP · 1200×630 · 410 КБ (было 3,2 МБ)»
+    this.weigh = new WeakMap();   // фото, открытые заново: вес файла (HEAD-запрос) — только когда блок выбран, не на открытии статьи (30.11)
     const root = editor.editable;
     editor.listen(root, 'dragover', (event) => this.dragOver(event));
     editor.listen(root, 'dragleave', (event) => this.dragLeave(event));
     editor.listen(root, 'drop', (event) => this.drop(event));
+    // выбор фото щелчком или фокус в его подписи — дописать вес файла (курсор с клавиатуры — в sync)
+    editor.listen(root, 'click', (event) => this.weighAt(event.target));
+    editor.listen(root, 'focusin', (event) => this.weighAt(event.target));
     // ссылки в медиа в правке не открываются; кнопка «Смотреть на YouTube» — как превью: первый щелчок выбирает блок, второй открывает видео
     editor.listen(root, 'click', (e) => {
       const t = e.target;
@@ -87,6 +91,26 @@ export class MediaBlocks {
     for (const block of editable.querySelectorAll(':scope > .ted-ui-media, .ted-ui-host > .ted-ui-media')) {
       if (!this.rendered.has(block)) this.render(block);
     }
+  }
+
+  /** Выбран блок фото (щелчок, курсор в подписи): дописать в строку под ним вес файла. */
+  sync() {
+    if (this.editor.mode !== 'edit') return;
+    const sel = document.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    const at = this.editor.fieldRange?.()?.startContainer || r.startContainer;
+    const node = at.nodeType === 1 && at === r.startContainer ? (at.childNodes[r.startOffset] || at) : at;
+    this.weighAt(node.nodeType === 1 ? node : node.parentElement);
+  }
+
+  weighAt(el) {
+    if (this.editor.mode !== 'edit') return;
+    const block = el && el.closest && el.closest('.ted-ui-media');
+    const run = block && this.weigh.get(block);
+    if (!run || !this.editor.editable.contains(block)) return;
+    this.weigh.delete(block);
+    run();
   }
 
   destroy() {
@@ -287,7 +311,11 @@ export class MediaBlocks {
       if (info) {
         const line = h('div', { class: 'ted-ui-media__info', text: info });
         panel.appendChild(line);
-        if (!this.info.has(block) && kind === 'image') savedImageDetails(line, info, items[0], figure.querySelector(':scope > img'));
+        if (!this.info.has(block) && kind === 'image') {
+          const img = figure.querySelector(':scope > img');
+          savedImageDetails(line, info, items[0], img, false);   // размеры — из разметки или самой картинки, без запросов
+          this.weigh.set(block, () => savedImageDetails(line, info, items[0], img, true));
+        }
       }
     }
     if (!items.length && !pending.length && kind === 'video') panel.appendChild(this.linkField(block));
@@ -772,7 +800,7 @@ function uploadReport(assets) {
 
 /** Фото, открытое заново: к типу добавляются размеры (из разметки или из самой картинки) и вес (HEAD-запрос к своему серверу). */
 const savedSizes = new Map();
-async function savedImageDetails(line, type, item, img) {
+async function savedImageDetails(line, type, item, img, weigh = true) {
   const dims = item.width && item.height ? { w: item.width, h: item.height }
     : await new Promise((resolve) => {
       const read = () => resolve(img?.naturalWidth ? { w: img.naturalWidth, h: img.naturalHeight } : null);
@@ -782,6 +810,7 @@ async function savedImageDetails(line, type, item, img) {
   try {
     const url = new URL(item.url, line.ownerDocument.baseURI);
     if (url.origin === line.ownerDocument.defaultView?.location.origin) {
+      if (!weigh && !savedSizes.has(url.href)) throw 0;   // вес не спрашиваем, пока блок не выбран; уже известный — показываем сразу
       if (!savedSizes.has(url.href)) savedSizes.set(url.href, fetch(url.href, { method: 'HEAD', credentials: 'same-origin' }).then((r) => (r.ok ? Number(r.headers.get('content-length')) || 0 : 0)).catch(() => 0));
       size = await savedSizes.get(url.href);
     }
