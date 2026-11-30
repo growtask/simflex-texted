@@ -147,6 +147,7 @@ final class Sanitizer
         }
         $hosts = array_merge(self::IFRAME_HOSTS, array_map('strtolower', $allowHosts));
         self::walk($body, $hosts);
+        self::unnest($body);
         if (self::$imageSize !== null) {
             self::addImageSizes($body);
         }
@@ -155,6 +156,44 @@ final class Sanitizer
             $out .= $doc->saveHTML($node);
         }
         return trim($out);
+    }
+
+    /**
+     * Блок в теле другого контейнера не живёт (block.json → unnestText, как unnest в браузере, containers.js → stripInHost):
+     * аккордеон, вкладки или колонки внутри контейнера раскрываются в текст — тем же degrade блока. Внутренние — первыми.
+     */
+    private static function unnest(DOMElement $body): void
+    {
+        $found = [];
+        foreach ($body->getElementsByTagName('*') as $el) {
+            $def = Blocks::of($el);
+            if ($def && !empty($def['unnestText']) && self::inContainer($el)) {
+                $found[] = [$el, $def['type']];
+            }
+        }
+        foreach (array_reverse($found) as [$el, $type]) {
+            $server = Blocks::getServerBlock($type);
+            $parent = $el->parentNode;
+            if (!$server || !$parent) {
+                continue;
+            }
+            foreach ($server->degrade($el, $el->ownerDocument) as $node) {
+                $parent->insertBefore($node, $el);
+            }
+            $parent->removeChild($el);
+        }
+    }
+
+    /** Элемент лежит внутри блока-контейнера (block.json → container). */
+    private static function inContainer(DOMElement $el): bool
+    {
+        for ($a = $el->parentNode; $a instanceof DOMElement; $a = $a->parentNode) {
+            $def = Blocks::of($a);
+            if ($def && !empty($def['container'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

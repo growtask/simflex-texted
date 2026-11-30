@@ -29,6 +29,7 @@
 | `toText` (+ `accordion.php`) | в наборе без аккордеона — вопрос жирным, за ним блоки ответа |
 | `canAlign`, `canBg`, `toolbar` | без выравнивания, фона и стиля текста в вопросе |
 | `inContainers: false` | не вставляется в другие контейнеры |
+| `unnestText: true` | внутри другого контейнера раскрывается в текст — в браузере `unnest`, на сервере `degrade` (`Sanitizer::unnest`) |
 
 Общие правила, не упоминания блока: атрибуты и значения разметки FAQ (`itemscope`, `itemprop`, `itemtype` у `details`, `summary`, `div`) — в общем белом списке (`resources/js/core/allowlist.js` = `Sanitizer`), как остальная разметка HTML; ритм блоков в ответе на сайте (`.ted-accordion__body > *`) — `resources/css/content.css` для всех «хостов».
 

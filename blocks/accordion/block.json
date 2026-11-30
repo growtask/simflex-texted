@@ -8,5 +8,6 @@
   "html": {},
   "toolbar": { "bg": false, "align": false, "style": false },
   "inContainers": false,
-  "container": true
+  "container": true,
+  "unnestText": true
 }

@@ -745,6 +745,150 @@
   "skipped": []
  },
  {
+  "name": "контейнер в контейнере раскрывается в текст (колонки → аккордеон, вкладки, содержание)",
+  "blocks": [
+   {
+    "type": "columns",
+    "columns": [
+     {
+      "blocks": [
+       {
+        "type": "accordion",
+        "items": [
+         {
+          "question": "В колонке",
+          "text": "ответ"
+         },
+         {
+          "question": "Второй",
+          "blocks": [
+           {
+            "type": "p",
+            "text": "А"
+           },
+           {
+            "type": "ul",
+            "items": [
+             "x",
+             "y"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "toc",
+        "items": [
+         {
+          "text": "a",
+          "anchor": "a"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "blocks": [
+       {
+        "type": "tabs",
+        "items": [
+         {
+          "title": "t",
+          "text": "x"
+         },
+         {
+          "title": "u",
+          "blocks": [
+           {
+            "type": "p",
+            "text": "y"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "accordion",
+    "items": [
+     {
+      "question": "Снаружи",
+      "blocks": [
+       {
+        "type": "tabs",
+        "items": [
+         {
+          "title": "Вкладка",
+          "text": "в ответе"
+         }
+        ]
+       },
+       {
+        "type": "columns",
+        "columns": [
+         {
+          "blocks": [
+           {
+            "type": "p",
+            "text": "л"
+           }
+          ]
+         },
+         {
+          "blocks": [
+           {
+            "type": "p",
+            "text": "п"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "tabs",
+    "items": [
+     {
+      "title": "Внешняя",
+      "blocks": [
+       {
+        "type": "accordion",
+        "items": [
+         {
+          "question": "Вложенный",
+          "blocks": [
+           {
+            "type": "columns",
+            "columns": [
+             {
+              "text": "глубоко"
+             },
+             {
+              "text": "ещё"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "html": "<div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><div class=\"ted-accordion\"><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">В колонке</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>ответ</p></div></div></details><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Второй</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><p>А</p><ul><li>x</li><li>y</li></ul></div></div></details></div><nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"><li><a href=\"#a\">a</a></li></ul></div></nav></div><div class=\"ted-columns__col\"><div class=\"ted-tabs\"><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">t</p><div class=\"ted-tabs__body\"><p>x</p></div></div><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">u</p><div class=\"ted-tabs__body\"><p>y</p></div></div></div></div></div><div class=\"ted-accordion\"><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Снаружи</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><div class=\"ted-tabs\"><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Вкладка</p><div class=\"ted-tabs__body\"><p>в ответе</p></div></div></div><div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><p>л</p></div><div class=\"ted-columns__col\"><p>п</p></div></div></div></div></details></div><div class=\"ted-tabs\"><div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Внешняя</p><div class=\"ted-tabs__body\"><div class=\"ted-accordion\"><details class=\"ted-accordion__item\"><summary class=\"ted-accordion__q\">Вложенный</summary><div class=\"ted-accordion__a\"><div class=\"ted-accordion__body\"><div class=\"ted-columns ted-columns--2\"><div class=\"ted-columns__col\"><p>глубоко</p></div><div class=\"ted-columns__col\"><p>ещё</p></div></div></div></div></details></div></div></div></div>",
+  "skipped": [],
+  "cleaned": "<div class=\"ted-columns ted-columns--2\">\n<div class=\"ted-columns__col\">\n<p><strong>В колонке</strong></p>\n<p>ответ</p>\n<p><strong>Второй</strong></p>\n<p>А</p>\n<ul>\n  <li>x</li>\n  <li>y</li>\n</ul>\n<nav class=\"ted-toc\"><div class=\"ted-toc__progress\"><div class=\"ted-toc__bar\"></div></div><div class=\"ted-toc__panel\"><p class=\"ted-toc__title\">Содержание</p><ul class=\"ted-toc__list\"><li><a href=\"#a\">a</a></li></ul></div></nav>\n</div>\n<div class=\"ted-columns__col\">\n<p><strong>t</strong></p>\n<p>x</p>\n<p><strong>u</strong></p>\n<p>y</p>\n</div>\n</div>\n<div class=\"ted-accordion\" itemscope itemtype=\"https://schema.org/FAQPage\">\n<details class=\"ted-accordion__item\" itemscope itemprop=\"mainEntity\" itemtype=\"https://schema.org/Question\"><summary class=\"ted-accordion__q\" itemprop=\"name\">Снаружи</summary><div class=\"ted-accordion__a\" itemscope itemprop=\"acceptedAnswer\" itemtype=\"https://schema.org/Answer\"><div class=\"ted-accordion__body\" itemprop=\"text\">\n<p><strong>Вкладка</strong></p>\n<p>в ответе</p>\n<p>л</p>\n<p>п</p>\n</div></div></details>\n</div>\n<div class=\"ted-tabs\">\n<div class=\"ted-tabs__panel\"><p class=\"ted-tabs__title\">Внешняя</p><div class=\"ted-tabs__body\">\n<p><strong>Вложенный</strong></p>\n<p>глубоко</p>\n<p>ещё</p>\n</div></div>\n</div>"
+ },
+ {
   "name": "html, markdown, неизвестные и испорченные описания",
   "blocks": [
    {

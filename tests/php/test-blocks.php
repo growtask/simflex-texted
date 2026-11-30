@@ -35,6 +35,9 @@ sort($folders);
 $ok($folders === $names, 'папки blocks/ = список bin/build.json → blocks: ' . implode(', ', $folders));
 foreach ($all as $type => $def) {
     $ok(is_array($def['html']), "$type: html — белый список");
+    if (!empty($def['unnestText'])) {
+        $ok(!empty($def['container']) && Blocks::getServerBlock($type) !== null, "$type: unnestText — контейнер с серверной частью (degrade)");
+    }
     $ok(!isset($def['degrade']) || in_array($def['degrade'], ['drop', 'children'], true), "$type: degrade — drop, children или нет");
 }
 
