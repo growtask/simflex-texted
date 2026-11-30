@@ -28,6 +28,7 @@
 | `toText` (+ `columns.php`) | в наборе без колонок — блоки колонок подряд |
 | `canAlign`, `canBg` | без выравнивания и фона |
 | `inContainers: false` | не вставляется в другие контейнеры |
+| `unnestText: true` | внутри другого контейнера раскрывается в текст — в браузере `unnest`, на сервере `degrade` (`Sanitizer::unnest`) |
 
 Ритм блоков в колонке на сайте (`.ted-columns__col > *`) — общее правило `resources/css/content.css` для всех «хостов».
 

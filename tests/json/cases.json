@@ -111,6 +111,22 @@
     { "type": "toc" },
     { "type": "toc", "title": "" }
   ] },
+  { "name": "контейнер в контейнере раскрывается в текст (колонки → аккордеон, вкладки, содержание)", "clean": true, "blocks": [
+    { "type": "columns", "columns": [
+      { "blocks": [
+        { "type": "accordion", "items": [{ "question": "В колонке", "text": "ответ" }, { "question": "Второй", "blocks": [{ "type": "p", "text": "А" }, { "type": "ul", "items": ["x", "y"] }] }] },
+        { "type": "toc", "items": [{ "text": "a", "anchor": "a" }] }
+      ] },
+      { "blocks": [{ "type": "tabs", "items": [{ "title": "t", "text": "x" }, { "title": "u", "blocks": [{ "type": "p", "text": "y" }] }] }] }
+    ] },
+    { "type": "accordion", "items": [{ "question": "Снаружи", "blocks": [
+      { "type": "tabs", "items": [{ "title": "Вкладка", "text": "в ответе" }] },
+      { "type": "columns", "columns": [{ "blocks": [{ "type": "p", "text": "л" }] }, { "blocks": [{ "type": "p", "text": "п" }] }] }
+    ] }] },
+    { "type": "tabs", "items": [{ "title": "Внешняя", "blocks": [
+      { "type": "accordion", "items": [{ "question": "Вложенный", "blocks": [{ "type": "columns", "columns": [{ "text": "глубоко" }, { "text": "ещё" }] }] }] }
+    ] }] }
+  ] },
   { "name": "html, markdown, неизвестные и испорченные описания", "blocks": [
     { "type": "html", "html": "<p>Как <strong>есть</strong></p>" },
     { "type": "html" },

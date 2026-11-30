@@ -9,5 +9,6 @@
   "toolbar": { "bg": false, "align": false, "style": false },
   "inContainers": false,
   "container": true,
+  "unnestText": true,
   "noBold": ".ted-tabs__title"
 }

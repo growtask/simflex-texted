@@ -37,12 +37,24 @@ $diff = static function (string $a, string $b): string {
 
 // --- общие примеры с браузером ---
 $vectors = json_decode((string) file_get_contents(dirname(__DIR__) . '/json/vectors.json'), true, 512, JSON_THROW_ON_ERROR);
+$server = Config::fromArray([]);
+// состав блоков и текст: теги → пробелы, видны только классы блоков и жирный
+$shape = static fn(string $h): string => trim(preg_replace('/\s+/u', ' ', preg_replace_callback('/<(\/?)([a-z0-9]+)([^>]*)>/i', static function (array $m): string {
+    preg_match('/class="([^"]*)"/', $m[3], $c);
+    return ' <' . $m[1] . ($m[2] === 'strong' ? 'strong' : ($c[1] ?? '')) . '> ';
+}, $h)));
 foreach ($vectors as $v) {
     $skipped = [];
     $html = Blocks::fromJson($v['blocks'], $skipped);
     $ok($html === $v['html'], 'как в браузере: ' . $v['name'] . ($html === $v['html'] ? '' : $diff($html, $v['html'])));
     $ok($skipped === $v['skipped'], 'пропущенные виды: ' . $v['name'] . ' — ' . json_encode($skipped, JSON_UNESCAPED_UNICODE)
         . ' вместо ' . json_encode($v['skipped'], JSON_UNESCAPED_UNICODE));
+    // после очистки (Ted.fromBlocks = сборка + Ted.clean): контейнер в контейнере раскрывается в текст так же, как в браузере.
+    // Сверяем состав блоков и текст, а не байты: браузер ставит переводы строк и разметку для сайта (itemscope), сервер — нет
+    if (isset($v['cleaned'])) {
+        $cleaned = $server->clean($html);
+        $ok($shape($cleaned) === $shape($v['cleaned']), 'очистка как в браузере: ' . $v['name'] . ($shape($cleaned) === $shape($v['cleaned']) ? '' : $diff($shape($cleaned), $shape($v['cleaned']))));
+    }
 }
 
 // --- пример из block.json каждого блока собирается без пропусков ---
