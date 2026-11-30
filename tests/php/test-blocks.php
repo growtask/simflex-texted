@@ -58,10 +58,13 @@ $toc = static function (string $tag) use ($doc) {
 $ok($toc('nav') === 'toc' && $toc('div') === 'toc', 'Blocks::of: селектор «.класс» без тега (nav и div содержания)');
 // серверная часть блока: класс blocks/<тип>/<Тип>.php (кнопка — превращение в текст); у линии её нет
 $ok(Blocks::getServerBlock('button') instanceof Simflex\Texted\Blocks\Button && Blocks::getServerBlock('hr') === null && Blocks::getServerBlock('нет') === null, 'Blocks::getServerBlock: класс блока из blocks/<тип>/<Тип>.php');
-// у каждого PHP-файла в папке блока — класс Simflex\Texted\Blocks\<Тип> с ServerBlock, имя файла = имя класса
+// у каждого PHP-файла в папке блока — класс Simflex\Texted\Blocks\<Тип> с ServerBlock (очистка) или <Тип>Json с JsonBlock
+// (сборка из JSON, 1.5.0), имя файла = имя класса
 foreach (glob(dirname(__DIR__, 2) . '/blocks/*/*.php') ?: [] as $file) {
-    $class = Blocks::getServerBlockClass(basename(dirname($file)));
-    $ok(basename($file) === substr($class, strrpos($class, '\\') + 1) . '.php' && is_subclass_of($class, Simflex\Texted\ServerBlock::class), 'серверная часть блока ' . basename(dirname($file)) . ' — класс ServerBlock: ' . $class);
+    $json = str_ends_with($file, 'Json.php');
+    $class = Blocks::getServerBlockClass(basename(dirname($file))) . ($json ? 'Json' : '');
+    $iface = $json ? Simflex\Texted\JsonBlock::class : Simflex\Texted\ServerBlock::class;
+    $ok(basename($file) === substr($class, strrpos($class, '\\') + 1) . '.php' && is_subclass_of($class, $iface), 'серверная часть блока ' . basename(dirname($file)) . ' — класс ' . ($json ? 'JsonBlock' : 'ServerBlock') . ': ' . $class);
 }
 
 echo 'Реестр блоков на сервере: проверок ' . $count . ', замечаний ' . count($fails) . PHP_EOL;

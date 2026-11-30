@@ -57,7 +57,7 @@ nginx — правило в [docs/security.md](docs/security.md). Проверк
 
 [Оглавление](docs/README.md) · [установка и CMS](docs/install.md) · [настройки](docs/settings.md) · [наборы блоков](docs/presets.md) ·
 [файлы](docs/files.md) · [Markdown, JSON, нейросети, PDF](docs/import-export.md) · [безопасность](docs/security.md) ·
-[API](docs/api.md) · [стили сайта](docs/styles.md) · [разработчикам](docs/development.md) · [для нейросетей и агентов](AGENTS.md)
+[API](docs/api.md) · [стили сайта](docs/styles.md) · [разработчикам](docs/development.md) · [статья для ИИ-агентов](docs/agents.md) · [для нейросетей и агентов](AGENTS.md)
 
 ## Безопасность — коротко
 

@@ -41,7 +41,8 @@ HTML внутри Markdown не выполняется: всё проходит 
 
 ## JSON
 
-`Ted.toBlocks(html)` → список блоков; `Ted.fromBlocks(list, { blocks, skipped })` → HTML. Полями описываются все блоки
+`Ted.toBlocks(html)` → список блоков; `Ted.fromBlocks(list, { blocks, skipped })` → HTML; на сервере — `$ted->fromJson($list, $preset, $skipped)`
+(тот же HTML, см. [API](api.md#наполнение-редактора-скриптом-или-агентом), инструкция для агентов — [agents.md](agents.md)). Полями описываются все блоки
 (`Ted.blockJsonTypes`): `p`, `h2`…`h6`, `ul`, `ol`, `checklist`, `quote`, `callout`, `steps`, `facts`, `proscons`, `code`,
 `image`, `gallery`, `video`, `audio`, `file`, `hr`, `table`, `accordion`, `tabs`, `columns`, `button`, `product`, `embed`,
 `iframe`, `toc`. Пример каждого — `block.json → jsonExample` блока (его же видит нейросеть в промте).
