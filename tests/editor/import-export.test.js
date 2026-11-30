@@ -4,7 +4,7 @@ import { make, Ted } from '../helpers.js';
 group("Результат импорта изображения и большого блока кода", () => {
   test('картинка внутри абзаца — отдельным блоком «Изображение» между частями текста; опасный адрес отбрасывается', () => {
     const out = Ted.clean('<p>До <img src="/uf/images/x.webp" alt="Кот"> после</p><p><a href="/big.jpg"><img src="/uf/images/y.webp" alt=""></a></p><p>текст <span><img src="javascript:alert(1)"></span></p>');
-    eq(out.split('\n').map((l) => l.replace(/ loading="lazy"/, '')).join('|'),
+    eq(out.split('\n').map((l) => l.replace(/ loading="lazy"( decoding="async")?/, '')).join('|'),
       '<p>До</p>|<figure class="ted-media ted-media--image"><img src="/uf/images/x.webp" alt="Кот"></figure>|<p>после</p>|<figure class="ted-media ted-media--image"><img src="/uf/images/y.webp" alt=""></figure>|<p>текст</p>');
   });
   test('код на 2000 строк загружается и собирается быстро (Safari: было 28 с)', () => {
@@ -207,5 +207,65 @@ group("Печать и независимость экземпляров", () =>
     frame.remove();
     void orig;
     ed.destroy();
+  });
+
+  test('название документа (title, 30.11): печать начинается с h1 и названия в <title>; setTitle меняет на лету; без title — как раньше', async () => {
+    const { printDoc } = await import('../../resources/js/ui/exchange.js');
+    const ed = make('<h2>Раздел</h2><p>x</p>', { title: 'Выставление КП' }, { width: 1000 });
+    try {
+      printDoc(ed);
+      let frame = document.querySelector('iframe[data-ted-print]');
+      frame.contentWindow.print = () => {};
+      let doc = frame.contentDocument;
+      eq(doc.querySelector('.ted-content').firstElementChild.outerHTML, '<h1 class="ted-print-title">Выставление КП</h1>', 'первым — название');
+      eq(doc.title, 'Выставление КП', 'имя PDF по умолчанию');
+      frame.remove();
+      ed.setTitle('Глоссарий <новый>');
+      printDoc(ed);
+      frame = document.querySelector('iframe[data-ted-print]');
+      frame.contentWindow.print = () => {};
+      doc = frame.contentDocument;
+      eq(doc.querySelector('.ted-print-title').textContent, 'Глоссарий <новый>', 'новое название, текстом');
+      frame.remove();
+      ed.setTitle('');
+      printDoc(ed);
+      frame = document.querySelector('iframe[data-ted-print]');
+      frame.contentWindow.print = () => {};
+      ok(!frame.contentDocument.querySelector('.ted-print-title'), 'без названия — без заголовка');
+      frame.remove();
+    } finally { ed.destroy(); }
+  });
+
+  test('имя файла выгрузки по-русски (30.11): «Глоссарий: термины» → «Глоссарий термины»; недопустимые знаки убраны; пусто — statya', async () => {
+    const { exportName } = await import('../../resources/js/ui/exchange.js');
+    const n = (title, fileName) => exportName({ options: { title, fileName } });
+    eq(n('Глоссарий: термины'), 'Глоссарий термины');
+    eq(n('a/b' + String.fromCharCode(92) + 'c*?"<>|d.'), 'a b c d');
+    eq(n(''), 'statya');
+    eq(n('', 'page-name'), 'page-name', 'без названия — fileName');
+    eq(n('я'.repeat(150)).length, 100, 'до 100 знаков');
+  });
+
+  test('Word и Markdown с названием (30.11): Word начинается с заголовка 1, Markdown — со строки «# Название»; файлы — по названию', async () => {
+    const { exportMarkdown, exportWord } = await import('../../resources/js/ui/exchange.js');
+    const { unzip } = await import('../../resources/js/core/docx.js');
+    const ed = make('<h2>Раздел</h2><p>Текст</p>', { title: 'Глоссарий: термины' }, { width: 1000 });
+    const got = [];
+    const realUrl = URL.createObjectURL;
+    const realClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => { got.push({ blob }); return 'blob:x'; };
+    HTMLAnchorElement.prototype.click = function () { got[got.length - 1].name = this.download; };
+    try {
+      exportMarkdown(ed);
+      await exportWord(ed);
+      eq(got.map((g) => g.name).join(), 'Глоссарий термины.md,Глоссарий термины.docx');
+      ok((await got[0].blob.text()).startsWith('# Глоссарий: термины' + String.fromCharCode(10, 10)), 'Markdown: первой строкой название');
+      const files = unzip(await got[1].blob.arrayBuffer());
+      const xml = new TextDecoder().decode(await files.get('word/document.xml')());
+      const first = new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'p')[0];
+      ok(first && first.innerHTML.includes('Heading1') && first.textContent.includes('Глоссарий: термины'), 'Word: первым абзацем — заголовок 1 с названием');
+      const core = new TextDecoder().decode(await files.get('docProps/core.xml')());
+      ok(core.includes('<dc:title>Глоссарий: термины</dc:title>'), 'Word: название в свойствах файла');
+    } finally { URL.createObjectURL = realUrl; HTMLAnchorElement.prototype.click = realClick; ed.destroy(); }
   });
 });

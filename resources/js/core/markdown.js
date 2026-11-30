@@ -225,7 +225,8 @@ function blocksMd(root) {
 }
 
 /** Сохранённый HTML texted → Markdown-документ. */
-export function htmlToMarkdown(html, doc = document) {
+// разбор — в отдельном пустом документе: картинки статьи при выгрузке не грузятся (30.11)
+export function htmlToMarkdown(html, doc = document.implementation.createHTMLDocument('')) {
   const box = doc.createElement('div');
   box.innerHTML = String(html || '');
   const root = box.querySelector(':scope > .ted-content') || box;

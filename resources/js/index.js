@@ -40,7 +40,7 @@ import '../../blocks/tabs/tabs.js';
 import '../../blocks/toc/toc.js';
 import '../../blocks/columns/columns.js';
 
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 
 const Ted = {
   version: VERSION,
@@ -113,9 +113,10 @@ const Ted = {
 
   /** Очистить произвольный HTML так же, как редактор; { blocks } или { preset } — ещё и привести блоки к разрешённым (запрещённые → текст). */
   clean(html, { blocks, preset } = {}) {
-    const frag = sanitizeHTML(html);
+    const doc = document.implementation.createHTMLDocument('');   // очистка вне страницы: картинки не грузятся (30.11)
+    const frag = sanitizeHTML(html, doc);
     const set = resolveBlocks(preset || blocks);
-    return serializeBlocks(set ? restrictBlocks(frag, set, document) : frag);
+    return serializeBlocks(set ? restrictBlocks(frag, set, doc) : frag);
   },
 
   /** Уничтожить редактор по элементу, селектору или экземпляру (все три способа равнозначны). */

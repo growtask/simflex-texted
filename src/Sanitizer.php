@@ -64,7 +64,7 @@ final class Sanitizer
     /** Атрибуты по тегам; class и id разрешены везде отдельной проверкой. */
     private const ATTRS = [
         'a' => ['href', 'target', 'rel', 'download', 'data-ted-video'],
-        'img' => ['src', 'alt', 'width', 'height', 'loading', 'srcset', 'sizes'],
+        'img' => ['src', 'alt', 'width', 'height', 'loading', 'decoding', 'srcset', 'sizes'],
         'source' => ['src', 'srcset', 'type', 'media', 'sizes'],
         'video' => ['src', 'controls', 'preload', 'playsinline', 'poster', 'width', 'height', 'loop', 'muted'],
         'audio' => ['src', 'controls', 'preload', 'loop', 'muted', 'title'],
@@ -85,18 +85,25 @@ final class Sanitizer
     /** Сайты блока «iFrame» на время очистки: null — любой https (ted.config.php → iframe.hosts). */
     private static ?array $frameHosts = null;
 
+    /** Размеры картинки по адресу на время очистки: fn(string $src): ?array{0: int, 1: int} (Config::clean — свои файлы). */
+    private static $imageSize = null;
+
     /**
      * Очистить HTML. $allowHosts — свои хосты для iframe (https), если нужны сверх списка видеохостов.
      * $frameHosts — сайты для блока «iFrame»: null — любой https (по умолчанию), список — только эти (Config::clean).
+     * $imageSize — размеры картинок без width/height: fn(string $src): ?[ширина, высота] (Config::clean — файлы из папки загрузок).
      */
-    public static function clean(string $html, array $allowHosts = [], ?array $frameHosts = null): string
+    public static function clean(string $html, array $allowHosts = [], ?array $frameHosts = null, ?callable $imageSize = null): string
     {
         $previousHosts = self::$frameHosts;
+        $previousSize = self::$imageSize;
         self::$frameHosts = $frameHosts === null ? null : array_map('strtolower', $frameHosts);
+        self::$imageSize = $imageSize;
         try {
             return self::cleanDocument($html, $allowHosts);
         } finally {
             self::$frameHosts = $previousHosts;
+            self::$imageSize = $previousSize;
         }
     }
 
@@ -140,11 +147,32 @@ final class Sanitizer
         }
         $hosts = array_merge(self::IFRAME_HOSTS, array_map('strtolower', $allowHosts));
         self::walk($body, $hosts);
+        if (self::$imageSize !== null) {
+            self::addImageSizes($body);
+        }
         $out = '';
         foreach (iterator_to_array($body->childNodes) as $node) {
             $out .= $doc->saveHTML($node);
         }
         return trim($out);
+    }
+
+    /**
+     * Картинкам без размеров — width/height (30.11): место под фото занято до загрузки, страница не «прыгает»,
+     * а ленивая загрузка берёт только картинки у экрана, а не всю «сжатую» статью.
+     */
+    private static function addImageSizes(DOMElement $body): void
+    {
+        foreach (iterator_to_array($body->getElementsByTagName('img')) as $img) {
+            if ($img->hasAttribute('width') || $img->hasAttribute('height') || $img->getAttribute('src') === '') {
+                continue;
+            }
+            $size = (self::$imageSize)($img->getAttribute('src'));
+            if (is_array($size) && ($size[0] ?? 0) > 0 && ($size[1] ?? 0) > 0) {
+                $img->setAttribute('width', (string) (int) $size[0]);
+                $img->setAttribute('height', (string) (int) $size[1]);
+            }
+        }
     }
 
     private static function walk(DOMNode $parent, array $hosts): void
