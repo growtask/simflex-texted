@@ -40,6 +40,16 @@ group("Перенос статьи через Markdown и JSON", () => {
     const html = Ted.fromMarkdown(MD);
     eq(Ted.fromMarkdown(Ted.toMarkdown(html)), html);
   });
+  test('общие примеры с сервером (tests/json/vectors.json, 30.11): браузер собирает из JSON тот же HTML, что ждёт PHP (Blocks::fromJson)', async () => {
+    const { blocksToHtml } = await import('../../resources/js/core/blocks-json.js');
+    const data = await (await fetch(new URL('../json/vectors.json', import.meta.url))).json();
+    ok(data.length > 30, 'примеров ' + data.length);
+    for (const v of data) {
+      const skipped = [];
+      eq(blocksToHtml(v.blocks, skipped), v.html, v.name + ' — пересоберите: php bin/make-json-vectors.php (и проверьте <Тип>Json.php)');
+      eq(JSON.stringify(skipped), JSON.stringify(v.skipped), v.name + ': пропущенные виды');
+    }
+  });
   test('JSON туда и обратно без потерь: Ted.toBlocks → Ted.fromBlocks', () => {
     const html = Ted.fromMarkdown(MD);
     const blocks = Ted.toBlocks(html);

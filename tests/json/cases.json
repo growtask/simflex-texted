@@ -1,0 +1,132 @@
+[
+  { "name": "абзацы: фон, выравнивание, переносы, спецсимволы", "blocks": [
+    { "type": "p", "text": "Строка 1\nСтрока 2\r\nСтрока 3" },
+    { "type": "p", "text": "<b>не тег</b> & \"кавычки\" 'апостроф'", "bg": "gray", "align": "center" },
+    { "type": "p", "text": "", "bg": "red", "align": "left" },
+    { "type": "p" },
+    { "type": "p", "text": 42, "bg": "color2", "align": "right" },
+    { "type": "p", "text": true },
+    { "type": "p", "text": 1.5 },
+    { "type": "p", "text": ["a", "b", null, 3] },
+    { "type": "p", "text": { "x": 1 } }
+  ] },
+  { "name": "заголовки: якорь, фон, плохой якорь, псевдонимы", "blocks": [
+    { "type": "h2", "text": "Раздел", "anchor": "plan", "bg": "color1" },
+    { "type": "h3", "text": "Плохой якорь", "anchor": "не латиница" },
+    { "type": "h4", "text": "Якорь-число", "anchor": 12 },
+    { "type": "h5", "text": "Длинный якорь", "anchor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    { "type": "h6", "text": "Шестой\nуровень", "align": "center" }
+  ] },
+  { "name": "списки, чек-лист, факты, шаги, плюсы и минусы", "blocks": [
+    { "type": "ul", "items": ["один", "два\nстроки", 3, null] },
+    { "type": "ol", "items": [] },
+    { "type": "ol" },
+    { "type": "checklist", "items": ["задача", { "text": "сделано", "checked": true }, { "text": "нет", "checked": 0 }, 5] },
+    { "type": "facts", "items": [{ "value": "120+", "label": "клиентов\nпо стране" }, { "value": 24 }, "строка"] },
+    { "type": "steps", "items": [{ "title": "Скачайте", "text": "Файл" }, { "title": "Установите" }] },
+    { "type": "proscons", "pros": { "items": ["Быстро", "Дёшево"] }, "cons": { "title": "Но", "items": [] } },
+    { "type": "proscons" }
+  ] },
+  { "name": "цитата, выноска, код, линия", "blocks": [
+    { "type": "quote", "text": "Цитата\nв две строки", "author": { "name": "Имя", "role": "Роль" } },
+    { "type": "quote", "text": "Без роли", "author": { "name": "Имя" } },
+    { "type": "quote", "text": "Без автора", "author": "строка" },
+    { "type": "blockquote", "text": "Другое имя блока" },
+    { "type": "callout", "title": "Важно", "text": "Текст\nвыноски" },
+    { "type": "callout" },
+    { "type": "code", "lang": "php", "code": "<?php echo \"&amp;\";\n  $a = 1;" },
+    { "type": "pre", "code": "без языка" },
+    { "type": "code", "lang": "<script>", "code": "" },
+    { "type": "hr" }
+  ] },
+  { "name": "таблица: шапка, без шапки, формулы, разная длина строк, подпись", "blocks": [
+    { "type": "table", "rows": [["Тариф", "Цена", "Кол-во"], ["Базовый", "990 ₽"], ["Итого", { "text": "990", "formula": "=B2" }, { "text": "", "formula": "не формула" }]], "caption": "Цены" },
+    { "type": "table", "rows": [["a", "b"], ["c\nd", null]], "head": false, "plain": true },
+    { "type": "table", "rows": [] },
+    { "type": "table" },
+    { "type": "table", "rows": [["x"], "не строка", { "a": 1 }], "head": 0 }
+  ] },
+  { "name": "аккордеон, вкладки, колонки: вложенные блоки и текст", "blocks": [
+    { "type": "accordion", "items": [
+      { "question": "Вопрос?", "text": "Ответ", "open": true },
+      { "question": "Второй", "blocks": [{ "type": "h3", "text": "Заголовок" }, { "type": "ul", "items": ["пункт"] }, { "type": "неизвестный" }] },
+      { "question": "Пустой" }
+    ] },
+    { "type": "tabs", "items": [{ "title": "Первая", "text": "Текст" }, { "title": "Вторая", "blocks": [{ "type": "table", "rows": [["a"]] }] }] },
+    { "type": "columns", "columns": [{ "text": "Одна колонка" }] },
+    { "type": "columns", "columns": [{ "text": "1" }, { "text": "2" }, { "text": "3" }, { "text": "4" }, { "text": "5" }] },
+    { "type": "columns" },
+    { "type": "columns", "columns": [{ "blocks": [{ "type": "accordion", "items": [{ "question": "В колонке", "text": "ответ" }] }] }, { "blocks": [{ "type": "markdown", "text": "**жирный** в колонке" }] }] }
+  ] },
+  { "name": "медиа: фото, галерея, видео, аудио, файлы", "blocks": [
+    { "type": "image", "url": "/uf/images/a.webp", "alt": "Описание \"в кавычках\"", "caption": "Подпись" },
+    { "type": "image", "url": "javascript:alert(1)" },
+    { "type": "gallery", "items": [{ "url": "/uf/images/a.webp", "alt": "А", "caption": "Первая" }, { "url": "/uf/images/b.webp" }], "caption": "Галерея" },
+    { "type": "video", "url": "https://youtu.be/dQw4w9WgXcQ", "embed": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "name": "Смотреть" },
+    { "type": "video", "url": "/uf/video/a.mp4" },
+    { "type": "audio", "url": "/uf/audio/a.mp3", "caption": "Запись" },
+    { "type": "file", "url": "/uf/files/a.pdf", "name": "Договор.pdf" },
+    { "type": "file", "items": [{ "url": "/uf/files/a.pdf" }, { "url": "/uf/files/b.docx", "name": "Б" }] }
+  ] },
+  { "name": "кнопка и баннер", "blocks": [
+    { "type": "button", "buttons": [{ "text": "Каталог", "url": "/catalog" }, { "text": "Позвонить", "url": "tel:+79990000000", "newTab": true }, { "text": "Третья", "url": "/x" }], "align": "center" },
+    { "type": "button", "text": "  Одна кнопка  ", "url": " https://example.com/ ", "newTab": 1, "align": "left" },
+    { "type": "button", "buttons": [{ "text": "Плохая ссылка", "url": "javascript:alert(1)" }, { "text": "", "url": "/empty" }] },
+    { "type": "button", "buttons": [{ "url": "/без-текста" }] },
+    { "type": "button", "banner": { "title": "Скидка 10%", "text": "До конца месяца" }, "buttons": [{ "text": "Купить", "url": "/sale" }, { "text": "Вторая", "url": "/no" }] },
+    { "type": "button", "banner": { "title": " " } },
+    { "type": "button", "banner": true, "buttons": [{ "text": "Только кнопка" }] }
+  ] },
+  { "name": "карточка ссылки: полная, компактная, соцсеть, русский домен, плохие поля", "blocks": [
+    { "type": "embed", "url": "https://www.example.com/article", "title": "  Заголовок   статьи ", "text": "Описание\nв две строки", "image": "https://example.com/cover.jpg", "date": "30.11.2026", "views": "1.2K", "likes": "12 300", "button": "Читать" },
+    { "type": "embed", "url": "https://t.me/channel/123", "title": "Канал Гротеска", "compact": true },
+    { "type": "embed", "url": "https://сайт.рф/статья", "description": "Только описание" },
+    { "type": "embed", "url": "/blog/post", "site": "Блог", "author": "Не возьмётся", "id": "post-1 <x>", "avatar": "/uf/images/av.webp" },
+    { "type": "embed", "url": "javascript:alert(1)", "title": "Не будет" },
+    { "type": "embed", "url": "https://example.com/", "views": "много", "image": "data:image/png;base64,AAA", "title": "😀😀😀 эмодзи в начале" },
+    { "type": "embed", "url": "https://vk.com/wall-1_2", "title": "", "sub": "Своя подпись" }
+  ] },
+  { "name": "товар: цены числом и строкой, старая цена, каталог", "blocks": [
+    { "type": "product", "name": "Наушники", "price": 12900, "oldPrice": 16900, "url": "/catalog/headphones", "image": "https://example.com/p.jpg" },
+    { "type": "product", "name": "Дешёвый", "price": 1234.5, "oldPrice": 999 },
+    { "type": "product", "title": "Строкой", "price": "1 990", "old": "2 490 ₽", "url": "https://shop.example.com/x" },
+    { "type": "product", "name": "Валюта", "price": "$19.99" },
+    { "type": "product", "name": "Плохая цена", "price": "дорого" },
+    { "type": "product", "id": "SKU-42 x", "name": "Из каталога", "price": 100000.129, "url": "/p/42" },
+    { "type": "product", "name": "", "price": "" },
+    { "type": "product", "name": "Цена нулём", "price": 0 }
+  ] },
+  { "name": "iFrame: пропорция, высота, плохие адреса", "blocks": [
+    { "type": "iframe", "url": "https://example.com/widget", "ratio": "4:3", "caption": "Виджет" },
+    { "type": "iframe", "url": "https://example.com/form", "height": "600px" },
+    { "type": "iframe", "url": "https://example.com/tall", "height": 99999 },
+    { "type": "iframe", "url": "https://example.com/low", "height": 10, "ratio": "5:4" },
+    { "type": "iframe", "url": "http://example.com/" },
+    { "type": "iframe", "url": "https://user:pass@example.com/" },
+    { "type": "iframe", "url": "https://example.com:8443/" },
+    { "type": "iframe", "url": "https://example.com/a b" }
+  ] },
+  { "name": "содержание: якоря, фон, заголовок", "blocks": [
+    { "type": "toc", "title": "Оглавление", "items": [{ "text": "Глава", "anchor": "glava" }, { "text": "Плохая", "anchor": "плохая" }, { "text": "Без якоря" }, null], "bg": "gray" },
+    { "type": "toc" },
+    { "type": "toc", "title": "" }
+  ] },
+  { "name": "html, markdown, неизвестные и испорченные описания", "blocks": [
+    { "type": "html", "html": "<p>Как <strong>есть</strong></p>" },
+    { "type": "html" },
+    { "type": "неизвестный", "text": "x" },
+    { "type": "background", "text": "блок без сборки из JSON" },
+    { "text": "без вида" },
+    null,
+    "строка",
+    { "type": 5 },
+    { "type": "markdown", "text": "## Подзаголовок\n\nТекст" }
+  ] },
+  { "name": "markdown: весь документ", "blocks": [
+    { "type": "markdown", "text": "# Заголовок\n\nАбзац **жирный**, __тоже__, *курсив*, _курсив_, слово_с_подчёркиванием, ~~зачёркнутый~~, `код <b>`, [ссылка](https://example.com \"title\"), ![картинка](/uf/images/a.webp), <https://example.com/auto>.\nВторая строка абзаца  \nс переносом\\\nи ещё.\n\nЭкранирование: \\*не курсив\\*, \\<тег\\>, 2 \\+ 2.\n\n## Списки\n\n- один\n- два\n  - вложенный\n  - ещё\n    1. глубже\n- три\n  продолжение пункта\n\n1. первый\n2) второй\n\n* [ ] задача\n* [x] сделано\n\n- [ ] смешанный\n- обычный\n\n---\n\nТекст\n---\n\n***\n\n> Цитата\n> в две строки\n>\n> - и список\n\n> [!WARNING]\n> Без своего заголовка\n\n> [!tip] Свой заголовок\n> текст *выноски*\n\n```JS\nconst a = 1 < 2;\n\tотступ табом\n```\n\n~~~\nбез языка\n~~~\n\n| Имя | Цена |\n|:---|---:|\n| Коврик | 990 |\n| Одна ячейка |\n| a | b | лишняя |\n\n###### Шестой уровень #####\n\n####### семь решёток — абзац\n\nПоследний абзац\n" },
+    { "type": "markdown", "text": "```\nнезакрытый код\nдо конца" },
+    { "type": "markdown", "text": "" },
+    { "type": "markdown" },
+    { "type": "markdown", "text": "Неразрывный пробел,  два подряд и тире — «кавычки» _русский курсив_ и *ещё*\r\nWindows-перенос" }
+  ] }
+]

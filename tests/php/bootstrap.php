@@ -25,7 +25,8 @@ spl_autoload_register(static function (string $class): void {
     $relative = substr($class, strlen($prefix));
     if (str_starts_with($relative, 'Blocks\\')) {
         $name = substr($relative, strlen('Blocks\\'));
-        $folder = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $name));
+        // сборка из JSON — <Тип>Json.php в папке блока (blocks/list/ListJson.php)
+        $folder = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', (string) preg_replace('/(?<=.)Json$/', '', $name)));
         $file = $root . '/blocks/' . $folder . '/' . $name . '.php';
     } else {
         $file = $root . '/src/' . str_replace('\\', '/', $relative) . '.php';

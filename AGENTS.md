@@ -119,7 +119,9 @@ CMS даёт редактору: поле `textarea`, адрес загрузк�
 `Ted.init`, `Ted.get`, `Ted.clean`, `Ted.fromBlocks` / `Ted.toBlocks`, `Ted.fromMarkdown` / `Ted.toMarkdown`,
 `Ted.createUpload`, `Ted.registerBlock`, `Ted.definePreset`, `Ted.addLang`; у редактора — `getHTML`, `setHTML`, `save`,
 `setMode`, `setTheme`, `setLang`, `setReadOnly`. Сервер — `Simflex\Texted\Config` (`load`, `fromArray`, `clean`,
-`save`, `getClient`, `getClientJson`, `respondToUpload`, `respondToOpenGraph`). Подробно — [docs/api.md](docs/api.md).
+`save`, `fromJson`, `getClient`, `getClientJson`, `respondToUpload`, `respondToOpenGraph`). Подробно — [docs/api.md](docs/api.md).
+Сборка блока из JSON — в браузере `fromJson` в `blocks/<тип>/<тип>.js`, на сервере `blocks/<тип>/<Тип>Json.php`: меняются вместе,
+потом `php bin/make-json-vectors.php` (общие примеры `tests/json/vectors.json`). Инструкция для агентов — [docs/agents.md](docs/agents.md).
 Несовместимые изменения API (JS `Ted.*`, PHP-классы, разметка `ted-*`) — в `CHANGELOG.md` с разделом «Переход».
 
 ## 11. Готово, когда
