@@ -1,4 +1,4 @@
-/*! Ted 1.5.1 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-11-30 12:00 */
+/*! Ted 1.5.2 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-01 15:27 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -3015,8 +3015,6 @@ textarea.ted-editor[data-ted-theme="dark"],
   padding: 24px 0 48px;
   animation: ted-ui-fade 0.16s var(--ui-ease);
 }
-
-.ted-ui-view > .ted-ui-column > .ted-content > :last-child { padding-bottom: 0; margin-bottom: 0; }
 
 @container ted (width < 840px) {
   .ted-ui-preview > .ted-ui-view { padding-top: 16px; }

@@ -111,8 +111,6 @@
   animation: ted-ui-fade 0.16s var(--ui-ease);
 }
 
-.ted-ui-view > .ted-ui-column > .ted-content > :last-child { padding-bottom: 0; margin-bottom: 0; }
-
 @container ted (width < 840px) {
   .ted-ui-preview > .ted-ui-view { padding-top: 16px; }
 }
