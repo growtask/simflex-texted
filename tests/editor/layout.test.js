@@ -127,6 +127,23 @@ group("Удаление блока и шапка просмотра", () => {
       }
     }
   });
+
+  test('просмотр: у последнего блока не снимаются ни поле, ни отступ — «Открыть» карточки ссылки не прилипает к рамке (заказчик 01.12)', async () => {
+    const card = '<div class="ted-embed"><div class="ted-embed__head"><span class="ted-embed__avatar">КР</span><span class="ted-embed__who"><span class="ted-embed__name">Статья</span></span></div><p class="ted-embed__text">Описание</p><div class="ted-embed__foot"><a class="ted-embed__open" href="/wiki/1">Открыть</a></div></div>';
+    const ed = make('<p>текст</p>' + card, { preview: 'inline' }, { width: 1000 });
+    try {
+      ed.setMode('view');
+      await wait(50);
+      const e = ed.ui.querySelector('.ted-ui-view .ted-content > .ted-embed');
+      ok(e && e === e.parentElement.lastElementChild, 'карточка — последний блок просмотра');
+      eq(getComputedStyle(e).paddingBottom, getComputedStyle(e).paddingTop, 'поле снизу как сверху');
+      eq(getComputedStyle(e).marginBottom, getComputedStyle(ed.ui.querySelector('.ted-ui-view .ted-content > p')).marginBottom, 'отступ снизу как у других блоков: в просмотре отступы не снимаются');
+      const gap = e.getBoundingClientRect().bottom - e.querySelector('.ted-embed__open').getBoundingClientRect().bottom;
+      ok(gap >= 16, `от «Открыть» до рамки ${gap} px`);
+    } finally {
+      ed.destroy();
+    }
+  });
 });
 
 group("Прокрутка к месту правки", () => {
