@@ -108,3 +108,7 @@
 }
 /* примерка «Сбросить цвет»: покрашенные слова — как обычный текст */
 .ted-ui-editable mark[data-tedui-pv][data-tedui-pv][data-tedui-pv] { color: inherit; background: none; }
+
+/* Поля ввода внутри блоков (адрес карточки ссылки и iFrame, подписи, поля товара): блок-объект запрещает выделение
+   (user-select: none), а поле его наследовало — текст в поле не выделялся ни мышью, ни Ctrl+A (заказчик 02.12) */
+.ted-ui-editable :is(input, textarea) { -webkit-user-select: text; user-select: text; }

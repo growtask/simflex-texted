@@ -59,6 +59,22 @@ group('Встраивание: правка', () => {
     ok(!/ted-embed__name/.test(html(ed)), 'Undo');
   });
 
+  test('текст в поле ссылки выделяется мышью и Ctrl+A, выделение видно; редактор Ctrl+A не перехватывает (заказчик 02.12)', async () => {
+    const { ed, input } = await insertWith('blog.example.com/spring');
+    try {
+      eq(getComputedStyle(input).userSelect, 'text', 'поле разрешает выделение (блок-объект его запрещает)');
+      const hl = getComputedStyle(input, '::selection').backgroundColor;
+      ok(hl !== 'rgba(0, 0, 0, 0)' && hl !== 'transparent', `подсветка выделения в поле видна: ${hl}`);
+      const ev = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true });
+      input.dispatchEvent(ev);
+      ok(!ev.defaultPrevented, 'редактор не перехватил Ctrl+A — браузер выделит текст поля');
+      const sel = document.getSelection();
+      ok(!(sel.rangeCount && sel.getRangeAt(0).toString().includes('до')), 'статья не выделена');
+    } finally {
+      ed.destroy();
+    }
+  });
+
   test('сервер не дал карточку — сообщение, поле не очищается; без провайдера — понятное сообщение', async () => {
     const { ed, el, input } = await insertWith('https://fail.example.com/x');
     const said = [];
