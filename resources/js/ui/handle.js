@@ -241,8 +241,9 @@ export class BlockHandle {
     const side = this.noRoomLeft(block);   // вторая и следующие колонки: слева соседняя колонка
     const mobile = this.editor.ui.clientWidth < 480 || side;   // во второй колонке — как на телефоне
     this.ctrlAnchor.hidden = !block.id;
-    // единственный пустой блок в теле контейнера (колонка, ответ, вкладка) удалять нечего — корзины нет (заказчик 02.12)
-    this.ctrlTrash.hidden = inHostOf(block) && block.parentNode.children.length === 1 && isEmptyBlock(block);
+    // единственный пустой блок статьи удалять нечего — корзины нет; в колонках, ответах, вкладках корзина у любого блока
+    // (заказчик 02.12)
+    this.ctrlTrash.hidden = block.parentNode === this.root && this.root.children.length === 1 && isEmptyBlock(block);
     // строкой: узкий редактор и вторая колонка (заказчик 02.12: в широком редакторе кнопки стояли столбиком и наезжали на ⠿ колонки)
     this.controls.classList.toggle('is-row', mobile);
     // узкий редактор: строка кнопок над блоком, над его рамкой (рамка — 8 вокруг блока), поверх — блок не сдвигается.
@@ -799,7 +800,11 @@ export class BlockHandle {
     if (ed.popover.isOpen) ed.popover.close();   // окно удаляемого блока («Настройки товара»…) — вместе с ним
     ed.history.commit();
     let next = block.nextElementSibling || block.previousElementSibling;
+    const host = inHostOf(block) ? block.parentNode : null;
     block.remove();
+    // последний блок колонки, ответа, вкладки удалён — в теле остаётся пустой абзац (тело не бывает пустым; заказчик 02.12:
+    // удаляться должен любой блок)
+    if (host && !host.firstElementChild) next = host.appendChild(emptyBlock(document));
     normalizeRoot(this.root);   // если блоков не осталось — появится пустой абзац с заглушкой
     if (!next || !next.isConnected) next = this.root.firstElementChild;
     this.setFocused(null);
