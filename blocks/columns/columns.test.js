@@ -182,4 +182,62 @@ group('Колонки: точки подключения реестра', () => 
     eq(ed.editable.querySelectorAll('.ted-columns__col').length, 2, 'меньше двух — нельзя');
     ed.destroy();
   });
+
+  test('кнопки во второй колонке: ⠿ 🗑 абзаца строкой левее ⠿ колонки, на одной высоте, не наезжают; корзина у любого блока, и у единственного в колонке (заказчик 02.12)', async () => {
+    const ed = make(COLS('<p>А</p>', '<p>Б</p><p>В</p>') + '<p>после</p>', {}, { width: 1000 });
+    try {
+      const cols = ed.editable.querySelectorAll('.ted-columns__col');
+      caret(ed, cols[1].querySelector('p'));
+      await wait(250);   // строка кнопок плавно переезжает (0,14 с)
+      const h = ed.handle;
+      ok(h.controls.classList.contains('is-row'), 'кнопки блока строкой');
+      // целевое место строки (style), а не прямоугольник: она плавно переезжает, и пересчёт раскладки может сдвинуть её позже
+      const colW = h.column.clientWidth;
+      const aRight = colW - parseFloat(h.controls.style.right), aMid = parseFloat(h.controls.style.top) + h.controls.offsetHeight / 2;
+      const bLeft = h.itemControls.offsetLeft, bMid = h.itemControls.offsetTop + h.itemControls.offsetHeight / 2;
+      ok(aRight <= bLeft, `не наезжают: ${aRight} ≤ ${bLeft}`);
+      ok(Math.abs(aMid - bMid) <= 1, `по одной высоте: центры ${aMid} и ${bMid}`);
+      const tb = Number(getComputedStyle(ed.ui.querySelector('.ted-ui-toolbar')).zIndex) || 0;
+      ok(Number(getComputedStyle(h.controls).zIndex) > tb && Number(getComputedStyle(h.itemControls).zIndex) > tb, 'у первого блока статьи кнопки не уходят под шапку редактора (заказчик 02.12)');
+      ed.setHTML(COLS('<p>А</p>', '<p><br></p>'));
+      caret(ed, ed.editable.querySelectorAll('.ted-columns__col')[1].querySelector('p'));
+      await wait(30);
+      ok(!h.ctrlTrash.hidden, 'и у единственного абзаца колонки корзина есть (заказчик 02.12: удаляется любой блок)');
+      ed.setHTML('<p><br></p>');
+      caret(ed, ed.editable.querySelector('p'));
+      await wait(30);
+      ok(h.ctrlTrash.hidden, 'единственный пустой блок статьи — без корзины (удалять нечего)');
+      ed.setHTML('<p><br></p><p>второй</p>');
+      caret(ed, ed.editable.querySelector('p'));
+      await wait(30);
+      ok(!h.ctrlTrash.hidden, 'пустой блок, когда есть другие, — с корзиной');
+      ed.setHTML(COLS('<p>А</p>', '<h3>Заголовок</h3>'));
+      const only = ed.editable.querySelectorAll('.ted-columns__col')[1];
+      h.remove(only.firstElementChild);
+      eq(only.innerHTML.replace(/ data-tedui-[a-z]+="[^"]*"/g, '').replace(/ data-tedui-[a-z]+/g, ''), '<p><br></p>', 'единственный блок колонки удалён — в колонке пустой абзац');
+      eq(ed.editable.querySelectorAll('.ted-columns__col').length, 2, 'колонка на месте');
+    } finally {
+      ed.destroy();
+    }
+  });
+
+  test('⠿ колонки — меню «Удалить колонки»: удаляет весь блок, Undo возвращает (заказчик 02.12)', async () => {
+    const ed = make(COLS('<p>А</p>', '<p>Б</p>') + '<p>после</p>', {}, { width: 1000 });
+    try {
+      const cols = ed.editable.querySelectorAll('.ted-columns__col');
+      caret(ed, cols[1].querySelector('p'));
+      await wait(30);
+      ed.handle.openItemMenu(cols[1], ed.handle.itemGrip);
+      const items = [...document.querySelectorAll('.ted-ui-pop .ted-ui-item')].filter((i) => i.offsetParent);
+      eq(items.map((i) => i.textContent.trim()).join('|'), 'Удалить колонки');
+      items[0].click();
+      await wait(30);
+      ok(!ed.editable.querySelector('.ted-columns'), 'блок колонок удалён');
+      ok(/после/.test(html(ed)), html(ed));
+      ed.exec('undo');
+      ok(ed.editable.querySelector('.ted-columns'), 'Undo вернул колонки');
+    } finally {
+      ed.destroy();
+    }
+  });
 });

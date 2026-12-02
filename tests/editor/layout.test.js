@@ -144,6 +144,29 @@ group("Удаление блока и шапка просмотра", () => {
       ed.destroy();
     }
   });
+
+  test('меню «/» — состояния Tabs/main soft: выбранный — active, нажатие мышью — press со своим цветом текста (заказчик 02.12)', async () => {
+    for (const theme of ['light', 'dark']) {
+      const ed = make('<p>/</p>', { theme }, { width: 1000 });
+      try {
+        const p = ed.editable.querySelector('p');
+        ed.blockMenu.openAtSlash(p.firstChild, 0);
+        await wait(20);
+        const it = document.querySelector('.ted-ui-menu__list .ted-ui-item.is-active');
+        ok(it, `${theme}: есть выбранный пункт`);
+        const ui = getComputedStyle(ed.ui), cs = getComputedStyle(it);
+        const rgb = (v) => { const d = document.createElement('i'); d.style.color = v; ed.ui.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+        eq(cs.backgroundColor, rgb(ui.getPropertyValue('--ui-press')), `${theme}: фон выбранного — active`);
+        eq(cs.color, rgb(ui.getPropertyValue('--ui-active-text')), `${theme}: текст выбранного — active`);
+        ok(rgb(ui.getPropertyValue('--ui-press-text')) !== rgb(ui.getPropertyValue('--ui-active-text')), `${theme}: нажатие отличается от выбранного цветом текста`);
+        const rules = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } });
+        ok(rules.some((r) => r.selectorText && /ted-ui-menu__list \.ted-ui-item:is\(:active/.test(r.selectorText) && /--ui-press-text/.test(r.cssText)), 'правило нажатия мышью в меню есть');
+        ed.blockMenu.close?.();
+      } finally {
+        ed.destroy();
+      }
+    }
+  });
 });
 
 group("Прокрутка к месту правки", () => {

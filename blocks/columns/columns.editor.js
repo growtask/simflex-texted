@@ -5,7 +5,7 @@
 // Клавиши: Backspace в начале колонки и Delete в её конце не склеивают соседние колонки; Tab / Shift+Tab — в соседнюю колонку;
 // Enter в пустой строке последней колонки после ещё одной пустой — выход из колонок (новый абзац под блоком, решение 22.11).
 
-import { h, icon } from '../../resources/js/ui/widgets.js';
+import { h, icon, menuItem } from '../../resources/js/ui/widgets.js';
 import { getRange, placeCaret } from '../../resources/js/core/selection.js';
 import { makeColumn, COLUMNS_MAX } from './columns.js';
 import { wrapSelector, objectSelector } from '../../resources/js/core/registry.js';
@@ -39,6 +39,12 @@ export class ColumnsUI {
   itemCaret(col) { return col.firstElementChild && !col.firstElementChild.matches([wrapSelector(), 'figure', objectSelector()].filter(Boolean).join(', ')) ? col.firstElementChild : (col.querySelector(':scope > :is(p, h2, h3, h4, h5, h6)') || col); }
 
   get removedToast() { return 'Колонка удалена'; }
+
+  /** Меню ⠿ колонки (клик без перетаскивания): удалить весь блок колонок (заказчик 02.12). */
+  itemMenu(col, close) {
+    const el = col.parentNode;
+    return [menuItem({ value: 'delete', label: 'Удалить колонки', iconName: 'trash-danger', danger: true, onSelect: () => { close(); this.editor.handle.remove(el); } })];
+  }
 
   destroy() { this.ro?.disconnect(); }
 

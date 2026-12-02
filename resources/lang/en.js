@@ -298,6 +298,7 @@ addLang('en', {
   'Вопрос удалён': 'Question deleted',
   'Глава удалена': 'Chapter deleted',
   'Колонка удалена': 'Column deleted',
+  'Удалить колонки': 'Delete columns',
   'Шапка добавлена': 'Header row added',
   'Шапка убрана': 'Header row removed',
   'Ссылка добавлена': 'Link added',

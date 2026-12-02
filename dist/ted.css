@@ -1,4 +1,4 @@
-/*! Ted 1.5.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 13:17 */
+/*! Ted 1.5.4 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 14:43 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1506,6 +1506,9 @@
   --ui-hover: var(--color-main-gray-dark, #4d4d4d);
   --ui-press: var(--color-main-gray-darker, #262626);
   --ui-press-ring: var(--color-main-gray-dark, #4d4d4d);
+  --ui-hover-text: var(--color-text-icon-color1-light, #63a1f7);        /* Tabs soft hover — текст */
+  --ui-press-text: var(--color-text-icon-color1-main, #1975f7);         /* Tabs soft press — текст */
+  --ui-active-text: var(--color-text-icon-gray-white, #ffffff);         /* Tabs soft active — текст */
   --ui-pop: var(--color-main-gray-darker, #262626);
   --ui-pop-ring: var(--color-main-gray-dark, #4d4d4d);
   --ui-field: var(--color-main-gray-dark, #4d4d4d);
@@ -1566,6 +1569,9 @@
   --ui-hover: var(--ui-color-main-gray-lighter);             /* Tabs soft hover */
   --ui-press: var(--ui-color-main-color1-lighter);             /* Tabs soft press/active: main/color1/lighter */
   --ui-press-ring: transparent;
+  --ui-hover-text: var(--ui-color-text-icon-color1-main);       /* Tabs soft hover — текст */
+  --ui-press-text: var(--ui-color-text-icon-color1-darker);     /* Tabs soft press — текст */
+  --ui-active-text: var(--ui-color-text-icon-gray-darker);      /* Tabs soft active — текст */
   --ui-accent: var(--ui-color-main-color1-main);            /* main/color1/main */
   --ui-drag-ring: var(--ui-color-main-color1-light);         /* рамка перетаскивания — main/color1/light */
   --ui-pop: var(--ui-color-main-gray-white);
@@ -2028,14 +2034,21 @@ textarea.ted-editor[data-ted-theme="dark"],
 
 .ted-ui-item:hover,
 .ted-ui-item.is-focus { background: var(--ui-hover); }
-/* меню «/»: подсветка одна — выбранный пункт (мышь его и переставляет), наведение второй подсветки не даёт (проверка 22.11) */
-.ted-ui-menu__list .ted-ui-item:hover:not(.is-active) { background: transparent; }
-
 .ted-ui-item:active,
 .ted-ui-item.is-active {
   background: var(--ui-press);
   box-shadow: inset 0 0 0 2px var(--ui-press-ring);
 }
+
+/* меню «/» и «+» — состояния Tabs/main soft (заказчик 02.12, Figma «Симфлекс AI»): выбранный стрелками — active
+   (фон color1/lighter, тёмная — gray/darker с рамкой gray/dark; текст gray/darker, тёмная белый); под мышью — hover
+   (фон gray/lighter, тёмная gray/dark; текст color1/main, тёмная color1/light); зажатая кнопка мыши — press (текст
+   color1/darker, тёмная color1/main). Подсветка одна: пункт под мышью и есть выбранный (проверка 22.11) */
+.ted-ui-menu__list .ted-ui-item.is-active { color: var(--ui-active-text); }
+.ted-ui-menu__list .ted-ui-item:hover:not(.is-active) { background: transparent; }
+.ted-ui-menu__list .ted-ui-item.is-active:hover { background: var(--ui-hover); box-shadow: none; color: var(--ui-hover-text); }
+.ted-ui-menu__list .ted-ui-item:is(:active, .is-active:active) { background: var(--ui-press); box-shadow: inset 0 0 0 2px var(--ui-press-ring); color: var(--ui-press-text); }
+.ted-ui-menu__list .ted-ui-item:is(.is-active:hover, :active) > svg { color: currentColor; }
 
 .ted-ui-item.is-soon {
   opacity: 0.4;
@@ -2746,6 +2759,13 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui-controls .ted-ui-small:hover { background: var(--ui-hover); }
 
 .ted-ui-controls [data-act="grip"] { cursor: grab; }
+
+/* строка над блоком справа: во второй и следующих колонках слева места нет (там соседняя колонка) */
+.ted-ui-controls.is-row { flex-direction: row; width: max-content; }
+/* строка над блоком и ⠿ над углом колонки (карточки) у первого блока статьи попадают под шапку редактора — как на телефоне:
+   поверх шапки; пока автор работает с шапкой, скрыты (заказчик 02.12: нажать было нельзя) */
+.ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"] { z-index: 21; }
+.ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) :is(.ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"]) { opacity: 0; pointer-events: none; }
 
 /* узкий редактор (< 480): кнопки блока строкой над блоком справа — поверх, без отступа (блок не сдвигается),
    выше шапки редактора; пока автор работает с шапкой, кнопки скрыты */
