@@ -114,10 +114,9 @@
 @container ted (width < 480px) { .ted-ui-media .ted-media--file { grid-template-columns: minmax(0, 1fr); } }
 @media (hover: none) { .ted-ui-media__tools, .ted-ui-media__tile-tools { opacity: 1; } }
 
-/* Выделение текста при выборе блока не заливает подписи плашки; поля ввода остаются выделяемыми */
+/* Выделение текста при выборе блока не заливает подписи плашки; поля ввода выделяются (общее правило в ui/editing.css) */
 .ted-ui-media { -webkit-user-select: none; user-select: none; }
-.ted-ui-media :is(input, textarea, select) { -webkit-user-select: text; user-select: text; }
-.ted-ui-media ::selection { background: transparent; }
+.ted-ui-media :not(input, textarea)::selection { background: transparent; }
 
 /* Пустая плашка изображения выше: сразу видно, что здесь будет картинка (высота как у загрузки и готового изображения) */
 .ted-ui-media[data-media-kind="image"][data-media-ready="false"] .ted-ui-media__drop { flex-direction: column; min-height: min(var(--ted-media-image-height), 100cqi); border-radius: var(--ted-media-radius, 24px); }
