@@ -113,6 +113,24 @@ $check($card['url'] === 'https://blog.example.com/spring/', 'адрес стра
 $plain = OpenGraph::parse('<title>Только заголовок</title><meta name="description" content="Описание">', 'https://www.site.example/x');
 $check($plain['title'] === 'Только заголовок' && $plain['text'] === 'Описание' && $plain['site'] === 'site.example', 'без og: — title, description, домен');
 
+// кодировка windows-1251 (заказчик 02.12: карточка auto.drom.ru показывала «ñêîí…»): из заголовка ответа, из <meta charset>
+// (libxml не должен перекодировать второй раз) и без объявления; своя таблица = iconv
+$ru = 'Продажа автомобилей — «Дром» №1';
+$cp = (string) @iconv('UTF-8', 'windows-1251', $ru);
+$page = static fn(string $meta) => $meta . '<title>x</title><meta property="og:title" content="' . $cp . '">';
+$check(OpenGraph::parse($page(''), 'https://auto.drom.ru/', 'text/html; charset=windows-1251')['title'] === $ru, 'windows-1251 из заголовка ответа');
+$check(OpenGraph::parse($page('<meta charset="windows-1251">'), 'https://auto.drom.ru/')['title'] === $ru, 'windows-1251 из <meta charset>');
+$check(OpenGraph::parse($page('<meta http-equiv="Content-Type" content="text/html; charset=windows-1251">'), 'https://auto.drom.ru/')['title'] === $ru, 'windows-1251 из http-equiv');
+$check(OpenGraph::parse($page(''), 'https://auto.drom.ru/')['title'] === $ru, 'без объявления, не UTF-8 — windows-1251');
+$check(OpenGraph::parse('<meta charset="windows-1251"><meta property="og:title" content="' . $ru . '">', 'https://a.example/', 'text/html; charset=utf-8')['title'] === $ru, 'заголовок ответа utf-8 важнее meta');
+$all = '';
+for ($i = 0; $i < 256; $i++) {
+    if ($i !== 0x98) {
+        $all .= chr($i);
+    }
+}
+$conv = new \ReflectionMethod(OpenGraph::class, 'cp1251');
+$check($conv->invoke(null, $all) === (string) iconv('windows-1251', 'UTF-8', $all), 'своя таблица windows-1251 = iconv');
 $bad = OpenGraph::parse('<meta property="og:image" content="javascript:alert(1)"><meta property="og:url" content="javascript:alert(1)">', 'https://a.example/');
 $check($bad['image'] === '' && $bad['url'] === 'https://a.example/', 'javascript: в og:image и og:url отброшен');
 
