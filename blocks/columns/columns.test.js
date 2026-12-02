@@ -182,4 +182,48 @@ group('Колонки: точки подключения реестра', () => 
     eq(ed.editable.querySelectorAll('.ted-columns__col').length, 2, 'меньше двух — нельзя');
     ed.destroy();
   });
+
+  test('кнопки во второй колонке: ⠿ 🗑 абзаца строкой левее ⠿ колонки, на одной высоте, не наезжают; у единственного пустого абзаца корзины нет (заказчик 02.12)', async () => {
+    const ed = make(COLS('<p>А</p>', '<p>Б</p><p>В</p>') + '<p>после</p>', {}, { width: 1000 });
+    try {
+      const cols = ed.editable.querySelectorAll('.ted-columns__col');
+      caret(ed, cols[1].querySelector('p'));
+      await wait(250);   // строка кнопок плавно переезжает (0,14 с)
+      const h = ed.handle;
+      ok(h.controls.classList.contains('is-row'), 'кнопки блока строкой');
+      ok(!h.ctrlTrash.hidden, 'у абзаца, рядом с которым есть другие, корзина есть');
+      // целевое место строки (style), а не прямоугольник: она плавно переезжает, и пересчёт раскладки может сдвинуть её позже
+      const colW = h.column.clientWidth;
+      const aRight = colW - parseFloat(h.controls.style.right), aMid = parseFloat(h.controls.style.top) + h.controls.offsetHeight / 2;
+      const bLeft = h.itemControls.offsetLeft, bMid = h.itemControls.offsetTop + h.itemControls.offsetHeight / 2;
+      ok(aRight <= bLeft, `не наезжают: ${aRight} ≤ ${bLeft}`);
+      ok(Math.abs(aMid - bMid) <= 1, `по одной высоте: центры ${aMid} и ${bMid}`);
+      ed.setHTML(COLS('<p>А</p>', '<p><br></p>'));
+      caret(ed, ed.editable.querySelectorAll('.ted-columns__col')[1].querySelector('p'));
+      await wait(30);
+      ok(h.ctrlTrash.hidden, 'единственный пустой абзац колонки — без корзины');
+    } finally {
+      ed.destroy();
+    }
+  });
+
+  test('⠿ колонки — меню «Удалить колонки»: удаляет весь блок, Undo возвращает (заказчик 02.12)', async () => {
+    const ed = make(COLS('<p>А</p>', '<p>Б</p>') + '<p>после</p>', {}, { width: 1000 });
+    try {
+      const cols = ed.editable.querySelectorAll('.ted-columns__col');
+      caret(ed, cols[1].querySelector('p'));
+      await wait(30);
+      ed.handle.openItemMenu(cols[1], ed.handle.itemGrip);
+      const items = [...document.querySelectorAll('.ted-ui-pop .ted-ui-item')].filter((i) => i.offsetParent);
+      eq(items.map((i) => i.textContent.trim()).join('|'), 'Удалить колонки');
+      items[0].click();
+      await wait(30);
+      ok(!ed.editable.querySelector('.ted-columns'), 'блок колонок удалён');
+      ok(/после/.test(html(ed)), html(ed));
+      ed.exec('undo');
+      ok(ed.editable.querySelector('.ted-columns'), 'Undo вернул колонки');
+    } finally {
+      ed.destroy();
+    }
+  });
 });

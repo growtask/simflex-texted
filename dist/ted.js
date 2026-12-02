@@ -1,4 +1,4 @@
-/*! Ted 1.5.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 13:40 */
+/*! Ted 1.5.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 14:04 */
 (function () {
 'use strict';
 
@@ -374,6 +374,7 @@ addLang('en', {
   'Вопрос удалён': 'Question deleted',
   'Глава удалена': 'Chapter deleted',
   'Колонка удалена': 'Column deleted',
+  'Удалить колонки': 'Delete columns',
   'Шапка добавлена': 'Header row added',
   'Шапка убрана': 'Header row removed',
   'Ссылка добавлена': 'Link added',
@@ -11379,6 +11380,12 @@ class ColumnsUI {
 
   get removedToast() { return 'Колонка удалена'; }
 
+  /** Меню ⠿ колонки (клик без перетаскивания): удалить весь блок колонок (заказчик 02.12). */
+  itemMenu(col, close) {
+    const el = col.parentNode;
+    return [menuItem({ value: 'delete', label: 'Удалить колонки', iconName: 'trash-danger', danger: true, onSelect: () => { close(); this.editor.handle.remove(el); } })];
+  }
+
   destroy() { this.ro?.disconnect(); }
 
   current() {
@@ -13097,8 +13104,13 @@ class BlockHandle {
     const cr = this.column.getBoundingClientRect();
     const br = block.getBoundingClientRect();
     // то же условие, что у CSS (@container ted (width < 480px)): ширина редактора, а не колонки
-    const mobile = this.editor.ui.clientWidth < 480 || this.noRoomLeft(block);   // во второй колонке — как на телефоне
+    const side = this.noRoomLeft(block);   // вторая и следующие колонки: слева соседняя колонка
+    const mobile = this.editor.ui.clientWidth < 480 || side;   // во второй колонке — как на телефоне
     this.ctrlAnchor.hidden = !block.id;
+    // единственный пустой блок в теле контейнера (колонка, ответ, вкладка) удалять нечего — корзины нет (заказчик 02.12)
+    this.ctrlTrash.hidden = inHostOf(block) && block.parentNode.children.length === 1 && isEmptyBlock(block);
+    // строкой: узкий редактор и вторая колонка (заказчик 02.12: в широком редакторе кнопки стояли столбиком и наезжали на ⠿ колонки)
+    this.controls.classList.toggle('is-row', mobile);
     // узкий редактор: строка кнопок над блоком, над его рамкой (рамка — 8 вокруг блока), поверх — блок не сдвигается.
     // Одно правило для всех блоков
     const lift = mobile ? (this.controls.offsetHeight || 30) + 10 : 0;
@@ -13109,11 +13121,16 @@ class BlockHandle {
     this.controls.classList.add('is-visible');
     // строка кнопок блока не ложится на ⠿ пункта (колонки, вкладки), который стоит там же: встаёт левее (проверка 22.11)
     if (mobile && this.itemControls.classList.contains('is-visible')) {
-      const a = this.controls.getBoundingClientRect();
+      // целевое место строки (а не текущий прямоугольник: top и left у неё плавно анимируются, прямоугольник ещё старый)
+      const aw = this.controls.offsetWidth, ah = this.controls.offsetHeight;
+      const a = { width: aw, height: ah, right: br.right, left: br.right - aw, top: br.top - lift, bottom: br.top - lift + ah };
       const b = this.itemControls.getBoundingClientRect();
-      if (a.width && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
-        this.controls.style.right = `${cr.right - b.left + 4}px`;
-      }
+      // ⠿ пункта рядом (та же строка над блоком) — кнопки блока встают вплотную левее него, по его центру (заказчик 02.12: стояли
+      // на 9 px выше и наезжали)
+      const overlap = a.width && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const near = side && a.width && b.width && a.left < b.right + 8 && b.left < a.right + 8 && a.top < b.bottom + 16 && b.top < a.bottom + 16;
+      if (overlap || near) this.controls.style.right = `${cr.right - b.left + 4}px`;
+      if (near) this.controls.style.top = `${b.top + b.height / 2 - a.height / 2 - cr.top}px`;
     }
   }
 
@@ -13161,6 +13178,8 @@ class BlockHandle {
     }
     li.setAttribute('data-tedui-item', '');
     this.placeItemControls();
+    // кнопки блока ставятся раньше ⠿ пункта (щелчок мышью): пересчёт, чтобы встали ровно левее него (заказчик 02.12)
+    if (this.focused) this.placeControls();
   }
 
   /** Снять глобальные слушатели и прервать перетаскивание — вызывается при уничтожении редактора. */
@@ -13362,6 +13381,17 @@ class BlockHandle {
     if (this.selected && this.selected !== block) { this.selected.removeAttribute('data-tedui-selected'); frameKind(this.selected, false); }
     this.selected = block || null;
     if (block) { block.setAttribute('data-tedui-selected', ''); frameKind(block, true); }
+  }
+
+  /** Меню пункта по клику на его ⠿ (без перетаскивания): пункты даёт правка блока (itemMenu); нет — ничего. */
+  openItemMenu(li, anchorBtn) {
+    const ed = this.editor;
+    const owner = itemOwner(ed, li);
+    const items = owner && owner.itemMenu ? owner.itemMenu(li, () => ed.popover.close()) : null;
+    if (!items || !items.length) return;
+    ed.tooltip.hide();
+    ed.popover.open(items, anchorBtn, { cls: 'ted-ui-pop--block', keyHandler: (e) => ed.popover.menuKeys(e) });
+    ed.popover.el.setAttribute('role', 'menu');
   }
 
   openMenu(block, anchorBtn) {
@@ -13682,6 +13712,7 @@ class BlockHandle {
       else if (cancelled) return;
       else if (wasOpen) this.editor.popover.close();   // preventDefault у pointerdown отменяет mousedown — «клик снаружи» не сработает
       else if (!opts.item) this.openMenu(block, btn);
+      else this.openItemMenu(block, btn);
     };
     const up = () => finish(false);
     const cancel = () => finish(true);
