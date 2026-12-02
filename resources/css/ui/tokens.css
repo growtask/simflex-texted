@@ -84,6 +84,9 @@
   --ui-hover: var(--color-main-gray-dark, #4d4d4d);
   --ui-press: var(--color-main-gray-darker, #262626);
   --ui-press-ring: var(--color-main-gray-dark, #4d4d4d);
+  --ui-hover-text: var(--color-text-icon-color1-light, #63a1f7);        /* Tabs soft hover — текст */
+  --ui-press-text: var(--color-text-icon-color1-main, #1975f7);         /* Tabs soft press — текст */
+  --ui-active-text: var(--color-text-icon-gray-white, #ffffff);         /* Tabs soft active — текст */
   --ui-pop: var(--color-main-gray-darker, #262626);
   --ui-pop-ring: var(--color-main-gray-dark, #4d4d4d);
   --ui-field: var(--color-main-gray-dark, #4d4d4d);
