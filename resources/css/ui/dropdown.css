@@ -122,14 +122,21 @@
 
 .ted-ui-item:hover,
 .ted-ui-item.is-focus { background: var(--ui-hover); }
-/* меню «/»: подсветка одна — выбранный пункт (мышь его и переставляет), наведение второй подсветки не даёт (проверка 22.11) */
-.ted-ui-menu__list .ted-ui-item:hover:not(.is-active) { background: transparent; }
-
 .ted-ui-item:active,
 .ted-ui-item.is-active {
   background: var(--ui-press);
   box-shadow: inset 0 0 0 2px var(--ui-press-ring);
 }
+
+/* меню «/» и «+» — состояния Tabs/main soft (заказчик 02.12, Figma «Симфлекс AI»): выбранный стрелками — active
+   (фон color1/lighter, тёмная — gray/darker с рамкой gray/dark; текст gray/darker, тёмная белый); под мышью — hover
+   (фон gray/lighter, тёмная gray/dark; текст color1/main, тёмная color1/light); зажатая кнопка мыши — press (текст
+   color1/darker, тёмная color1/main). Подсветка одна: пункт под мышью и есть выбранный (проверка 22.11) */
+.ted-ui-menu__list .ted-ui-item.is-active { color: var(--ui-active-text); }
+.ted-ui-menu__list .ted-ui-item:hover:not(.is-active) { background: transparent; }
+.ted-ui-menu__list .ted-ui-item.is-active:hover { background: var(--ui-hover); box-shadow: none; color: var(--ui-hover-text); }
+.ted-ui-menu__list .ted-ui-item:is(:active, .is-active:active) { background: var(--ui-press); box-shadow: inset 0 0 0 2px var(--ui-press-ring); color: var(--ui-press-text); }
+.ted-ui-menu__list .ted-ui-item:is(.is-active:hover, :active) > svg { color: currentColor; }
 
 .ted-ui-item.is-soon {
   opacity: 0.4;
