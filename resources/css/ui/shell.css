@@ -21,6 +21,9 @@
   --ui-hover: var(--ui-color-main-gray-lighter);             /* Tabs soft hover */
   --ui-press: var(--ui-color-main-color1-lighter);             /* Tabs soft press/active: main/color1/lighter */
   --ui-press-ring: transparent;
+  --ui-hover-text: var(--ui-color-text-icon-color1-main);       /* Tabs soft hover — текст */
+  --ui-press-text: var(--ui-color-text-icon-color1-darker);     /* Tabs soft press — текст */
+  --ui-active-text: var(--ui-color-text-icon-gray-darker);      /* Tabs soft active — текст */
   --ui-accent: var(--ui-color-main-color1-main);            /* main/color1/main */
   --ui-drag-ring: var(--ui-color-main-color1-light);         /* рамка перетаскивания — main/color1/light */
   --ui-pop: var(--ui-color-main-gray-white);

@@ -160,7 +160,7 @@ final class OpenGraph
     public static function fetch(string $url): array
     {
         $got = self::download($url, 'text/html', self::MAX_BYTES, static fn(string $type): bool => $type === '' || str_contains($type, 'html'), 'По ссылке не страница');
-        return self::parse($got['body'], $got['url']);
+        return self::parse($got['body'], $got['url'], $got['type']);
     }
 
     /**
@@ -252,16 +252,12 @@ final class OpenGraph
         throw new RuntimeException('Слишком много перенаправлений');
     }
 
-    /** Разбор разметки: og:*, twitter:*, <title>, description. */
-    public static function parse(string $html, string $url): array
+    /**
+     * Разбор разметки: og:*, twitter:*, <title>, description. $type — заголовок Content-Type ответа (кодировка страницы).
+     */
+    public static function parse(string $html, string $url, string $type = ''): array
     {
-        if (!preg_match('/charset=["\']?utf-?8/i', substr($html, 0, 4096)) && preg_match('/charset=["\']?(windows-1251|cp1251|koi8-r)/i', substr($html, 0, 4096), $m)) {
-            if (function_exists('mb_convert_encoding')) {
-                $html = (string) @mb_convert_encoding($html, 'UTF-8', $m[1]);
-            } elseif (function_exists('iconv')) {
-                $html = (string) @iconv($m[1], 'UTF-8//IGNORE', $html);
-            }
-        }
+        $html = self::toUtf8($html, $type);
         $doc = new DOMDocument();
         $prev = libxml_use_internal_errors(true);
         $doc->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_COMPACT);
@@ -338,5 +334,68 @@ final class OpenGraph
             http_response_code(422);
             echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
+    }
+    /** Кодировка страницы: из заголовка ответа, иначе из <meta charset> / http-equiv в начале страницы. */
+    private static function charsetOf(string $html, string $type): string
+    {
+        if (preg_match('/charset\s*=\s*["\']?([A-Za-z0-9_\-]+)/i', $type, $m)) {
+            return strtolower($m[1]);
+        }
+        $head = substr($html, 0, 16384);
+        if (preg_match('/<meta[^>]+charset\s*=\s*["\']?\s*([A-Za-z0-9_\-]+)/i', $head, $m)) {
+            return strtolower($m[1]);
+        }
+        return '';
+    }
+
+    /**
+     * Страница в UTF-8 (заказчик 02.12: карточка по ссылке на auto.drom.ru показывала «ñêîí…»). Кодировка — из заголовка
+     * ответа или <meta charset>; без объявления и не UTF-8 — windows-1251 (русские сайты). Объявление кодировки в разметке
+     * заменяется на utf-8: иначе разбор HTML по нему ещё раз перекодирует уже готовый текст. Без mbstring и iconv —
+     * своя таблица windows-1251.
+     */
+    private static function toUtf8(string $html, string $type): string
+    {
+        $cs = self::charsetOf($html, $type);
+        $cs = ['cp1251' => 'windows-1251', 'win-1251' => 'windows-1251', 'utf8' => 'utf-8'][$cs] ?? $cs;
+        $utf8 = preg_match('//u', $html) === 1;
+        if ($cs === '' && !$utf8) {
+            $cs = 'windows-1251';
+        }
+        if ($cs !== '' && $cs !== 'utf-8' && !($utf8 && $cs === 'us-ascii')) {
+            $out = null;
+            if (function_exists('mb_convert_encoding')) {
+                $out = @mb_convert_encoding($html, 'UTF-8', $cs);
+            }
+            if (!is_string($out) && function_exists('iconv')) {
+                $out = @iconv($cs, 'UTF-8//IGNORE', $html);
+            }
+            if (!is_string($out) && $cs === 'windows-1251') {
+                $out = self::cp1251($html);
+            }
+            if (is_string($out)) {
+                $html = $out;
+            }
+        }
+        // объявления кодировки в разметке — utf-8: libxml читает их и иначе перекодирует текст второй раз
+        return (string) preg_replace('/(<meta[^>]+charset\s*=\s*["\']?\s*)[A-Za-z0-9_\-]+/i', '$1utf-8', $html);
+    }
+
+    /** windows-1251 → UTF-8 без расширений. */
+    private static function cp1251(string $s): string
+    {
+        static $map = null;
+        if ($map === null) {
+            $hi = [0x0402, 0x0403, 0x201A, 0x0453, 0x201E, 0x2026, 0x2020, 0x2021, 0x20AC, 0x2030, 0x0409, 0x2039, 0x040A, 0x040C, 0x040B, 0x040F,
+                0x0452, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0xFFFD, 0x2122, 0x0459, 0x203A, 0x045A, 0x045C, 0x045B, 0x045F,
+                0x00A0, 0x040E, 0x045E, 0x0408, 0x00A4, 0x0490, 0x00A6, 0x00A7, 0x0401, 0x00A9, 0x0404, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x0407,
+                0x00B0, 0x00B1, 0x0406, 0x0456, 0x0491, 0x00B5, 0x00B6, 0x00B7, 0x0451, 0x2116, 0x0454, 0x00BB, 0x0458, 0x0405, 0x0455, 0x0457];
+            $map = [];
+            for ($i = 0; $i < 256; $i++) {
+                $cp = $i < 0x80 ? $i : ($i < 0xC0 ? $hi[$i - 0x80] : 0x0410 + $i - 0xC0);
+                $map[chr($i)] = Json::chr($cp);
+            }
+        }
+        return strtr($s, $map);
     }
 }
