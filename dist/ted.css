@@ -1,4 +1,4 @@
-/*! Ted 1.5.2 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-01 15:27 */
+/*! Ted 1.5.3 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 13:17 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -3248,6 +3248,10 @@ textarea.ted-editor[data-ted-theme="dark"],
 /* примерка «Сбросить цвет»: покрашенные слова — как обычный текст */
 .ted-ui-editable mark[data-tedui-pv][data-tedui-pv][data-tedui-pv] { color: inherit; background: none; }
 
+/* Поля ввода внутри блоков (адрес карточки ссылки и iFrame, подписи, поля товара): блок-объект запрещает выделение
+   (user-select: none), а поле его наследовало — текст в поле не выделялся ни мышью, ни Ctrl+A (заказчик 02.12) */
+.ted-ui-editable :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+
 /* ---- resources/css/ui/blocks.css ---- */
 /* ==========================================================================
    Блоки этапа 4 и код в правке
@@ -3606,7 +3610,7 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui-editable figure.ted-iframe > iframe { pointer-events: none; }
 .ted-ui-editable figure.ted-iframe[data-tedui-empty] { cursor: default; }
 /* блок выделен целиком (кнопки блока у фрейма): подпись не подсвечивается выделением — как у медиа */
-.ted-ui-editable figure.ted-iframe ::selection { background: transparent; }
+.ted-ui-editable figure.ted-iframe :not(input, textarea)::selection { background: transparent; }
 /* подпись правится полем под фреймом (как у медиа); настоящая figcaption в редакторе скрыта (в HTML остаётся) */
 .ted-ui-editable figure.ted-iframe > figcaption { display: none; }
 .ted-ui-editable figure.ted-iframe > .ted-ui-media__caption { display: block; width: 100%; margin-top: 12px; cursor: text; }
@@ -3619,7 +3623,7 @@ textarea.ted-editor[data-ted-theme="dark"],
 /* нажатие на карточку — «Настройки встраивания»; пустой блок — поле ссылки (без рамки карточки) */
 .ted-ui-editable div.ted-embed { cursor: pointer; user-select: none; }
 /* блок выделен целиком (кнопки блока у карточки): текст внутри не подсвечивается выделением — как у медиа */
-.ted-ui-editable div.ted-embed ::selection { background: transparent; }
+.ted-ui-editable div.ted-embed :not(input, textarea)::selection { background: transparent; }
 .ted-ui-editable div.ted-embed a { pointer-events: none; }
 .ted-ui-editable div.ted-embed[data-tedui-empty] { display: block; padding: 0; border: 0; border-radius: 0; cursor: default; }
 
@@ -3631,7 +3635,7 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui-editable div.ted-product { cursor: pointer; user-select: none; }
 .ted-ui-editable div.ted-product a { pointer-events: none; }
 /* блок выделен целиком (кнопки блока у карточки): текст внутри не подсвечивается выделением — как у медиа */
-.ted-ui-editable div.ted-product ::selection { background: transparent; }
+.ted-ui-editable div.ted-product :not(input, textarea)::selection { background: transparent; }
 .ted-ui-editable div.ted-product[data-tedui-empty] :is(.ted-product__name, .ted-product__now) { color: var(--ui-color-text-icon-gray-light); }
 .ted-ui-editable div.ted-product[data-tedui-empty] .ted-product__name::before { content: "Выберите товар"; }
 .ted-ui-editable div.ted-product[data-tedui-empty] .ted-product__now::before { content: "0\a0₽"; }
@@ -3779,10 +3783,9 @@ textarea.ted-editor[data-ted-theme="dark"],
 @container ted (width < 480px) { .ted-ui-media .ted-media--file { grid-template-columns: minmax(0, 1fr); } }
 @media (hover: none) { .ted-ui-media__tools, .ted-ui-media__tile-tools { opacity: 1; } }
 
-/* Выделение текста при выборе блока не заливает подписи плашки; поля ввода остаются выделяемыми */
+/* Выделение текста при выборе блока не заливает подписи плашки; поля ввода выделяются (общее правило в ui/editing.css) */
 .ted-ui-media { -webkit-user-select: none; user-select: none; }
-.ted-ui-media :is(input, textarea, select) { -webkit-user-select: text; user-select: text; }
-.ted-ui-media ::selection { background: transparent; }
+.ted-ui-media :not(input, textarea)::selection { background: transparent; }
 
 /* Пустая плашка изображения выше: сразу видно, что здесь будет картинка (высота как у загрузки и готового изображения) */
 .ted-ui-media[data-media-kind="image"][data-media-ready="false"] .ted-ui-media__drop { flex-direction: column; min-height: min(var(--ted-media-image-height), 100cqi); border-radius: var(--ted-media-radius, 24px); }

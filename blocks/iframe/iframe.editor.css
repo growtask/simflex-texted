@@ -5,7 +5,7 @@
 .ted-ui-editable figure.ted-iframe > iframe { pointer-events: none; }
 .ted-ui-editable figure.ted-iframe[data-tedui-empty] { cursor: default; }
 /* блок выделен целиком (кнопки блока у фрейма): подпись не подсвечивается выделением — как у медиа */
-.ted-ui-editable figure.ted-iframe ::selection { background: transparent; }
+.ted-ui-editable figure.ted-iframe :not(input, textarea)::selection { background: transparent; }
 /* подпись правится полем под фреймом (как у медиа); настоящая figcaption в редакторе скрыта (в HTML остаётся) */
 .ted-ui-editable figure.ted-iframe > figcaption { display: none; }
 .ted-ui-editable figure.ted-iframe > .ted-ui-media__caption { display: block; width: 100%; margin-top: 12px; cursor: text; }

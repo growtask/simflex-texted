@@ -2138,7 +2138,8 @@ export class Editor {
     // шаги: Enter из заголовка → в описание, из описания → новый шаг; Backspace у границ
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && this.onChecklistEnter(e)) return;
     // Ctrl+A — весь документ, включая медиа и таблицу в конце (браузер обрывает выделение перед ними, и Delete их не удалял)
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyA') {
+    // в поле ввода внутри блока (адрес карточки ссылки и iFrame, подпись) — выделяется текст поля, как в браузере (заказчик 02.12)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyA' && !this.fromField(e)) {
       const rr = getRange(this.editable);
       const inField = rr && (rr.startContainer.nodeType === 1 ? rr.startContainer : rr.startContainer.parentNode).closest('pre');
       if (!inField) {
