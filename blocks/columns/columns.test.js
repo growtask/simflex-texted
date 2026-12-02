@@ -183,7 +183,7 @@ group('Колонки: точки подключения реестра', () => 
     ed.destroy();
   });
 
-  test('кнопки во второй колонке: ⠿ 🗑 абзаца строкой левее ⠿ колонки, на одной высоте, не наезжают; у единственного пустого абзаца корзины нет (заказчик 02.12)', async () => {
+  test('кнопки во второй колонке: ⠿ 🗑 абзаца строкой левее ⠿ колонки, на одной высоте, не наезжают; корзина у любого блока, и у единственного в колонке (заказчик 02.12)', async () => {
     const ed = make(COLS('<p>А</p>', '<p>Б</p><p>В</p>') + '<p>после</p>', {}, { width: 1000 });
     try {
       const cols = ed.editable.querySelectorAll('.ted-columns__col');
@@ -191,17 +191,31 @@ group('Колонки: точки подключения реестра', () => 
       await wait(250);   // строка кнопок плавно переезжает (0,14 с)
       const h = ed.handle;
       ok(h.controls.classList.contains('is-row'), 'кнопки блока строкой');
-      ok(!h.ctrlTrash.hidden, 'у абзаца, рядом с которым есть другие, корзина есть');
       // целевое место строки (style), а не прямоугольник: она плавно переезжает, и пересчёт раскладки может сдвинуть её позже
       const colW = h.column.clientWidth;
       const aRight = colW - parseFloat(h.controls.style.right), aMid = parseFloat(h.controls.style.top) + h.controls.offsetHeight / 2;
       const bLeft = h.itemControls.offsetLeft, bMid = h.itemControls.offsetTop + h.itemControls.offsetHeight / 2;
       ok(aRight <= bLeft, `не наезжают: ${aRight} ≤ ${bLeft}`);
       ok(Math.abs(aMid - bMid) <= 1, `по одной высоте: центры ${aMid} и ${bMid}`);
+      const tb = Number(getComputedStyle(ed.ui.querySelector('.ted-ui-toolbar')).zIndex) || 0;
+      ok(Number(getComputedStyle(h.controls).zIndex) > tb && Number(getComputedStyle(h.itemControls).zIndex) > tb, 'у первого блока статьи кнопки не уходят под шапку редактора (заказчик 02.12)');
       ed.setHTML(COLS('<p>А</p>', '<p><br></p>'));
       caret(ed, ed.editable.querySelectorAll('.ted-columns__col')[1].querySelector('p'));
       await wait(30);
-      ok(h.ctrlTrash.hidden, 'единственный пустой абзац колонки — без корзины');
+      ok(!h.ctrlTrash.hidden, 'и у единственного абзаца колонки корзина есть (заказчик 02.12: удаляется любой блок)');
+      ed.setHTML('<p><br></p>');
+      caret(ed, ed.editable.querySelector('p'));
+      await wait(30);
+      ok(h.ctrlTrash.hidden, 'единственный пустой блок статьи — без корзины (удалять нечего)');
+      ed.setHTML('<p><br></p><p>второй</p>');
+      caret(ed, ed.editable.querySelector('p'));
+      await wait(30);
+      ok(!h.ctrlTrash.hidden, 'пустой блок, когда есть другие, — с корзиной');
+      ed.setHTML(COLS('<p>А</p>', '<h3>Заголовок</h3>'));
+      const only = ed.editable.querySelectorAll('.ted-columns__col')[1];
+      h.remove(only.firstElementChild);
+      eq(only.innerHTML.replace(/ data-tedui-[a-z]+="[^"]*"/g, '').replace(/ data-tedui-[a-z]+/g, ''), '<p><br></p>', 'единственный блок колонки удалён — в колонке пустой абзац');
+      eq(ed.editable.querySelectorAll('.ted-columns__col').length, 2, 'колонка на месте');
     } finally {
       ed.destroy();
     }
