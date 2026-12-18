@@ -60,6 +60,17 @@ group('Содержание: правка', () => {
     ok(!/ted-toc__toggle|contenteditable/.test(html(ed)), 'служебное не сохраняется');
   });
 
+  test('текст подставили снаружи (setHTML: черновик сайта, «Сбросить демо») — «Скрыть» сразу на месте, без курсора (1.5.6)', () => {
+    const ed = make('<p>до</p>');
+    ed.setHTML(DOC);
+    const toggles = ed.editable.querySelectorAll('.ted-toc > .ted-toc__panel > .ted-toc__toggle');
+    eq(toggles.length, 1, 'одна кнопка у содержания');
+    eq(toggles[0].textContent, 'Скрыть');
+    ok(!/ted-toc__toggle/.test(html(ed)), 'в HTML не попадает');
+    ed.setHTML(DOC, { silent: true });
+    eq(ed.editable.querySelectorAll('.ted-toc__toggle').length, 1, 'и при загрузке без события изменения');
+  });
+
   test('«Добавить главу»: окно с названием и якорем; якорь выбирается из существующих (подставляет и название)', async () => {
     const ed = make('<h2 id="start">Как всё начиналось</h2>' + TOC('') + '<p>после</p>');
     const title = ed.editable.querySelector('.ted-toc__title');
