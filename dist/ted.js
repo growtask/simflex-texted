@@ -1,4 +1,4 @@
-/*! Ted 1.5.4 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 14:43 */
+/*! Ted 1.5.5 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-18 14:14 */
 (function () {
 'use strict';
 
@@ -11674,7 +11674,12 @@ class Tooltip {
 
   show(target, text) {
     // открыто меню — подсказки элементов под ним не нужны
-    if (!text && this.host.querySelector('.ted-ui-pop:not(.is-closing)') && !target.closest('.ted-ui-pop')) return;
+    const open = this.host.querySelector('.ted-ui-pop:not(.is-closing)') || this.host.tedPortal?.querySelector('.ted-ui-pop:not(.is-closing)');
+    if (!text && open && !target.closest('.ted-ui-pop')) return;
+    // редактор в окне с transform: подсказка — в обёртке выше окна, иначе fixed считается от окна и она встаёт не там
+    const trap = fixedTrap(this.host);
+    const parent = trap ? portalFor(this.host, trap) : this.host;
+    if (this.el.parentElement !== parent) parent.appendChild(this.el);
     const keys = target.getAttribute('data-keys');
     this.body.textContent = text || target.getAttribute('data-tip');
     if (keys && !text) this.body.appendChild(h('kbd', { text: formatKeys(keys) }));
@@ -11716,6 +11721,39 @@ let popSeq = 0;
 function focusables(root) {
   return Array.from(root.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'))
     .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+}
+
+/**
+ * Предок, из-за которого position: fixed считается не от экрана (transform, filter, perspective, contain, will-change),
+ * — самый внешний такой, или null. Так бывает, когда редактор во всплывающем окне админки: у Bootstrap-диалога transform
+ * (заказчик 18.12: меню шапки в окне открывались не там и отставали при прокрутке окна).
+ */
+function fixedTrap(node) {
+  let trap = null;
+  for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none'
+      || (cs.backdropFilter && cs.backdropFilter !== 'none')
+      || /paint|layout|strict|content/.test(cs.contain || '') || /transform|perspective|filter/.test(cs.willChange || '')
+      || (cs.containerType && cs.containerType !== 'normal')) trap = el;
+  }
+  return trap;
+}
+
+/** Обёртка для меню вне такого предка: тот же класс и тема редактора (стили и цвета), сама без блока (display: contents). */
+function portalFor(host, trap) {
+  let p = host.tedPortal;
+  if (!p || !p.isConnected || p.parentElement !== trap.parentElement) {
+    if (p) p.remove();
+    p = document.createElement('div');
+    trap.after(p);
+    host.tedPortal = p;
+  }
+  p.className = `${host.className} ted-ui-portal`;
+  for (const a of ['data-ted-theme', 'lang', 'dir']) {
+    if (host.hasAttribute(a)) p.setAttribute(a, host.getAttribute(a)); else p.removeAttribute(a);
+  }
+  return p;
 }
 
 class Popover {
@@ -11791,7 +11829,9 @@ class Popover {
     this.el = h('div', { class: `ted-ui-pop ${cls} is-opening`.trim() }, [h('div', { class: 'ted-ui-pop__corner' }), this.box]);
     const opening = this.el;
     setTimeout(() => opening.classList.remove('is-opening'), 480);   // каскад пунктов — только при открытии, не при фильтре
-    this.host.appendChild(this.el);
+    // меню шапки в окне с transform — в обёртке выше этого окна: fixed от экрана, меню стоит под шапкой без отставания
+    const trap = this.fixed ? fixedTrap(this.host) : null;
+    (trap ? portalFor(this.host, trap) : this.host).appendChild(this.el);
     this.resizeObserver.observe(this.el);
     if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
     // окно с заголовком (ссылка, якорь, медиа, iFrame, товар, «Заменить статью?»…) — диалог с этим названием (29.11)
@@ -18311,7 +18351,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 
 const Ted = {
   version: VERSION,

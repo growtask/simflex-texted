@@ -526,7 +526,7 @@ group('Демо: меню страниц и доступ', () => {
     const frame = await openPage('index.html');
     try {
       const labels = Array.from(frame.contentDocument.querySelectorAll('[data-demo-nav] .demo-menu')).map((a) => a.textContent.trim());
-      eq(labels.join('|'), 'Главная|Админка|Сайт|Документация|Во весь экран|Узкие контейнеры');
+      eq(labels.join('|'), 'Главная|Админка|Сайт|Документация|Во весь экран|Узкие контейнеры|В окне админки');
     } finally { frame.remove(); }
   });
   test('на странице документации есть переключатель доступа, ?readonly включает чтение', async () => {
