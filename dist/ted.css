@@ -1,4 +1,4 @@
-/*! Ted 1.5.4 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-02 14:43 */
+/*! Ted 1.5.4 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-18 13:50 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1412,8 +1412,8 @@
 /* внутри колонки — те же отступы между блоками, что в статье (styles/content.css; решение заказчика 22.11: в колонке любые блоки) */
 .ted-content .ted-columns__col > :last-child { margin-bottom: 0; }
 /* текст в колонке — обычный текст статьи (решение заказчика 27.11: в макете t3 13 — мелко и не как остальной текст) */
-.ted-content .ted-columns__col > .ted-media--image > img,
-.ted-content .ted-columns__col > .ted-ui-media > .ted-media--image > img { height: calc(204 * var(--ted-u)); object-fit: cover; }
+/* картинка в колонке — в своих пропорциях, как везде в статье (заказчик 18.12: высота 204 с обрезкой из макета меняла
+   пропорции на разной ширине экрана) */
 @media (width <= 811px) { .ted-content .ted-columns { gap: calc(12 * var(--ted-u)); --ted-cols: 2; } }
 @media (width <= 480px) { .ted-content .ted-columns { gap: calc(20 * var(--ted-u)); --ted-cols: 1; } }
 @container ted (width <= 812px) { .ted-content .ted-columns { gap: calc(12 * var(--ted-u)); --ted-cols: 2; } }

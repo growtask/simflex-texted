@@ -240,4 +240,26 @@ group('Колонки: точки подключения реестра', () => 
       ed.destroy();
     }
   });
+  test('картинка в колонке — в своих пропорциях на любой ширине, без обрезки (заказчик 18.12)', async () => {
+    for (const width of [1000, 414]) {
+      const ed = make(COLS('<p>А</p>', '<p>Б</p>'), {}, { width });
+      try {
+        // картинка 400×200 (2 : 1) — разметку кладём сами: без загрузки файла пропорция берётся из width / height
+        const fig = document.createElement('figure');
+        fig.className = 'ted-media ted-media--image';
+        const img = document.createElement('img');
+        img.setAttribute('width', '400');
+        img.setAttribute('height', '200');
+        img.setAttribute('alt', '');
+        fig.appendChild(img);
+        ed.editable.querySelectorAll('.ted-columns__col')[1].prepend(fig);
+        await wait(30);
+        const r = img.getBoundingClientRect();
+        ok(r.width > 0 && Math.abs(r.width / r.height - 2) < 0.02, `${width}: пропорция 2 : 1 — ${r.width} × ${r.height}`);
+        eq(getComputedStyle(img).objectFit === 'cover' && Math.round(r.height) === 204, false, `${width}: не обрезается под высоту 204`);
+      } finally {
+        ed.destroy();
+      }
+    }
+  });
 });
