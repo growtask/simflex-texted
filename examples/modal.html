@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru" class="modal-open">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TextEd — редактор во всплывающем окне</title>
+<!-- Проверка редактора в окне старой админки SimflexCMS (Bootstrap-модалка): окно .modal — position: fixed и прокручивается
+     само (overflow-y: auto), у вложенного .modal-dialog — transform (анимация появления). Меню шапки редактора не должны
+     отставать от шапки при прокрутке окна (заказчик 18.12). -->
+<link rel="stylesheet" href="site-theme.css">
+<link rel="preload" href="../dist/fonts/InterVariable-core.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../dist/ted.css">
+<style>
+  html, body { margin: 0; height: 100%; font-family: Inter, system-ui, sans-serif; background: #edf3fa; }
+  body { overflow: hidden; }
+  .page { padding: 24px; color: #4d4d4d; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(13, 13, 13, 0.5); }
+  .modal { position: fixed; inset: 0; z-index: 1050; overflow-x: hidden; overflow-y: auto; }
+  .modal-dialog { position: relative; width: min(900px, calc(100% - 20px)); margin: 30px auto; transform: translate(0, 0); transition: transform 0.3s ease-out; }
+  .modal-content { position: relative; background: #fff; border-radius: 6px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5); }
+  .modal-header, .modal-footer { padding: 15px; border-bottom: 1px solid #e5e5e5; }
+  .modal-footer { border-top: 1px solid #e5e5e5; border-bottom: 0; text-align: right; }
+  .modal-body { padding: 15px; }
+  .modal-title { margin: 0; font-size: 18px; }
+  .editor-box { border: 1px solid #dadfe5; border-radius: 12px; overflow: clip; }
+</style>
+</head>
+<body>
+<div class="page">Страница админки под окном.</div>
+<div class="modal-backdrop"></div>
+<div class="modal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h4 class="modal-title">Редактирование записи</h4></div>
+      <div class="modal-body">
+        <div class="editor-box"><textarea id="content" class="ted-editor" rows="12"></textarea></div>
+      </div>
+      <div class="modal-footer">Кнопки окна</div>
+    </div>
+  </div>
+</div>
+<script src="../dist/ted.js"></script>
+<script src="sample.js"></script>
+<script>
+  document.getElementById('content').value = SAMPLE_HTML;
+  const [ed] = Ted.init({ selector: '#content', contentCss: ['site-theme.css'], previewMode: false });
+  window.editor = ed;
+</script>
+</body>
+</html>

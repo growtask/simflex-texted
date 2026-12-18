@@ -17,6 +17,7 @@
     { href: 'docs.html', label: 'Документация', icon: 'text' },
     { href: 'editor.html', label: 'Во весь экран', icon: 'align-center', service: true },
     { href: 'narrow.html', label: 'Узкие контейнеры', icon: 'columns', service: true },
+    { href: 'modal.html', label: 'В окне админки', icon: 'edit', service: true },
   ];
   var KEY = 'ted-demo-dark';
   var here = location.pathname.split('/').pop() || 'index.html';

@@ -223,4 +223,43 @@ test('набор у края: несколько запросов прокрут
       ed.destroy();
     }
   });
+  test('редактор во всплывающем окне с transform (Bootstrap-модалка старой админки): меню шапки и подсказка — под кнопкой, при прокрутке окна не уезжают (заказчик 18.12)', async () => {
+    const ed = make('<p>текст</p>'.repeat(60), { previewMode: false }, { width: 900 });
+    const wrap = ed.ui.closest('[style*="position:relative"], [style*="position: relative"]');
+    const back = wrap.parentElement;
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;inset:0;overflow-y:auto;z-index:1000;background:#fff';
+    const dialog = document.createElement('div');
+    dialog.style.cssText = 'width:900px;margin:30px auto;transform:translate(0,0)';
+    modal.appendChild(dialog);
+    document.body.appendChild(modal);
+    dialog.appendChild(wrap);
+    try {
+      await wait(50);
+      modal.scrollTop = 400;
+      await wait(50);
+      const btn = ed.ui.querySelector('.ted-ui-toolbar button[data-act="style"]');
+      btn.click();
+      await wait(300);   // анимация появления меню (0,16 с) сдвигает его на 4 px
+      const pop = ed.popover.el;
+      const b = btn.getBoundingClientRect(), p = pop.getBoundingClientRect();
+      // место — по стилю: в тестовом браузере анимация появления стоит на первом кадре (сдвиг −4, масштаб 0,98)
+      ok(Math.abs(parseFloat(pop.style.top) - (b.bottom + 4)) <= 1 && pop.parentElement.classList.contains('ted-ui-portal'), `меню под кнопкой: ${pop.style.top} / ${b.bottom}`);
+      ok(p.left < b.right && p.right > b.left, `меню у кнопки по горизонтали: ${p.left}…${p.right} / ${b.left}…${b.right}`);
+      modal.scrollTop = 700;
+      const p2 = pop.getBoundingClientRect(), b2 = btn.getBoundingClientRect();
+      eq(Math.round(p2.top), Math.round(p.top), 'прокрутка окна: меню на месте сразу, без догоняния');
+      eq(Math.round(b2.bottom), Math.round(b.bottom), 'шапка тоже на месте');
+      ed.popover.close();
+      ed.tooltip.show(btn);
+      const tl = parseFloat(ed.tooltip.el.style.left), tt = parseFloat(ed.tooltip.el.style.top), tw = ed.tooltip.el.offsetWidth;
+      const tr = ed.tooltip.el.getBoundingClientRect();
+      ok(Math.abs(tt - (b2.bottom + 4)) <= 1 && Math.abs(tl + tw / 2 - (b2.left + b2.right) / 2) <= 1 && Math.abs(tr.left - tl) <= 1, `подсказка под кнопкой: ${tl}, ${tt}, на экране ${tr.left}`);
+      ed.tooltip.hide();
+    } finally {
+      back.appendChild(wrap);
+      modal.remove();
+      ed.destroy();
+    }
+  });
 });
