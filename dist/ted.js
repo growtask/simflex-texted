@@ -1,4 +1,4 @@
-/*! Ted 1.5.5 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-18 14:14 */
+/*! Ted 1.5.6 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-18 22:49 */
 (function () {
 'use strict';
 
@@ -11031,14 +11031,22 @@ class TocUI {
     return toc && this.root.contains(toc) ? toc : null;
   }
 
-  sync() {
-    // «Скрыть» внизу панели — как на сайте (служебный элемент правки, в HTML не попадает)
+  /** «Скрыть» внизу панели — как на сайте (служебный элемент правки, в HTML не попадает). */
+  addToggles() {
     for (const panel of this.root.querySelectorAll('.ted-toc > .ted-toc__panel')) {
       if (!panel.querySelector(':scope > .ted-toc__toggle')) {
         const collapsed = panel.parentNode.hasAttribute('data-tedui-collapsed');
         panel.appendChild(h('div', { class: 'ted-toc__toggle', 'data-tedui-m': '', contenteditable: 'false', role: 'button', 'aria-expanded': String(!collapsed), text: collapsed ? 'Показать' : 'Скрыть' }));
       }
     }
+  }
+
+  // текст подставили снаружи (setHTML: черновик сайта, «Сбросить демо», загрузка в CMS) — состояние курсора при этом не
+  // обновляется, sync() не зовётся, и без этого у содержания не было «Скрыть» (1.5.6)
+  refresh() { this.addToggles(); }
+
+  sync() {
+    this.addToggles();
     const toc = this.current();
     if (this.toc && this.toc !== toc) { this.toc.removeAttribute('data-tedui-addbtn'); this.ro?.unobserve(this.toc); }
     if (toc && toc !== this.toc) this.ro?.observe(toc);
@@ -18351,7 +18359,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.5';
+const VERSION = '1.5.6';
 
 const Ted = {
   version: VERSION,

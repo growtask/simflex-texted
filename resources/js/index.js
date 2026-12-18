@@ -40,7 +40,7 @@ import '../../blocks/tabs/tabs.js';
 import '../../blocks/toc/toc.js';
 import '../../blocks/columns/columns.js';
 
-const VERSION = '1.5.5';
+const VERSION = '1.5.6';
 
 const Ted = {
   version: VERSION,
