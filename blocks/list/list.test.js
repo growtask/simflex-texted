@@ -112,4 +112,39 @@ group('Списки в меню блоков и «/»', () => {
     ok(names.includes('Список') && names.includes('Нумерованный список'), names.join('|'));
     ed.blockMenu.closePicker();
   });
+  test('пустой пункт списка по центру и по правому краю: заглушка за маркером в строку, не накладывается на маркер и курсор (заказчик 24.12)', () => {
+    for (const align of ['center', 'right']) {
+      const ed = make(`<ul class="ted-align-${align}"><li>один</li><li><br></li></ul><p>после</p>`);
+      try {
+        const li = ed.editable.querySelector('ul > li:last-child');
+        ed.editable.focus();
+        const r = document.createRange();
+        r.setStart(li, 0);
+        r.collapse(true);
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+        ed.updateState();
+      ed.updatePlaceholders();
+        li.setAttribute('data-tedui-ph', 'Пункт списка');   // заглушку ставит курсор; здесь проверяем её вид
+        eq(getComputedStyle(li, '::before').position, 'static', `${align}: заглушка в строку, а не поверх по всей ширине`);
+      } finally {
+        ed.destroy();
+      }
+    }
+    const ed = make('<ul><li>один</li><li><br></li></ul><p>после</p>');
+    try {
+      const li = ed.editable.querySelector('ul > li:last-child');
+      ed.editable.focus();
+      const r = document.createRange();
+      r.setStart(li, 0);
+      r.collapse(true);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+      ed.updateState();
+      li.setAttribute('data-tedui-ph', 'Пункт списка');
+      eq(getComputedStyle(li, '::before').position, 'absolute', 'по левому краю — как раньше (курсор перед заглушкой)');
+    } finally {
+      ed.destroy();
+    }
+  });
 });
