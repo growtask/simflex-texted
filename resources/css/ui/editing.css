@@ -31,6 +31,9 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
+/* пустой пункт списка по центру и по правому краю: маркер и курсор стоят там же, где была бы заглушка по всей ширине, —
+   заглушка в строку сразу за маркером, строка «• Пункт списка» выравнивается целиком (заказчик 24.12: накладывалась) */
+.ted-ui-editable :is(ul, ol):is(.ted-align-center, .ted-align-right) > li[data-tedui-ph]::before { position: static; }
 
 /* Состояния строки (editor-row): selected / dragging */
 /* Старый контент, который пока не редактируется */

@@ -1,4 +1,4 @@
-/*! Ted 1.5.6 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-18 22:49 */
+/*! Ted 1.5.7 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-24 15:07 */
 (function () {
 'use strict';
 
@@ -18359,7 +18359,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.6';
+const VERSION = '1.5.7';
 
 const Ted = {
   version: VERSION,
