@@ -196,6 +196,9 @@ function focusables(root) {
  * (заказчик 18.12: меню шапки в окне открывались не там и отставали при прокрутке окна).
  */
 function fixedTrap(node) {
+  // редактор во весь экран: виден только он сам, и fixed внутри него считается от экрана — обёртка не нужна (и не была бы видна)
+  const full = document.fullscreenElement || document.webkitFullscreenElement;
+  if (full && full.contains(node)) return null;
   let trap = null;
   for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
     const cs = getComputedStyle(el);

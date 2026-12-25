@@ -1,4 +1,4 @@
-/*! Ted 1.5.7 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-24 15:07 */
+/*! Ted 1.5.7 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 12:06 */
 (function () {
 'use strict';
 
@@ -90,6 +90,9 @@ addLang('en', {
   'Форматирование': 'Formatting',
   'Ещё': 'More',
   'Помощь': 'Help',
+  'Во весь экран': 'Full screen',
+  'Свернуть': 'Exit full screen',
+  'Браузер не дал развернуть редактор на весь экран': 'The browser did not allow full screen',
   'Сохранить': 'Save',
   'Редактировать': 'Edit',
   'Жирный': 'Bold',
@@ -527,6 +530,9 @@ addLang('en', {
 // ---- resources/js/ui/icons.js ----
 // Иконки из макета Figma (editor-icons). Сгенерировано автоматически, цвет — currentColor.
 const ICONS = {
+  // во весь экран (editor-icon style=maximize / minimize — «Симфлекс AI» maximize / minimize regular, 25.12)
+  'maximize': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M2 19V16C2 15.4477 2.44772 15 3 15C3.55228 15 4 15.4477 4 16V19C4 19.2652 4.10543 19.5195 4.29297 19.707C4.48051 19.8946 4.73478 20 5 20H8C8.55228 20 9 20.4477 9 21C9 21.5523 8.55228 22 8 22H5C4.20435 22 3.44152 21.6837 2.87891 21.1211C2.3163 20.5585 2 19.7957 2 19ZM20 19V16C20 15.4477 20.4477 15 21 15C21.5523 15 22 15.4477 22 16V19C22 19.7957 21.6837 20.5585 21.1211 21.1211C20.5585 21.6837 19.7957 22 19 22H16C15.4477 22 15 21.5523 15 21C15 20.4477 15.4477 20 16 20H19C19.2652 20 19.5195 19.8946 19.707 19.707C19.8946 19.5195 20 19.2652 20 19ZM2 8V5C2 4.20435 2.3163 3.44152 2.87891 2.87891C3.44152 2.3163 4.20435 2 5 2H8C8.55228 2 9 2.44772 9 3C9 3.55228 8.55228 4 8 4H5C4.73478 4 4.4805 4.10543 4.29297 4.29297C4.10543 4.4805 4 4.73478 4 5V8C4 8.55228 3.55228 9 3 9C2.44772 9 2 8.55228 2 8ZM20 8V5C20 4.73478 19.8946 4.48051 19.707 4.29297C19.5195 4.10543 19.2652 4 19 4H16C15.4477 4 15 3.55228 15 3C15 2.44772 15.4477 2 16 2H19C19.7957 2 20.5585 2.3163 21.1211 2.87891C21.6837 3.44152 22 4.20435 22 5V8C22 8.55228 21.5523 9 21 9C20.4477 9 20 8.55228 20 8Z" fill="currentColor"/></svg>',
+  'minimize': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M7 21V18C7 17.7348 6.89457 17.4805 6.70703 17.293C6.51949 17.1054 6.26522 17 6 17H3C2.44772 17 2 16.5523 2 16C2 15.4477 2.44772 15 3 15H6C6.79565 15 7.55849 15.3163 8.12109 15.8789C8.6837 16.4415 9 17.2044 9 18V21C9 21.5523 8.55228 22 8 22C7.44772 22 7 21.5523 7 21ZM15 21V18C15 17.2043 15.3163 16.4415 15.8789 15.8789C16.4415 15.3163 17.2043 15 18 15H21C21.5523 15 22 15.4477 22 16C22 16.5523 21.5523 17 21 17H18C17.7348 17 17.4805 17.1054 17.293 17.293C17.1054 17.4805 17 17.7348 17 18V21C17 21.5523 16.5523 22 16 22C15.4477 22 15 21.5523 15 21ZM7 6V3C7 2.44772 7.44772 2 8 2C8.55228 2 9 2.44772 9 3V6C9 6.79565 8.6837 7.55848 8.12109 8.12109C7.55848 8.6837 6.79565 9 6 9H3C2.44772 9 2 8.55228 2 8C2 7.44772 2.44772 7 3 7H6C6.26522 7 6.5195 6.89457 6.70703 6.70703C6.89457 6.5195 7 6.26522 7 6ZM15 6V3C15 2.44772 15.4477 2 16 2C16.5523 2 17 2.44772 17 3V6C17 6.26522 17.1054 6.51949 17.293 6.70703C17.4805 6.89457 17.7348 7 18 7H21C21.5523 7 22 7.44772 22 8C22 8.55228 21.5523 9 21 9H18C17.2044 9 16.4415 8.6837 15.8789 8.12109C15.3163 7.55849 15 6.79565 15 6Z" fill="currentColor"/></svg>',
   // editor-icon style=printer (копия Simflex AI printer, 29.11) — печать в просмотре и в «Ещё»
   'printer': '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M7 15V21H17V15H7ZM19 17H20C20.2652 17 20.5195 16.8946 20.707 16.707C20.8946 16.5195 21 16.2652 21 16V11C21 10.7348 20.8946 10.4805 20.707 10.293C20.5195 10.1054 20.2652 10 20 10H4C3.73478 10 3.48051 10.1054 3.29297 10.293C3.10543 10.4805 3 10.7348 3 11V16C3 16.2652 3.10543 16.5195 3.29297 16.707C3.48051 16.8946 3.73478 17 4 17H5V15C5 13.8954 5.89543 13 7 13H17C18.1046 13 19 13.8954 19 15V17ZM7 3V8H17V3H7ZM19 8H20C20.7957 8 21.5585 8.3163 22.1211 8.87891C22.6837 9.44151 23 10.2043 23 11V16C23 16.7957 22.6837 17.5585 22.1211 18.1211C21.5585 18.6837 20.7957 19 20 19H19V21C19 22.1046 18.1046 23 17 23H7C5.89543 23 5 22.1046 5 21V19H4C3.20435 19 2.44151 18.6837 1.87891 18.1211C1.3163 17.5585 1 16.7956 1 16V11C1 10.2044 1.3163 9.44151 1.87891 8.87891C2.44151 8.3163 3.20435 8 4 8H5V3C5 2.46957 5.21087 1.96101 5.58594 1.58594C5.96101 1.21086 6.46957 1 7 1H17C17.5304 1 18.039 1.21086 18.4141 1.58594C18.7891 1.96101 19 2.46957 19 3V8Z" fill="currentColor"/></svg>',
   'bold': '<svg viewBox="24 24 24 24" width="24" height="24" fill="none" aria-hidden="true"><path d="M42 40C42 39.2044 41.6837 38.4415 41.1211 37.8789C40.5585 37.3163 39.7956 37 39 37H31V43H39C39.7956 43 40.5585 42.6837 41.1211 42.1211C41.6837 41.5585 42 40.7956 42 40ZM44 40C44 41.3261 43.4728 42.5975 42.5352 43.5352C41.5975 44.4728 40.3261 45 39 45H31C30.4696 45 29.961 44.7891 29.5859 44.4141C29.2109 44.039 29 43.5304 29 43V29C29 28.4696 29.2109 27.961 29.5859 27.5859C29.961 27.2109 30.4696 27 31 27H38C39.3261 27 40.5975 27.5272 41.5352 28.4648C42.4728 29.4025 43 30.6739 43 32C43 33.3261 42.4728 34.5975 41.5352 35.5352C41.5016 35.5688 41.4661 35.6003 41.4316 35.6328C41.8327 35.8561 42.2048 36.1345 42.5352 36.4648C43.4728 37.4025 44 38.6739 44 40ZM31 35H38C38.7956 35 39.5585 34.6837 40.1211 34.1211C40.6837 33.5585 41 32.7956 41 32C41 31.2044 40.6837 30.4415 40.1211 29.8789C39.5585 29.3163 38.7956 29 38 29H31V35Z" fill="currentColor"/></svg>',
@@ -11737,6 +11743,9 @@ function focusables(root) {
  * (заказчик 18.12: меню шапки в окне открывались не там и отставали при прокрутке окна).
  */
 function fixedTrap(node) {
+  // редактор во весь экран: виден только он сам, и fixed внутри него считается от экрана — обёртка не нужна (и не была бы видна)
+  const full = document.fullscreenElement || document.webkitFullscreenElement;
+  if (full && full.contains(node)) return null;
   let trap = null;
   for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
     const cs = getComputedStyle(el);
@@ -12553,7 +12562,14 @@ class Toolbar {
     this.saveBtn = b({ name: 'save', label: 'Сохранить', iconName: 'save', keys: keysFor('save'), onClick: () => editor.save() });
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
+    // во весь экран (25.12): полноэкранный режим браузера для редактора во всплывающем окне CMS — включает настройка fullscreen
+    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => this.toggleFullscreen() });
+    this.fullBtn.dataset.icon = 'maximize';
     const tail = [this.helpBtn];
+    if (editor.options.fullscreen && fullscreenSupported(editor.ui)) tail.push(this.fullBtn);
+    this.onFullscreen = () => this.syncFullscreen();
+    document.addEventListener('fullscreenchange', this.onFullscreen);
+    document.addEventListener('webkitfullscreenchange', this.onFullscreen);
     // «Сохранить» есть там, где есть просмотр (документация, полный экран): сохраняет и уводит в просмотр.
     // В админке (previewMode: false) своё сохранение на странице — в шапке ни «Сохранить», ни глаза; работает Ctrl+S.
     if (editor.options.previewMode !== false) tail.push(this.saveBtn);
@@ -12599,6 +12615,37 @@ class Toolbar {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
+    document.removeEventListener('fullscreenchange', this.onFullscreen);
+    document.removeEventListener('webkitfullscreenchange', this.onFullscreen);
+    if (fullscreenElement() === this.editor.ui) exitFullscreen();
+  }
+
+  /** Во весь экран: редактор — в полноэкранный режим браузера; ещё раз (или Esc) — обратно. */
+  toggleFullscreen() {
+    const ui = this.editor.ui;
+    if (fullscreenElement() === ui) return exitFullscreen();
+    const go = ui.requestFullscreen || ui.webkitRequestFullscreen;
+    if (!go) return;
+    const p = go.call(ui, { navigationUI: 'hide' });
+    if (p && p.catch) p.catch(() => this.editor.toast('Браузер не дал развернуть редактор на весь экран'));
+  }
+
+  /** Режим сменился (кнопка, Esc, F11): значок и подсказка кнопки, открытые меню закрываются — они в другом слое страницы. */
+  syncFullscreen() {
+    const on = fullscreenElement() === this.editor.ui;
+    this.editor.ui.classList.toggle('is-fullscreen', on);
+    const name = on ? 'minimize' : 'maximize';
+    if (this.fullBtn.dataset.icon !== name) {
+      this.fullBtn.firstElementChild.replaceWith(icon(name));
+      this.fullBtn.dataset.icon = name;
+    }
+    const label = t(on ? 'Свернуть' : 'Во весь экран');
+    this.fullBtn.setAttribute('aria-label', label);
+    this.fullBtn.setAttribute('data-tip', label);
+    this.fullBtn.setAttribute('aria-pressed', String(on));
+    if (this.pop.isOpen) this.pop.close();
+    this.editor.tooltip?.hide();
+    this.editor.syncStickyTop?.();
   }
 
   checkScroll() {
@@ -12912,6 +12959,22 @@ class Toolbar {
       h('div', { class: 'ted-ui-help__guide' }, AI_STEPS.map((text) => h('div', { class: 'ted-ui-help__step' }, [h('p', { class: 'ted-ui-help__text', text })]))),
     ], this.helpBtn, { cls: 'ted-ui-pop--help' });
   }
+}
+
+
+/** Элемент в полноэкранном режиме браузера (или null). */
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function exitFullscreen() {
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (exit) exit.call(document);
+}
+
+/** Браузер умеет полноэкранный режим для элемента (на iPhone — нет): иначе кнопки нет. */
+function fullscreenSupported(el) {
+  return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen));
 }
 
 // ---- resources/js/ui/handle.js ----
@@ -15160,6 +15223,7 @@ const DEFAULTS = {
   opengraph: null,        // карточка по ссылке для «Встраивания»: async (url) => { url, title, text, image, site } — читает сервер CMS (Ted.createOpenGraph('/…'))
   toasts: true,           // показывать тостеры («Ссылка скопирована», «Блок удалён»…)
   previewMode: true,      // false — режима просмотра нет (админка): вместо кнопки режима в панели «Сохранить»
+  fullscreen: false,      // true — кнопка «Во весь экран» в шапке (полноэкранный режим браузера): для редактора во всплывающем окне CMS
   linkBlank: true,        // новые и вставленные ссылки по умолчанию открываются в новой вкладке (переключатель в окне «Ссылка»)
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
@@ -15628,11 +15692,23 @@ class Editor {
    * оставалась у края; заказчик 27.11). Колесо или касание пользователя останавливают анимацию. «Уменьшить движение» —
    * сразу, без анимации.
    */
+  /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
+  scrollBox() {
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    const box = full && full.contains(this.ui) ? full : null;
+    return {
+      get y() { return box ? box.scrollTop : window.scrollY; },
+      get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
+      to(y) { if (box) box.scrollTop = y; else window.scrollTo(0, y); },
+    };
+  }
+
   scrollFollow(dy) {
-    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const sb = this.scrollBox();
+    const max = Math.max(0, sb.max);
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const target = Math.min(max, Math.max(0, window.scrollY + dy));   // dy посчитан от текущего положения
-    if (calm) { this.stopFollow(); window.scrollTo(0, target); return; }
+    const target = Math.min(max, Math.max(0, sb.y + dy));   // dy посчитан от текущего положения
+    if (calm) { this.stopFollow(); sb.to(target); return; }
     if (this.follow) { this.follow.target = target; return; }
     const stop = () => this.stopFollow();
     const f = this.follow = { target, raf: 0, stop };
@@ -15640,13 +15716,13 @@ class Editor {
     window.addEventListener('touchstart', stop, { passive: true, once: true });
     const step = () => {
       if (this.follow !== f || this.destroyed) return;
-      const left = f.target - window.scrollY;
-      if (Math.abs(left) < 1) { window.scrollTo(0, f.target); this.stopFollow(); return; }
+      const left = f.target - sb.y;
+      if (Math.abs(left) < 1) { sb.to(f.target); this.stopFollow(); return; }
       // мягкое замедление к цели: за кадр — пятая часть остатка (≈ 250 мс), не меньше 1 px
       const move = Math.sign(left) * Math.max(1, Math.abs(left) * 0.2);
-      const before = window.scrollY;
-      window.scrollTo(0, before + move);
-      if (window.scrollY === before) { this.stopFollow(); return; }   // дальше некуда (край страницы)
+      const before = sb.y;
+      sb.to(before + move);
+      if (sb.y === before) { this.stopFollow(); return; }   // дальше некуда (край страницы)
       f.raf = requestAnimationFrame(step);
     };
     f.raf = requestAnimationFrame(step);
@@ -15971,7 +16047,9 @@ class Editor {
    * и переход по якорям: полоса больше не прячется под панелью редактора.
    */
   syncStickyTop() {
-    const outer = this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
+    // во весь экран шапки сайта над редактором нет
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    const outer = full === this.ui ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
     const bar = this.toolbar && this.toolbar.el.isConnected ? this.toolbar.el.offsetHeight : 0;
     this.ui.style.setProperty('--ted-sticky-top', `${outer + bar}px`);
   }

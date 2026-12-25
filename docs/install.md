@@ -122,6 +122,7 @@ location /texted/ { expires 1y; add_header Cache-Control "public, immutable"; }
 | Где используется | Настройки |
 |------------------|-----------|
 | Админка (редактор в форме) | `previewMode: false`, `onSave`, `autosave: 'ключ'` |
+| Редактор во всплывающем окне | `fullscreen: true` — кнопка «Во весь экран» |
 | Документация (правка прямо на странице) | набор `docs` (или `mode: 'view'`, `preview: 'inline'`), `onSave` |
 | Доступ без права редактирования | сервер: `getClientJson($preset, false)`; без сервера — `readOnly: true` или набор `readonly` |
 | Полноэкранный редактор | без настроек |

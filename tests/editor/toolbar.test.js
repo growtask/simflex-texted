@@ -270,3 +270,58 @@ group("Клавиатура в меню цвета", () => {
     ed.destroy();
   });
 });
+
+group('Во весь экран (настройка fullscreen, заказчик 25.12)', () => {
+  test('по умолчанию кнопки нет (база знаний, сайт); fullscreen: true — кнопка справа от «Помощи»', () => {
+    const off = make('<p>текст</p>');
+    try {
+      ok(!off.ui.querySelector('.ted-ui-toolbar [data-act="fullscreen"]'), 'без настройки кнопки нет');
+    } finally {
+      off.destroy();
+    }
+    const ed = make('<p>текст</p>', { fullscreen: true, previewMode: false });
+    try {
+      const b = ed.ui.querySelector('.ted-ui-toolbar [data-act="fullscreen"]');
+      ok(b, 'кнопка есть');
+      eq(b.previousElementSibling && b.previousElementSibling.dataset.act, 'help', 'сразу за «Помощью»');
+      eq(b.getAttribute('aria-label'), 'Во весь экран', 'подпись');
+      eq(b.dataset.icon, 'maximize', 'значок «развернуть»');
+    } finally {
+      ed.destroy();
+    }
+  });
+
+  test('нажатие — полноэкранный режим для редактора; в нём значок «свернуть», подсказка «Свернуть», меню — внутри редактора', async () => {
+    const ed = make('<p>текст</p>', { fullscreen: true, previewMode: false });
+    const proto = Element.prototype.requestFullscreen;
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'fullscreenElement');
+    let asked = null;
+    let full = null;
+    Element.prototype.requestFullscreen = function () { asked = this; return Promise.resolve(); };
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+    try {
+      const b = ed.ui.querySelector('.ted-ui-toolbar [data-act="fullscreen"]');
+      b.click();
+      eq(asked, ed.ui, 'просит полноэкранный режим для редактора');
+      full = ed.ui;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      eq(b.dataset.icon, 'minimize', 'значок «свернуть»');
+      eq(b.getAttribute('aria-label'), 'Свернуть', 'подсказка');
+      eq(b.getAttribute('aria-pressed'), 'true', 'нажата');
+      ok(ed.ui.classList.contains('is-fullscreen'), 'класс развёрнутого редактора');
+      ed.ui.querySelector('.ted-ui-toolbar [data-act="style"]').click();
+      await wait(30);
+      ok(ed.popover.el && ed.ui.contains(ed.popover.el), 'меню шапки — внутри редактора (вне его во весь экран не видно)');
+      ed.popover.close();
+      full = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      eq(b.dataset.icon, 'maximize', 'свернули — снова «развернуть»');
+      ok(!ed.ui.classList.contains('is-fullscreen'), 'класс снят');
+    } finally {
+      Element.prototype.requestFullscreen = proto;
+      delete document.fullscreenElement;
+      if (desc && !Object.getOwnPropertyDescriptor(document, 'fullscreenElement')) { /* свойство прототипа на месте */ }
+      ed.destroy();
+    }
+  });
+});
