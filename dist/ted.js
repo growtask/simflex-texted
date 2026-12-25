@@ -1,4 +1,4 @@
-/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 12:21 */
+/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 13:02 */
 (function () {
 'use strict';
 
@@ -92,7 +92,6 @@ addLang('en', {
   'Помощь': 'Help',
   'Во весь экран': 'Full screen',
   'Свернуть': 'Exit full screen',
-  'Браузер не дал развернуть редактор на весь экран': 'The browser did not allow full screen',
   'Сохранить': 'Save',
   'Редактировать': 'Edit',
   'Жирный': 'Bold',
@@ -2099,6 +2098,91 @@ function copyText(text) {
   return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
 }
 
+// ---- resources/js/core/fullscreen.js ----
+// Во весь экран (настройка fullscreen): редактор — в полноэкранный режим браузера. Если браузер не умеет (iPhone), не разрешил
+// или молчит (встроенные браузеры программ), редактор занимает всю вкладку: верхний слой страницы (Popover API) — transform
+// и overflow окна админки на него не действуют (заказчик 25.12).
+
+const TAB = 'is-fulltab';
+const WAIT = 500;   // сколько ждём ответа браузера
+
+const real = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const canReal = (ui) => !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (ui.requestFullscreen || ui.webkitRequestFullscreen));
+const canTab = (ui) => typeof ui.showPopover === 'function';
+
+/** Развёрнутый редактор (во весь экран или на всю вкладку), в котором лежит узел, или null. */
+function expandedBox(node) {
+  const full = real();
+  if (full && full.contains(node)) return full;
+  return (node && node.closest && node.closest(`.ted-ui.${TAB}`)) || null;
+}
+
+const expandSupported = (ui) => canReal(ui) || canTab(ui);
+
+function openTab(ui) {
+  if (!canTab(ui) || !ui.isConnected || expandedBox(ui)) return false;
+  ui.setAttribute('popover', 'manual');
+  ui.classList.add(TAB);
+  ui.showPopover();
+  return true;
+}
+
+function closeTab(ui) {
+  if (!ui.classList.contains(TAB)) return false;
+  ui.classList.remove(TAB);
+  if (ui.isConnected && ui.matches(':popover-open')) ui.hidePopover();
+  ui.removeAttribute('popover');   // с атрибутом закрытый popover скрыт (display: none)
+  return true;
+}
+
+/** Развернуть и свернуть редактор; onChange — после каждой смены. */
+class Expander {
+  constructor(ui, onChange) {
+    this.ui = ui;
+    this.onChange = onChange;
+    this.timer = 0;
+    this.onReal = () => {
+      clearTimeout(this.timer);
+      if (real() === ui) closeTab(ui);   // браузер ответил позже: полный экран вместо вкладки
+      onChange();
+    };
+    document.addEventListener('fullscreenchange', this.onReal);
+    document.addEventListener('webkitfullscreenchange', this.onReal);
+  }
+
+  get on() { return expandedBox(this.ui) === this.ui; }
+
+  /** На всю вкладку (не полный экран): Esc браузер сам не обработает. */
+  get tab() { return this.ui.classList.contains(TAB); }
+
+  open() {
+    if (this.on) return;
+    clearTimeout(this.timer);
+    const fallback = () => { clearTimeout(this.timer); if (openTab(this.ui)) this.onChange(); };
+    if (!canReal(this.ui)) { fallback(); return; }
+    this.timer = setTimeout(fallback, WAIT);
+    const go = this.ui.requestFullscreen || this.ui.webkitRequestFullscreen;
+    const p = go.call(this.ui, { navigationUI: 'hide' });
+    if (p && p.catch) p.catch(fallback);
+  }
+
+  /** Свернуть. Возвращает Promise: полноэкранный режим браузер закрывает не сразу. */
+  close() {
+    clearTimeout(this.timer);
+    if (closeTab(this.ui)) this.onChange();
+    if (real() !== this.ui) return Promise.resolve();
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    return Promise.resolve(exit.call(document)).catch(() => {});
+  }
+
+  destroy() {
+    document.removeEventListener('fullscreenchange', this.onReal);
+    document.removeEventListener('webkitfullscreenchange', this.onReal);
+    this.onChange = () => {};
+    this.close();
+  }
+}
+
 // ---- resources/js/core/history.js ----
 // Своя история изменений (Ctrl+Z / Ctrl+Y).
 // Браузерный undo ломается, как только DOM меняется скриптом, поэтому
@@ -2355,6 +2439,8 @@ async function chooseMedia(editor, kind, { multiple = false, source = null } = {
     // окна редактора закрываем: окно менеджера — поверх всего (22.11)
     editor.popover?.close();
     editor.subPopover?.close();
+    // из развёрнутого редактора окна менеджера не видно (оно вне редактора) — сначала сворачиваем
+    if (editor.toolbar?.expander?.on) await editor.toolbar.expander.close();
     // каждый вызов — свой номер: окно, закрытое без выбора, может так и не ответить; его поздний ответ не применяется
     const token = (editor.pickToken = (editor.pickToken || 0) + 1);
     const extensions = MEDIA_EXT[kind] || null;
@@ -11552,6 +11638,7 @@ class ColumnsUI {
 // выпадающая панель (Dropdown/main) с уголком.
 
 
+
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 function h(tag, attrs = {}, children = []) {
@@ -11744,8 +11831,7 @@ function focusables(root) {
  */
 function fixedTrap(node) {
   // редактор во весь экран: виден только он сам, и fixed внутри него считается от экрана — обёртка не нужна (и не была бы видна)
-  const full = document.fullscreenElement || document.webkitFullscreenElement;
-  if (full && full.contains(node)) return null;
+  if (expandedBox(node)) return null;
   let trap = null;
   for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
     const cs = getComputedStyle(el);
@@ -11865,9 +11951,9 @@ class Popover {
     const panel = this.el;
     setTimeout(() => {
       if (this.el !== panel || this.fixed) return;
-      const bottom = this.host.getBoundingClientRect().top + panel.offsetTop + panel.offsetHeight;
+      const bottom = this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop + panel.offsetHeight;
       const overflow = bottom - document.documentElement.clientHeight;
-      if (overflow > 0) window.scrollBy({ top: overflow + 8, behavior: 'smooth' });
+      if (overflow > 0) (expandedBox(this.host) || window).scrollBy({ top: overflow + 8, behavior: 'smooth' });
     }, 120);
     document.addEventListener('mousedown', this._outside, true);
     document.addEventListener('keydown', this._key, true);
@@ -11906,7 +11992,10 @@ class Popover {
   place() {
     if (!this.el || !this.anchor) return;
     if (this.fixed) { this.placeFixed(); return; }
-    const host = this.host.getBoundingClientRect();
+    // место меню — от начала содержимого редактора: во весь экран он прокручивается сам (заказчик 25.12: меню блока вставало выше
+    // своего блока на величину прокрутки)
+    const box = this.host.getBoundingClientRect();
+    const host = { left: box.left, top: box.top - this.host.scrollTop };
     let r;
     if (this.anchor.getBoundingClientRect) {
       r = this.anchor.getBoundingClientRect();
@@ -12491,6 +12580,7 @@ ${css.map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join('\n')}
 
 
 
+
 /** Инструкция в «Помощи» — тексты шагов из макета (editor-help-text, step-text-1…4). */
 const HELP_STEPS = [
   'Добавить блок: нажмите «/» в пустой строке или «+» слева.',
@@ -12563,13 +12653,21 @@ class Toolbar {
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
     // во весь экран (25.12): полноэкранный режим браузера для редактора во всплывающем окне CMS — включает настройка fullscreen
-    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => this.toggleFullscreen() });
+    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => (this.expander.on ? this.expander.close() : this.expander.open()) });
     this.fullBtn.dataset.icon = 'maximize';
     const tail = [this.helpBtn];
-    if (editor.options.fullscreen && fullscreenSupported(editor.ui)) tail.push(this.fullBtn);
-    this.onFullscreen = () => this.syncFullscreen();
-    document.addEventListener('fullscreenchange', this.onFullscreen);
-    document.addEventListener('webkitfullscreenchange', this.onFullscreen);
+    if (editor.options.fullscreen && expandSupported(editor.ui)) tail.push(this.fullBtn);
+    this.expander = new Expander(editor.ui, () => this.syncFullscreen());
+    // на всю вкладку Esc сворачивает редактор (во весь экран это делает браузер); открыто меню или плитки — сначала закрываются
+    // они. Окно админки под редактором этот Esc не получает
+    this.onExpandKey = (e) => {
+      if (e.key !== 'Escape' || !this.expander.tab || e.isComposing) return;
+      if (editor.popover?.isOpen || editor.subPopover?.isOpen || editor.blockMenu?.picker || editor.handle?.drag) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.expander.close();
+    };
+    window.addEventListener('keydown', this.onExpandKey, true);
     // «Сохранить» есть там, где есть просмотр (документация, полный экран): сохраняет и уводит в просмотр.
     // В админке (previewMode: false) своё сохранение на странице — в шапке ни «Сохранить», ни глаза; работает Ctrl+S.
     if (editor.options.previewMode !== false) tail.push(this.saveBtn);
@@ -12615,24 +12713,13 @@ class Toolbar {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
-    document.removeEventListener('fullscreenchange', this.onFullscreen);
-    document.removeEventListener('webkitfullscreenchange', this.onFullscreen);
-    if (fullscreenElement() === this.editor.ui) exitFullscreen();
-  }
-
-  /** Во весь экран: редактор — в полноэкранный режим браузера; ещё раз (или Esc) — обратно. */
-  toggleFullscreen() {
-    const ui = this.editor.ui;
-    if (fullscreenElement() === ui) return exitFullscreen();
-    const go = ui.requestFullscreen || ui.webkitRequestFullscreen;
-    if (!go) return;
-    const p = go.call(ui, { navigationUI: 'hide' });
-    if (p && p.catch) p.catch(() => this.editor.toast('Браузер не дал развернуть редактор на весь экран'));
+    window.removeEventListener('keydown', this.onExpandKey, true);
+    this.expander.destroy();
   }
 
   /** Режим сменился (кнопка, Esc, F11): значок и подсказка кнопки, открытые меню закрываются — они в другом слое страницы. */
   syncFullscreen() {
-    const on = fullscreenElement() === this.editor.ui;
+    const on = this.expander.on;
     this.editor.ui.classList.toggle('is-fullscreen', on);
     const name = on ? 'minimize' : 'maximize';
     if (this.fullBtn.dataset.icon !== name) {
@@ -12645,6 +12732,9 @@ class Toolbar {
     this.fullBtn.setAttribute('aria-pressed', String(on));
     if (this.pop.isOpen) this.pop.close();
     this.editor.tooltip?.hide();
+    // тостеры лежат в body — из развёрнутого редактора их не видно: на это время они внутри него
+    const toasts = this.editor.toaster?.stack;
+    if (toasts) (on ? this.editor.ui : document.body).appendChild(toasts);
     this.editor.syncStickyTop?.();
   }
 
@@ -12959,22 +13049,6 @@ class Toolbar {
       h('div', { class: 'ted-ui-help__guide' }, AI_STEPS.map((text) => h('div', { class: 'ted-ui-help__step' }, [h('p', { class: 'ted-ui-help__text', text })]))),
     ], this.helpBtn, { cls: 'ted-ui-pop--help' });
   }
-}
-
-
-/** Элемент в полноэкранном режиме браузера (или null). */
-function fullscreenElement() {
-  return document.fullscreenElement || document.webkitFullscreenElement || null;
-}
-
-function exitFullscreen() {
-  const exit = document.exitFullscreen || document.webkitExitFullscreen;
-  if (exit) exit.call(document);
-}
-
-/** Браузер умеет полноэкранный режим для элемента (на iPhone — нет): иначе кнопки нет. */
-function fullscreenSupported(el) {
-  return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen));
 }
 
 // ---- resources/js/ui/handle.js ----
@@ -13850,7 +13924,7 @@ class BlockHandle {
   startDrag(block, startY, siblings = null, startX = null) {
     const ed = this.editor;
     const blocks = siblings || Array.from(block.parentNode.children);
-    const sy = window.scrollY;
+    const sy = this.editor.scrollBox().y;   // во весь экран прокручивается сам редактор
     const rects = blocks.map((b) => b.getBoundingClientRect());
     const tops = rects.map((r) => r.top + sy);
     const slots = blocks.map((b, i) => (i < blocks.length - 1
@@ -13936,11 +14010,17 @@ class BlockHandle {
     this.line.hidden = false;
   }
 
+  /** Автопрокрутка у края экрана: страница или редактор во весь экран. */
+  scrollEdge(dy) {
+    const sb = this.editor.scrollBox();
+    sb.to(sb.y + dy);
+  }
+
   onDrag(e) {
     const d = this.drag;
     if (!d) return;
     d.lastEvent = e;
-    const sy = window.scrollY;
+    const sy = this.editor.scrollBox().y;   // во весь экран прокручивается сам редактор
     if (d.grid) {
       const sx = window.scrollX;
       const i0 = d.index;
@@ -13971,7 +14051,7 @@ class BlockHandle {
       });
       const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
       if (edge) {
-        window.scrollBy(0, edge);
+        this.scrollEdge(edge);
         requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
       }
       if (this.item === d.block) this.placeItemControls();
@@ -13991,7 +14071,7 @@ class BlockHandle {
         if (this.hovered === d.block) this.gutter.style.transform = `translate(${dx}px, ${dyFree}px)`;
         this.showLine(cross);
         const edgeX = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
-        if (edgeX) { window.scrollBy(0, edgeX); requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); }); }
+        if (edgeX) { this.scrollEdge(edgeX); requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); }); }
         return;
       }
       if (d.cross) { d.cross = null; this.line.hidden = true; }
@@ -14041,7 +14121,7 @@ class BlockHandle {
     // автопрокрутка у краёв окна (продолжается, пока курсор у края)
     const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
     if (edge) {
-      window.scrollBy(0, edge);
+      this.scrollEdge(edge);
       requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
     }
   }
@@ -14408,7 +14488,7 @@ class BlockMenu {
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
     const width = narrow ? host.width - 16 : Math.min(col.width, host.width - 16);
-    const top = Math.max(0, bar.bottom - host.top) + 8;
+    const top = Math.max(0, bar.bottom - host.top) + 8 + ed.ui.scrollTop;   // во весь экран прокручивается сам редактор
     Object.assign(p.panel.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
     // прокручивается только список плиток; всё меню помещается в окно, чтобы страницу не уводило вниз
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
@@ -15189,6 +15269,7 @@ function caretText(cell, r, side) {
 
 
 
+
 const smallButtonEl = (name, label, iconName, onClick) => smallButton({ name, label, iconName, onClick });
 
 
@@ -15694,8 +15775,7 @@ class Editor {
    */
   /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
   scrollBox() {
-    const full = document.fullscreenElement || document.webkitFullscreenElement;
-    const box = full && full.contains(this.ui) ? full : null;
+    const box = expandedBox(this.ui);
     return {
       get y() { return box ? box.scrollTop : window.scrollY; },
       get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
@@ -16048,8 +16128,7 @@ class Editor {
    */
   syncStickyTop() {
     // во весь экран шапки сайта над редактором нет
-    const full = document.fullscreenElement || document.webkitFullscreenElement;
-    const outer = full === this.ui ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
+    const outer = expandedBox(this.ui) ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
     const bar = this.toolbar && this.toolbar.el.isConnected ? this.toolbar.el.offsetHeight : 0;
     this.ui.style.setProperty('--ted-sticky-top', `${outer + bar}px`);
   }
@@ -16274,7 +16353,10 @@ class Editor {
   /** Короткое сообщение (тостер из дизайн-системы). opts: { undo, action, onAction, timeout } */
   toast(text, opts = {}) {
     if (this.options.toasts === false) return null;
-    if (!this.toaster) this.toaster = new Toaster();
+    if (!this.toaster) {
+      this.toaster = new Toaster();
+      if (expandedBox(this.ui)) this.ui.appendChild(this.toaster.stack);   // развёрнутый редактор закрывает всё, что вне его
+    }
     let { action = null, onAction = null } = opts;
     if (opts.undo) {
       // «Отменить» работает, пока после действия не было других правок

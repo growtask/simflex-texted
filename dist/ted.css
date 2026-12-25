@@ -1,4 +1,4 @@
-/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 12:21 */
+/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 13:02 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1719,7 +1719,11 @@ textarea.ted-editor[data-ted-theme="dark"],
 
 /* Во весь экран (кнопка шапки, настройка fullscreen; 25.12): редактор — полноэкранный режим браузера, прокручивается сам,
    шапка липнет к верху экрана, текст — колонкой по центру, как в статье */
-.ted-ui.is-fullscreen { box-sizing: border-box; width: 100%; height: 100%; max-height: none; margin: 0; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: 0; background: var(--ui-page); }
+.ted-ui.is-fullscreen { box-sizing: border-box; width: 100%; height: 100%; min-height: 0; max-height: none; margin: 0; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: 0; background: var(--ui-page); }
+/* высота редактора — экран: без этого длинный текст сжимал шапку до полоски */
+.ted-ui.is-fullscreen > * { flex-shrink: 0; }
+/* на всю вкладку (браузер не дал полный экран): верхний слой страницы, рамку и отступы popover снимаем */
+.ted-ui.is-fulltab { position: fixed; inset: 0; max-width: none; padding: 0; color: inherit; overscroll-behavior: contain; }
 .ted-ui.is-fullscreen::backdrop { background: var(--ui-page); }
 
 /* ---- resources/css/ui/tabs.css ---- */

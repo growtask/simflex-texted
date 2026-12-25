@@ -10,6 +10,7 @@ import { t, getLang } from '../core/i18n.js';
 import { exchangeItems, printWithHint } from './exchange.js';
 import { styleTypes, blockAllowed, tcAllowed, bgAllowed, tcOfBlock, bgOfBlock } from '../core/blocks.js';
 import { HOTKEYS, keysFor } from '../core/keys.js';
+import { Expander, expandSupported } from '../core/fullscreen.js';
 import { isObjectType, blockDef, registeredBlocks, defOf } from '../core/registry.js';
 
 /** Инструкция в «Помощи» — тексты шагов из макета (editor-help-text, step-text-1…4). */
@@ -84,13 +85,21 @@ export class Toolbar {
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
     // во весь экран (25.12): полноэкранный режим браузера для редактора во всплывающем окне CMS — включает настройка fullscreen
-    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => this.toggleFullscreen() });
+    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => (this.expander.on ? this.expander.close() : this.expander.open()) });
     this.fullBtn.dataset.icon = 'maximize';
     const tail = [this.helpBtn];
-    if (editor.options.fullscreen && fullscreenSupported(editor.ui)) tail.push(this.fullBtn);
-    this.onFullscreen = () => this.syncFullscreen();
-    document.addEventListener('fullscreenchange', this.onFullscreen);
-    document.addEventListener('webkitfullscreenchange', this.onFullscreen);
+    if (editor.options.fullscreen && expandSupported(editor.ui)) tail.push(this.fullBtn);
+    this.expander = new Expander(editor.ui, () => this.syncFullscreen());
+    // на всю вкладку Esc сворачивает редактор (во весь экран это делает браузер); открыто меню или плитки — сначала закрываются
+    // они. Окно админки под редактором этот Esc не получает
+    this.onExpandKey = (e) => {
+      if (e.key !== 'Escape' || !this.expander.tab || e.isComposing) return;
+      if (editor.popover?.isOpen || editor.subPopover?.isOpen || editor.blockMenu?.picker || editor.handle?.drag) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.expander.close();
+    };
+    window.addEventListener('keydown', this.onExpandKey, true);
     // «Сохранить» есть там, где есть просмотр (документация, полный экран): сохраняет и уводит в просмотр.
     // В админке (previewMode: false) своё сохранение на странице — в шапке ни «Сохранить», ни глаза; работает Ctrl+S.
     if (editor.options.previewMode !== false) tail.push(this.saveBtn);
@@ -136,24 +145,13 @@ export class Toolbar {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
-    document.removeEventListener('fullscreenchange', this.onFullscreen);
-    document.removeEventListener('webkitfullscreenchange', this.onFullscreen);
-    if (fullscreenElement() === this.editor.ui) exitFullscreen();
-  }
-
-  /** Во весь экран: редактор — в полноэкранный режим браузера; ещё раз (или Esc) — обратно. */
-  toggleFullscreen() {
-    const ui = this.editor.ui;
-    if (fullscreenElement() === ui) return exitFullscreen();
-    const go = ui.requestFullscreen || ui.webkitRequestFullscreen;
-    if (!go) return;
-    const p = go.call(ui, { navigationUI: 'hide' });
-    if (p && p.catch) p.catch(() => this.editor.toast('Браузер не дал развернуть редактор на весь экран'));
+    window.removeEventListener('keydown', this.onExpandKey, true);
+    this.expander.destroy();
   }
 
   /** Режим сменился (кнопка, Esc, F11): значок и подсказка кнопки, открытые меню закрываются — они в другом слое страницы. */
   syncFullscreen() {
-    const on = fullscreenElement() === this.editor.ui;
+    const on = this.expander.on;
     this.editor.ui.classList.toggle('is-fullscreen', on);
     const name = on ? 'minimize' : 'maximize';
     if (this.fullBtn.dataset.icon !== name) {
@@ -166,6 +164,9 @@ export class Toolbar {
     this.fullBtn.setAttribute('aria-pressed', String(on));
     if (this.pop.isOpen) this.pop.close();
     this.editor.tooltip?.hide();
+    // тостеры лежат в body — из развёрнутого редактора их не видно: на это время они внутри него
+    const toasts = this.editor.toaster?.stack;
+    if (toasts) (on ? this.editor.ui : document.body).appendChild(toasts);
     this.editor.syncStickyTop?.();
   }
 
@@ -480,20 +481,4 @@ export class Toolbar {
       h('div', { class: 'ted-ui-help__guide' }, AI_STEPS.map((text) => h('div', { class: 'ted-ui-help__step' }, [h('p', { class: 'ted-ui-help__text', text })]))),
     ], this.helpBtn, { cls: 'ted-ui-pop--help' });
   }
-}
-
-
-/** Элемент в полноэкранном режиме браузера (или null). */
-function fullscreenElement() {
-  return document.fullscreenElement || document.webkitFullscreenElement || null;
-}
-
-function exitFullscreen() {
-  const exit = document.exitFullscreen || document.webkitExitFullscreen;
-  if (exit) exit.call(document);
-}
-
-/** Браузер умеет полноэкранный режим для элемента (на iPhone — нет): иначе кнопки нет. */
-function fullscreenSupported(el) {
-  return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen));
 }
