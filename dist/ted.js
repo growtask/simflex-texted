@@ -1,4 +1,4 @@
-/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 13:02 */
+/*! Ted 1.5.8 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 13:38 */
 (function () {
 'use strict';
 
@@ -15357,7 +15357,6 @@ class Editor {
     this.savedHTML = this.lastHTML;
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
-    this.setTheme(this.options.theme);
     this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
@@ -15387,6 +15386,8 @@ class Editor {
     const o = this.options;
     this.ui = h('div', { class: 'ted-ui', 'data-mode': 'edit', lang: getLang() });
     if (o.preview === 'inline') this.ui.classList.add('is-inline-view');
+    // тема — до вставки на страницу: иначе тёмный редактор на миг показывался с белой шапкой и плавно темнел (Team, 25.12)
+    this.setTheme(o.theme);
 
     this.editable = h('div', {
       class: 'ted-content ted-ui-editable',

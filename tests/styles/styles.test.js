@@ -171,4 +171,22 @@ group('Стили: страница вокруг и сброс стилей са
     const d = diff(plain.ed, reset.ed);
     eq(d.length, 0, `(${d.length}): ` + d.slice(0, 6).join('\n'));
   });
+  test('первый показ сразу в своей теме: шапка тёмная с первого кадра, без перехода от светлой (Team, 25.12)', () => {
+    const html = document.documentElement;
+    const was = html.getAttribute('data-theme');
+    html.setAttribute('data-theme', 'dark');
+    try {
+      const want = (() => { const d = make('<p>а</p>', { theme: 'dark' }); d.ui.getAnimations({ subtree: true }).forEach((a) => a.finish()); const c = getComputedStyle(d.ui.querySelector('.ted-ui-toolbar')).backgroundColor; d.destroy(); return c; })();
+      for (const theme of ['dark', 'auto']) {
+        const ed = make('<p>а</p>', { theme });
+        const bar = getComputedStyle(ed.ui.querySelector('.ted-ui-toolbar')).backgroundColor;
+        const moves = ed.ui.getAnimations({ subtree: true }).filter((a) => /color/.test(a.transitionProperty || '')).map((a) => `${a.effect.target.className}: ${a.transitionProperty}`);
+        ed.destroy();
+        eq(bar, want, `${theme}: цвет шапки сразу`);
+        eq(moves.join('; '), '', `${theme}: нет переходов цвета`);
+      }
+    } finally {
+      if (was === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', was);
+    }
+  });
 });
