@@ -427,4 +427,82 @@ group('Во весь экран (настройка fullscreen, заказчик
       eq(ed.ui.scrollTop, was + 12, 'у края прокручивается редактор');
     });
   });
+  // окно действительно видно: на экране и ничем не закрыто (а не только «открылось»)
+  function seen(el) {
+    if (!el || !el.isConnected) return 'нет окна';
+    const r = el.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20) return `размер ${r.width}×${r.height}`;
+    const x = r.left + r.width / 2;
+    const y = Math.min(r.top + 24, r.bottom - 4);
+    if (y < 0 || y > window.innerHeight || x < 0 || x > window.innerWidth) return `вне экрана: ${Math.round(x)}, ${Math.round(y)}`;
+    const top = document.elementFromPoint(x, y);
+    return el.contains(top) ? '' : `закрыто: ${top && (top.className || top.tagName)}`;
+  }
+
+  for (const [where, scroll] of [['развёрнут', 0], ['развёрнут', 700], ['в окне админки', 0], ['в окне админки', 700]]) {
+    test(`${where}, прокрутка ${scroll}: каждая кнопка шапки, меню блока и «/» по нажатию открывают видимое окно (заказчик 25.12)`, async () => {
+      await withFullscreen(undefined, async (ed, b) => {
+        ed.setHTML(Array.from({ length: 80 }, (x, i) => `<p>абзац ${i}</p>`).join(''));
+        let box = ed.ui;
+        if (where === 'развёрнут') b.click();
+        else {
+          // Bootstrap-окно: прокручивается .modal, transform — у диалога внутри него
+          const dialog = ed.ui.closest('[style*="translate"]');
+          box = document.createElement('div');
+          box.style.cssText = 'position:fixed;inset:0;overflow-y:auto;z-index:1050;background:#fff';
+          dialog.style.cssText = 'width:900px;margin:30px auto;transform:translate(0,0)';
+          dialog.before(box);
+          box.appendChild(dialog);
+        }
+        box.scrollTop = scroll;
+        eq(box.scrollTop, scroll, 'прокручено');
+        const mid = [...ed.editable.children].find((p) => p.getBoundingClientRect().top > 200);
+        const place = () => { caretIn(ed, mid); ed.updateState(); box.scrollTop = scroll; };
+        const bad = [];
+        const check = (name, el) => { const why = seen(el); if (why) bad.push(`${name} — ${why}`); };
+        const press = (el) => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) el.dispatchEvent(new (t.startsWith('p') ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1 })); };
+        for (const act of ['style', 'align', 'color', 'media', 'more', 'help', 'link', 'anchor']) {
+          place();
+          const btn = ed.ui.querySelector(`.ted-ui-toolbar [data-act="${act}"]`);
+          if (!btn || btn.hidden) { bad.push(`${act} — нет кнопки`); continue; }
+          press(btn);
+          await wait(40);
+          check(act, ed.popover.el);
+          ed.popover.close();
+          await wait(10);
+        }
+        place();
+        press(ed.ui.querySelector('.ted-ui-toolbar [data-act="all"]'));
+        await wait(60);
+        check('Все блоки', ed.blockMenu.picker && ed.blockMenu.picker.panel);
+        const tile = ed.ui.querySelector('.ted-ui-tile[data-type="hr"]');
+        const had = ed.editable.querySelectorAll('hr').length;
+        if (tile) press(tile);
+        await wait(40);
+        if (ed.editable.querySelectorAll('hr').length !== had + 1) bad.push('Все блоки — плитка не вставила блок');
+        ed.blockMenu.closePicker();
+        await wait(150);
+        place();
+        await wait(30);
+        press(ed.handle.ctrlGrip);
+        await wait(40);
+        check('меню блока', ed.popover.el);
+        const sub = ed.popover.el && [...ed.popover.el.querySelectorAll('.ted-ui-item')].find((i) => i.getAttribute('aria-haspopup'));
+        if (sub) { press(sub); await wait(40); check('Превратить в…', ed.subPopover.isOpen ? ed.subPopover.el : ed.popover.el); }
+        ed.popover.close();
+        await wait(10);
+        mid.textContent = '/';
+        const r = document.createRange();
+        r.setStart(mid.firstChild, 1);
+        r.collapse(true);
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+        ed.blockMenu.openAtSlash(mid.firstChild, 0);
+        await wait(40);
+        check('меню «/»', ed.blockMenu.list && ed.blockMenu.list.closest('.ted-ui-pop'));
+        if (box !== ed.ui) { box.before(...box.childNodes); box.remove(); }
+        eq(bad.join('\n'), '', 'всё видно');
+      });
+    });
+  }
 });
