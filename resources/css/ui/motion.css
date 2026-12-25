@@ -47,9 +47,18 @@
 
 .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre)::-webkit-scrollbar-thumb:active { background: var(--sb-thumb-press); }
 
+/* редактор во весь экран прокручивается сам: та же полоса, size m, как у кода (вместо системной со стрелками; 26.12) */
+.ted-ui.is-fullscreen::-webkit-scrollbar { width: 8px; height: 8px; }
+.ted-ui.is-fullscreen::-webkit-scrollbar-button { display: none; }
+.ted-ui.is-fullscreen::-webkit-scrollbar-track { border-radius: 9999px; background: var(--sb-track); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-track:hover { background: var(--sb-track-active); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb { border-radius: 9999px; background: var(--sb-thumb); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb:active { background: var(--sb-thumb-press); }
+
 /* Firefox: только static-цвета (hover/press браузер не поддерживает) */
 @supports not selector(::-webkit-scrollbar) {
-  .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre) {
+  .ted-ui.is-fullscreen, .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre) {
     scrollbar-width: thin;
     scrollbar-color: var(--sb-thumb) var(--sb-track);
   }

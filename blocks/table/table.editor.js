@@ -252,7 +252,7 @@ export class TableUI {
     };
     const up = () => finish(false);
     const cancel = () => finish(true);
-    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen()) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
+    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen(this.editor.ui)) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
     btn.addEventListener('pointermove', move);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', cancel);

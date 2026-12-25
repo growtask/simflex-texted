@@ -110,7 +110,7 @@ for (const width of WIDTHS) {
         ok(p, 'меню не открылось');
         // всплывающее окно: внутри редактора, под шапкой, страницу не прокручивает
         eq(scrollY, y0, 'страница не должна прокручиваться');
-        eq(p.panel.parentElement, ed.ui);
+        ok(p.panel.parentElement.parentElement === ed.ui, 'внутри редактора, в строке под шапкой');
         const r = p.panel.getBoundingClientRect();
         ok(r.top >= ed.toolbar.el.getBoundingClientRect().bottom, 'под шапкой');
         inside(p.panel, ed.ui, 'меню блоков');
@@ -144,7 +144,7 @@ for (const width of WIDTHS) {
         ok(img.includes(`image-${theme}.webp`), img);
         // редактор удлинился под окно (плавно) и вернулся при закрытии
         // запас высоты задаётся переменной (сам рост плавный, поэтому проверяем её, а не мгновенную высоту)
-        ok(parseFloat(ed.ui.style.getPropertyValue('--ted-pop-min-height')) >= p.panel.offsetTop + p.panel.offsetHeight, 'редактор вмещает панель');
+        ok(parseFloat(ed.ui.style.getPropertyValue('--ted-pop-min-height')) >= ed.toolbar.el.offsetHeight + p.panel.offsetTop + p.panel.offsetHeight, 'редактор вмещает панель');
         ed.blockMenu.closePicker();
         await wait(420);
         ok(await until(() => ed.ui.style.getPropertyValue('--ted-pop-min-height') === ''), 'запас высоты снят после закрытия');

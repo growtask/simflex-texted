@@ -8,6 +8,9 @@
    Шапка: заголовок + поиск (Inputs filled s, 40) + × (Buttons/main secondary s, 40 × 40), линия, плитки по группам.
    Плитка = editor-block-tile: превью 112 (r12) + подпись 13. Редактор под панель удлиняется плавно (Popover.grow).
    ========================================================================== */
+/* строка под шапкой, за которую держатся «Все блоки»: липкая, без высоты (blockmenu.js → openPicker) */
+.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; }
+
 .ted-ui-picker {
   --ui-tile-bg: var(--ui-color-main-gray-lighter);
   position: absolute;

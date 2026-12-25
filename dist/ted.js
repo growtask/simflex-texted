@@ -1,4 +1,4 @@
-/*! Ted 1.5.9 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 17:40 */
+/*! Ted 1.5.10 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 19:50 */
 (function () {
 'use strict';
 
@@ -2104,7 +2104,8 @@ function copyText(text) {
 // и overflow окна админки на него не действуют (заказчик 25.12).
 
 const TAB = 'is-fulltab';
-const WAIT = 500;   // сколько ждём ответа браузера
+const WAIT = 1500;   // сколько ждём ответа браузера
+let silent = false;   // браузер уже промолчал (встроенный в программу): дальше — сразу на всю вкладку
 
 const real = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const canReal = (ui) => !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (ui.requestFullscreen || ui.webkitRequestFullscreen));
@@ -2139,12 +2140,13 @@ function closeTab(ui) {
 class Expander {
   constructor(ui, onChange) {
     this.ui = ui;
-    this.onChange = onChange;
     this.timer = 0;
+    // об одной и той же смене сообщают и событие, и ответ браузера: второй раз молчим (иначе закрывалось открытое меню)
+    let was = false;
+    this.onChange = () => { if (this.on !== was) { was = this.on; onChange(); } };
     this.onReal = () => {
-      clearTimeout(this.timer);
-      if (real() === ui) closeTab(ui);   // браузер ответил позже: полный экран вместо вкладки
-      onChange();
+      if (real() === ui) { clearTimeout(this.timer); closeTab(ui); }
+      this.onChange();
     };
     document.addEventListener('fullscreenchange', this.onReal);
     document.addEventListener('webkitfullscreenchange', this.onReal);
@@ -2158,12 +2160,33 @@ class Expander {
   open() {
     if (this.on) return;
     clearTimeout(this.timer);
-    const fallback = () => { clearTimeout(this.timer); if (openTab(this.ui)) this.onChange(); };
-    if (!canReal(this.ui)) { fallback(); return; }
-    this.timer = setTimeout(fallback, WAIT);
+    if (!canReal(this.ui) || silent) { this.openTab(); return; }
+    this.request(true);
+  }
+
+  openTab() {
+    clearTimeout(this.timer);
+    if (openTab(this.ui)) this.onChange();
+  }
+
+  /**
+   * Просим полный экран. Медленный браузер отвечает, когда редактор уже на всю вкладку, и отказывает именно из-за этого
+   * (popover нельзя развернуть) — тогда вкладку сворачиваем и просим ещё раз (Team, 26.12: в iframe редактор занимал
+   * только iframe).
+   */
+  request(again) {
+    let late = false;
+    this.timer = setTimeout(() => { late = true; silent = true; this.openTab(); }, WAIT);
     const go = this.ui.requestFullscreen || this.ui.webkitRequestFullscreen;
     const p = go.call(this.ui, { navigationUI: 'hide' });
-    if (p && p.catch) p.catch(fallback);
+    if (!p || !p.then) return;
+    p.then(() => { silent = false; this.onReal(); }, () => {
+      if (!late) { this.openTab(); return; }
+      silent = false;
+      if (!again || !this.tab) return;   // автор уже свернул редактор
+      closeTab(this.ui);
+      this.request(false);
+    });
   }
 
   /** Свернуть. Возвращает Promise: полноэкранный режим браузер закрывает не сразу. */
@@ -9597,7 +9620,7 @@ class TableUI {
     };
     const up = () => finish(false);
     const cancel = () => finish(true);
-    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen()) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
+    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen(this.editor.ui)) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
     btn.addEventListener('pointermove', move);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', cancel);
@@ -11668,8 +11691,18 @@ function h(tag, attrs = {}, children = []) {
  * Открыто окно админки поверх редактора (файловый менеджер CMS и др.: у <html> класс modal-open) — клавиши (Esc, стрелки)
  * принадлежат ему: обработчики редактора на document их не трогают (иначе Esc закрывал меню редактора, а не менеджер; 22.11).
  */
-function adminModalOpen() {
-  return typeof document !== 'undefined' && document.documentElement.classList.contains('modal-open');
+function adminModalOpen(ui) {
+  if (typeof document === 'undefined' || !document.documentElement.classList.contains('modal-open')) return false;
+  if (!ui) return true;
+  if (expandedBox(ui)) return false;   // развёрнутый редактор — поверх всех окон
+  // редактор сам лежит в этом окне — клавиши его, пока его не закрыло другое окно (Team, 26.12: Esc в «Добавить блок» закрывал
+  // всё окно, и текст пропадал)
+  let own = false;
+  for (let el = ui.parentElement; el && !own; el = el.parentElement) own = getComputedStyle(el).position === 'fixed' || el.matches('dialog, [role="dialog"], [aria-modal="true"]');
+  if (!own) return true;
+  const bar = (ui.querySelector('.ted-ui-toolbar') || ui).getBoundingClientRect();
+  const top = document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
+  return !!top && !ui.contains(top) && !(ui.tedPortal && ui.tedPortal.contains(top)) && !top.contains(ui);
 }
 
 function icon(name) {
@@ -11768,6 +11801,10 @@ class Tooltip {
       this.show(target);
     });
     host.addEventListener('mouseleave', () => this.hide());
+    // подсказка стоит на экране, а кнопка у блока при прокрутке уезжает — подсказку прячем (у кнопок шапки — остаётся)
+    this._scroll = () => { if (this.current && !this.current.closest('.ted-ui-toolbar')) this.hide(); };
+    window.addEventListener('scroll', this._scroll, true);
+    this.destroy = () => window.removeEventListener('scroll', this._scroll, true);
     host.addEventListener('mousedown', (e) => {
       if (!e.target.closest('.is-soon')) this.hide();
     });
@@ -11775,8 +11812,9 @@ class Tooltip {
 
   show(target, text) {
     // открыто меню — подсказки элементов под ним не нужны
-    const open = this.host.querySelector('.ted-ui-pop:not(.is-closing)') || this.host.tedPortal?.querySelector('.ted-ui-pop:not(.is-closing)');
-    if (!text && open && !target.closest('.ted-ui-pop')) return;
+    const PANEL = '.ted-ui-pop:not(.is-closing), .ted-ui-picker:not(.is-closing)';   // и «Все блоки» (26.12: подсказка ложилась на них)
+    const open = this.host.querySelector(PANEL) || this.host.tedPortal?.querySelector(PANEL);
+    if (!text && open && !target.closest('.ted-ui-pop, .ted-ui-picker')) return;
     // редактор в окне с transform: подсказка — в обёртке выше окна, иначе fixed считается от окна и она встаёт не там
     const trap = fixedTrap(this.host);
     const parent = trap ? portalFor(this.host, trap) : this.host;
@@ -11878,7 +11916,7 @@ class Popover {
       this.close();
     };
     this._key = (e) => {
-      if (!this.el || adminModalOpen()) return;
+      if (!this.el || adminModalOpen(this.host)) return;
       if (this.child?.isOpen && e.key !== 'Delete') return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -11930,6 +11968,8 @@ class Popover {
     this.returnRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
     this.box = h('div', { class: 'ted-ui-pop__box' }, content);
     this.el = h('div', { class: `ted-ui-pop ${cls} is-opening`.trim() }, [h('div', { class: 'ted-ui-pop__corner' }), this.box]);
+    // окно у блока или строки едет вместе с текстом — под шапку, а не поверх неё (заказчик 26.12)
+    if (!this.fixed) this.el.classList.add('is-inline');
     const opening = this.el;
     setTimeout(() => opening.classList.remove('is-opening'), 480);   // каскад пунктов — только при открытии, не при фильтре
     // меню шапки в окне с transform — в обёртке выше этого окна: fixed от экрана, меню стоит под шапкой без отставания
@@ -12046,6 +12086,7 @@ class Popover {
    */
   placeFixed() {
     const r = this.anchor.getBoundingClientRect();
+    if (r.bottom < 0) { this.close(); return; }   // шапка с кнопкой ушла за край экрана — меню не висит само по себе
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
     this.el.style.position = 'fixed';
@@ -12083,8 +12124,11 @@ class Popover {
   /** Основное меню и подменю делят один запас высоты редактора. */
   grow() {
     if (this.fixed) return;
-    const panels = this.host.querySelectorAll(':scope > .ted-ui-pop:not([style*="position: fixed"]), :scope > .ted-ui-picker');
-    const bottom = Math.max(0, ...Array.from(panels, (panel) => panel.offsetTop + panel.offsetHeight + 16));
+    const panels = this.host.querySelectorAll(':scope > .ted-ui-pop:not([style*="position: fixed"])');
+    // «Все блоки» держатся за шапкой: места нужно столько, чтобы они помещались под ней в начале редактора
+    const dock = this.host.querySelector(':scope > .ted-ui-dock > .ted-ui-picker');
+    const under = dock ? dock.parentElement.previousElementSibling.offsetHeight + dock.offsetTop + dock.offsetHeight + 16 : 0;
+    const bottom = Math.max(under, ...Array.from(panels, (panel) => panel.offsetTop + panel.offsetHeight + 16));
     if (bottom) this.host.style.setProperty('--ted-pop-min-height', `${bottom}px`);
     else this.host.style.removeProperty('--ted-pop-min-height');
   }
@@ -13906,7 +13950,7 @@ class BlockHandle {
     };
     const up = () => finish(false);
     const cancel = () => finish(true);
-    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen()) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
+    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen(this.editor.ui)) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
     btn.addEventListener('pointermove', move);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', cancel);
@@ -14459,7 +14503,7 @@ class BlockMenu {
       this.closePicker();
     };
     this.pickerKeyDown = (e) => {
-      if (adminModalOpen()) return;   // клавиши — окну админки (файловый менеджер)
+      if (adminModalOpen(ed.ui)) return;   // клавиши — окну админки (файловый менеджер)
       if (e.key === 'Escape' && this.picker) { e.preventDefault(); e.stopPropagation(); const r = this.pickerReturn; this.closePicker(); ed.returnCaret(r); return; }
       // буквы, набранные сразу после «+» (пока поиск ещё не в фокусе), — в поиск, а не в текст (проверка 22.11)
       if (this.picker && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) input.focus({ preventScroll: true });
@@ -14471,7 +14515,11 @@ class BlockMenu {
     this.pickerRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.pickerReflow) : null;
     if (this.pickerRO) this.pickerRO.observe(ed.ui);
 
-    ed.ui.appendChild(panel);
+    // панель держится за шапкой: строка нулевой высоты прилипает сразу под шапкой, панель стоит в ней (заказчик 26.12). Так она не
+    // отстаёт при прокрутке страницы, окна и самого редактора
+    this.dock = h('div', { class: 'ted-ui-dock' }, [panel]);
+    ed.toolbar.el.after(this.dock);
+    window.addEventListener('scroll', this.pickerReflow, true);   // стало больше места под шапкой — панель выше
     this.renderPicker('');
     this.placePicker();
     requestAnimationFrame(() => { if (this.picker) input.focus({ preventScroll: true }); });
@@ -14488,8 +14536,8 @@ class BlockMenu {
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
     const width = narrow ? host.width - 16 : Math.min(col.width, host.width - 16);
-    const top = Math.max(0, bar.bottom - host.top) + 8 + ed.ui.scrollTop;   // во весь экран прокручивается сам редактор
-    Object.assign(p.panel.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
+    this.dock.style.top = `${(parseFloat(getComputedStyle(ed.toolbar.el).top) || 0) + ed.toolbar.el.offsetHeight}px`;
+    Object.assign(p.panel.style, { left: `${left}px`, top: '8px', width: `${width}px` });
     // прокручивается только список плиток; всё меню помещается в окно, чтобы страницу не уводило вниз
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
     const room = window.innerHeight - Math.max(bar.bottom, 0) - 8 - 16;
@@ -14507,9 +14555,11 @@ class BlockMenu {
     document.removeEventListener('mousedown', this.pickerOutside, true);
     document.removeEventListener('keydown', this.pickerKeyDown, true);
     window.removeEventListener('resize', this.pickerReflow);
+    window.removeEventListener('scroll', this.pickerReflow, true);
+    const dock = this.dock;
     if (this.pickerRO) { this.pickerRO.disconnect(); this.pickerRO = null; }
     p.panel.classList.add('is-closing');
-    setTimeout(() => { p.panel.remove(); this.editor.popover.grow(); }, 120);
+    setTimeout(() => { dock.remove(); this.editor.popover.grow(); }, 120);
   }
 
   renderPicker(query) {
@@ -15204,7 +15254,7 @@ class TableFormulas {
     };
     const up = () => finish(false);
     const cancelUp = () => finish(true);
-    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen()) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
+    const key = (ev) => { if (ev.key === 'Escape' && !adminModalOpen(this.editor.ui)) { ev.preventDefault(); ev.stopPropagation(); finish(true); } };
     btn.addEventListener('pointermove', move);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', cancelUp);
@@ -16154,6 +16204,7 @@ class Editor {
     if (this._themeMq) this._themeMq.removeEventListener('change', this._themeFn);
     if (this._themeMo) this._themeMo.disconnect();
     if (this.toaster) this.toaster.destroy();
+    this.tooltip.destroy();
     this.ui.remove();
     if (this.isTextarea) this.target.style.display = '';
     if (this.target && this.target.__ted === this) delete this.target.__ted;
@@ -18520,7 +18571,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.9';
+const VERSION = '1.5.10';
 
 const Ted = {
   version: VERSION,

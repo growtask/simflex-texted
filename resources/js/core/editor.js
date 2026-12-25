@@ -906,6 +906,7 @@ export class Editor {
     if (this._themeMq) this._themeMq.removeEventListener('change', this._themeFn);
     if (this._themeMo) this._themeMo.disconnect();
     if (this.toaster) this.toaster.destroy();
+    this.tooltip.destroy();
     this.ui.remove();
     if (this.isTextarea) this.target.style.display = '';
     if (this.target && this.target.__ted === this) delete this.target.__ted;

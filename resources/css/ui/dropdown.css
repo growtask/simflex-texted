@@ -201,5 +201,8 @@
 /* подменю открылось слева (не хватило места справа) — стрелка пункта смотрит влево (22.11) */
 .ted-ui-item.is-sub-left > svg:last-child { transform: scaleX(-1); }
 
+/* окно у блока и меню «/»: выше кнопок блока, но под шапкой (20) */
+.ted-ui-pop.is-inline { z-index: 19; }
+
 /* обёртка меню шапки, когда редактор во всплывающем окне с transform (widgets.js → portalFor): своего блока нет */
 .ted-ui.ted-ui-portal { display: contents; }
