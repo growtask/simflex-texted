@@ -1,4 +1,4 @@
-/*! Ted 1.5.10 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 19:50 */
+/*! Ted 1.5.10 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 20:26 */
 (function () {
 'use strict';
 
@@ -14540,7 +14540,15 @@ class BlockMenu {
     Object.assign(p.panel.style, { left: `${left}px`, top: '8px', width: `${width}px` });
     // прокручивается только список плиток; всё меню помещается в окно, чтобы страницу не уводило вниз
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
-    const room = window.innerHeight - Math.max(bar.bottom, 0) - 8 - 16;
+    // низ — у окна браузера или у прокручиваемого окна с редактором: панель держится за шапкой, и обрезанный низ не докрутить
+    // (окно «Новое уведомление» в Team, 26.12)
+    let floor = window.innerHeight;
+    if (!ed.toolbar.expander?.on) {
+      for (let el = ed.ui.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (/auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowY)) floor = Math.min(floor, el.getBoundingClientRect().bottom);
+      }
+    }
+    const room = floor - Math.max(bar.bottom, 0) - 8 - 16;
     p.scroll.style.maxHeight = `${Math.max(160, Math.min(420, room - chrome))}px`;
     this.fitPicker();
     ed.popover.grow();

@@ -118,6 +118,11 @@ group('Панели и прокрутка: каждая панель в кажд
               if (!panel.isConnected || panel.classList.contains('is-closing')) { say(`закрылась от прокрутки на ${by}`); break; }
               const now = panel.getBoundingClientRect().top - from();
               if (!near(now, gap)) say(`после прокрутки на ${by} отстала на ${Math.round(now - gap)}`);
+              // «Все блоки» целиком в видимой части: низ окна их не обрезает (окно Team, 26.12)
+              if (name === 'Все блоки' && m.el !== document.scrollingElement) {
+                const cut = panel.getBoundingClientRect().bottom - Math.min(m.el.getBoundingClientRect().bottom, window.innerHeight);
+                if (cut > 0) say(`после прокрутки на ${by} низ обрезан на ${Math.round(cut)}`);
+              }
               if (holds === 'bar' && seen()) say(`после прокрутки на ${by} ${seen()}`);
               const b = bar.getBoundingClientRect();
               for (const x of [b.left + 30, mid(b)[0], b.right - 30]) {
