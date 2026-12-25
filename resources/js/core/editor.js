@@ -16,6 +16,7 @@ import { serverOptions } from './server.js';
 import { presetOf, presetNames } from './presets.js';
 import { blockDef, defOf, registeredBlocks, isObjectBlock, isObjectType, objectSelector, markdownBlock, isWrap, wrapSelector } from './registry.js';
 import { findHotkey } from './keys.js';
+import { expandedBox } from './fullscreen.js';
 import { typografBlocks, protectRegExp, diffRanges, TYPO_CATEGORIES } from './typo.js';
 import { registerYo } from './yo.js';
 import { h, button, icon, smallButton, Tooltip, Popover, Toaster, adminModalOpen } from '../ui/widgets.js';
@@ -108,7 +109,6 @@ export class Editor {
     this.savedHTML = this.lastHTML;
     this.baseHTML = this.lastHTML;   // текст, с которым открыли редактор (для проверки черновика)
     this.bindEvents();
-    this.setTheme(this.options.theme);
     this.setDir(this.options.dir);
     // тот же документ в другой вкладке (22.11): ключ — как у черновика (или адрес страницы + поле)
     if (this.options.presence !== false) {
@@ -138,6 +138,8 @@ export class Editor {
     const o = this.options;
     this.ui = h('div', { class: 'ted-ui', 'data-mode': 'edit', lang: getLang() });
     if (o.preview === 'inline') this.ui.classList.add('is-inline-view');
+    // тема — до вставки на страницу: иначе тёмный редактор на миг показывался с белой шапкой и плавно темнел (Team, 25.12)
+    this.setTheme(o.theme);
 
     this.editable = h('div', {
       class: 'ted-content ted-ui-editable',
@@ -526,8 +528,7 @@ export class Editor {
    */
   /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
   scrollBox() {
-    const full = document.fullscreenElement || document.webkitFullscreenElement;
-    const box = full && full.contains(this.ui) ? full : null;
+    const box = expandedBox(this.ui);
     return {
       get y() { return box ? box.scrollTop : window.scrollY; },
       get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
@@ -880,8 +881,7 @@ export class Editor {
    */
   syncStickyTop() {
     // во весь экран шапки сайта над редактором нет
-    const full = document.fullscreenElement || document.webkitFullscreenElement;
-    const outer = full === this.ui ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
+    const outer = expandedBox(this.ui) ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
     const bar = this.toolbar && this.toolbar.el.isConnected ? this.toolbar.el.offsetHeight : 0;
     this.ui.style.setProperty('--ted-sticky-top', `${outer + bar}px`);
   }
@@ -1106,7 +1106,10 @@ export class Editor {
   /** Короткое сообщение (тостер из дизайн-системы). opts: { undo, action, onAction, timeout } */
   toast(text, opts = {}) {
     if (this.options.toasts === false) return null;
-    if (!this.toaster) this.toaster = new Toaster();
+    if (!this.toaster) {
+      this.toaster = new Toaster();
+      if (expandedBox(this.ui)) this.ui.appendChild(this.toaster.stack);   // развёрнутый редактор закрывает всё, что вне его
+    }
     let { action = null, onAction = null } = opts;
     if (opts.undo) {
       // «Отменить» работает, пока после действия не было других правок

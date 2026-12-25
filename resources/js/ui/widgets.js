@@ -3,6 +3,7 @@
 // выпадающая панель (Dropdown/main) с уголком.
 
 import { ICONS } from './icons.js';
+import { expandedBox } from '../core/fullscreen.js';
 import { t, i18nMark, I18N_ATTRS } from '../core/i18n.js';
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -197,8 +198,7 @@ function focusables(root) {
  */
 function fixedTrap(node) {
   // редактор во весь экран: виден только он сам, и fixed внутри него считается от экрана — обёртка не нужна (и не была бы видна)
-  const full = document.fullscreenElement || document.webkitFullscreenElement;
-  if (full && full.contains(node)) return null;
+  if (expandedBox(node)) return null;
   let trap = null;
   for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
     const cs = getComputedStyle(el);
@@ -318,9 +318,9 @@ export class Popover {
     const panel = this.el;
     setTimeout(() => {
       if (this.el !== panel || this.fixed) return;
-      const bottom = this.host.getBoundingClientRect().top + panel.offsetTop + panel.offsetHeight;
+      const bottom = this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop + panel.offsetHeight;
       const overflow = bottom - document.documentElement.clientHeight;
-      if (overflow > 0) window.scrollBy({ top: overflow + 8, behavior: 'smooth' });
+      if (overflow > 0) (expandedBox(this.host) || window).scrollBy({ top: overflow + 8, behavior: 'smooth' });
     }, 120);
     document.addEventListener('mousedown', this._outside, true);
     document.addEventListener('keydown', this._key, true);
@@ -359,7 +359,10 @@ export class Popover {
   place() {
     if (!this.el || !this.anchor) return;
     if (this.fixed) { this.placeFixed(); return; }
-    const host = this.host.getBoundingClientRect();
+    // место меню — от начала содержимого редактора: во весь экран он прокручивается сам (заказчик 25.12: меню блока вставало выше
+    // своего блока на величину прокрутки)
+    const box = this.host.getBoundingClientRect();
+    const host = { left: box.left, top: box.top - this.host.scrollTop };
     let r;
     if (this.anchor.getBoundingClientRect) {
       r = this.anchor.getBoundingClientRect();

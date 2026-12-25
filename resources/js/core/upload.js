@@ -133,6 +133,8 @@ export async function chooseMedia(editor, kind, { multiple = false, source = nul
     // окна редактора закрываем: окно менеджера — поверх всего (22.11)
     editor.popover?.close();
     editor.subPopover?.close();
+    // из развёрнутого редактора окна менеджера не видно (оно вне редактора) — сначала сворачиваем
+    if (editor.toolbar?.expander?.on) await editor.toolbar.expander.close();
     // каждый вызов — свой номер: окно, закрытое без выбора, может так и не ответить; его поздний ответ не применяется
     const token = (editor.pickToken = (editor.pickToken || 0) + 1);
     const extensions = MEDIA_EXT[kind] || null;

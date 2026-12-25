@@ -16,7 +16,6 @@ addLang('en', {
   'Помощь': 'Help',
   'Во весь экран': 'Full screen',
   'Свернуть': 'Exit full screen',
-  'Браузер не дал развернуть редактор на весь экран': 'The browser did not allow full screen',
   'Сохранить': 'Save',
   'Редактировать': 'Edit',
   'Жирный': 'Bold',

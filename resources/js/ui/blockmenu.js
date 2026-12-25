@@ -307,7 +307,7 @@ export class BlockMenu {
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
     const width = narrow ? host.width - 16 : Math.min(col.width, host.width - 16);
-    const top = Math.max(0, bar.bottom - host.top) + 8;
+    const top = Math.max(0, bar.bottom - host.top) + 8 + ed.ui.scrollTop;   // во весь экран прокручивается сам редактор
     Object.assign(p.panel.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
     // прокручивается только список плиток; всё меню помещается в окно, чтобы страницу не уводило вниз
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;

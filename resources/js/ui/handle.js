@@ -873,7 +873,7 @@ export class BlockHandle {
   startDrag(block, startY, siblings = null, startX = null) {
     const ed = this.editor;
     const blocks = siblings || Array.from(block.parentNode.children);
-    const sy = window.scrollY;
+    const sy = this.editor.scrollBox().y;   // во весь экран прокручивается сам редактор
     const rects = blocks.map((b) => b.getBoundingClientRect());
     const tops = rects.map((r) => r.top + sy);
     const slots = blocks.map((b, i) => (i < blocks.length - 1
@@ -959,11 +959,17 @@ export class BlockHandle {
     this.line.hidden = false;
   }
 
+  /** Автопрокрутка у края экрана: страница или редактор во весь экран. */
+  scrollEdge(dy) {
+    const sb = this.editor.scrollBox();
+    sb.to(sb.y + dy);
+  }
+
   onDrag(e) {
     const d = this.drag;
     if (!d) return;
     d.lastEvent = e;
-    const sy = window.scrollY;
+    const sy = this.editor.scrollBox().y;   // во весь экран прокручивается сам редактор
     if (d.grid) {
       const sx = window.scrollX;
       const i0 = d.index;
@@ -994,7 +1000,7 @@ export class BlockHandle {
       });
       const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
       if (edge) {
-        window.scrollBy(0, edge);
+        this.scrollEdge(edge);
         requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
       }
       if (this.item === d.block) this.placeItemControls();
@@ -1014,7 +1020,7 @@ export class BlockHandle {
         if (this.hovered === d.block) this.gutter.style.transform = `translate(${dx}px, ${dyFree}px)`;
         this.showLine(cross);
         const edgeX = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
-        if (edgeX) { window.scrollBy(0, edgeX); requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); }); }
+        if (edgeX) { this.scrollEdge(edgeX); requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); }); }
         return;
       }
       if (d.cross) { d.cross = null; this.line.hidden = true; }
@@ -1064,7 +1070,7 @@ export class BlockHandle {
     // автопрокрутка у краёв окна (продолжается, пока курсор у края)
     const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
     if (edge) {
-      window.scrollBy(0, edge);
+      this.scrollEdge(edge);
       requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
     }
   }
