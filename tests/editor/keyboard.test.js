@@ -270,6 +270,21 @@ group("Выделение после отмены", () => {
 });
 
 group('Выход из блока двойным Enter с клавиатуры (заказчик 30.11)', () => {
+  test('Firefox: после выхода из списка курсор рядом с новым абзацем — ставим в абзац, буква без лишней строки (26.12)', () => {
+    for (const [html, host] of [['<ul><li>пункт</li></ul><p><br></p><p>после</p>', (e) => e], ['<div class="ted-columns ted-columns--2"><div class="ted-columns__col"><ul><li>пункт</li></ul><p><br></p></div><div class="ted-columns__col"><p>два</p></div></div>', (e) => e.querySelector(".ted-columns__col")]]) {
+      const ed = make('<p>x</p>', {}, { width: 1000 });
+      ed.editable.innerHTML = html;
+      const box = host(ed.editable);
+      const p = box.querySelector(':scope > p');
+      ed.editable.focus();
+      const r = document.createRange(); r.setStart(box, [...box.childNodes].indexOf(p)); r.collapse(true);
+      getSelection().removeAllRanges(); getSelection().addRange(r);
+      ed.onInput({ inputType: 'insertParagraph', target: ed.editable });
+      const a = getSelection().anchorNode;
+      ok(a !== box && box.querySelector(':scope > p').contains(a), 'курсор в новом абзаце: ' + a.nodeName);
+      ed.destroy();
+    }
+  });
   // Текст в конце блока, Enter, Enter — курсор в абзаце под блоком (решение 22.11: одна пустая строка выводит из блока).
   // Колонки — три Enter (две пустые строки можно), отдельный тест в blocks/columns/containers.test.js.
   const CASES = {

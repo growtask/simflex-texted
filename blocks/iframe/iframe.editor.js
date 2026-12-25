@@ -38,6 +38,8 @@ export class IframeUI {
 
   sync() {
     for (const fig of this.root.querySelectorAll('figure.ted-iframe')) {
+      // признак пустого блока в историю не пишется: после отмены ставим его снова, иначе у блока не было поля адреса (26.12)
+      if (!fig.querySelector(':scope > iframe')) fig.setAttribute('data-tedui-empty', '');
       const row = fig.querySelector(':scope > .ted-ui-media__link');
       const capInput = fig.querySelector(':scope > .ted-ui-media__caption');
       if (fig.hasAttribute('data-tedui-empty')) { if (!row) fig.appendChild(this.linkRow(fig)); capInput?.remove(); }

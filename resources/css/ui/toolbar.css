@@ -8,7 +8,7 @@
    ========================================================================== */
 .ted-ui-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--ted-ui-bar-top, 0px);   /* вплотную к верху окна с полями (toolbar.js → stick) */
   z-index: 20;
   display: flex;
   align-items: center;

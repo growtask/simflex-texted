@@ -118,6 +118,11 @@ group('Панели и прокрутка: каждая панель в кажд
               if (!panel.isConnected || panel.classList.contains('is-closing')) { say(`закрылась от прокрутки на ${by}`); break; }
               const now = panel.getBoundingClientRect().top - from();
               if (!near(now, gap)) say(`после прокрутки на ${by} отстала на ${Math.round(now - gap)}`);
+              // шапка прилипла вплотную к верху окна: над ней ничего не торчит (окно Team с полями, заказчик 26.12)
+              if (by === 400 && m.el !== document.scrollingElement) {
+                const strip = bar.getBoundingClientRect().top - m.el.getBoundingClientRect().top;
+                if (Math.abs(strip) > 1) say(`над шапкой полоса ${Math.round(strip)}`);
+              }
               // «Все блоки» целиком в видимой части: низ окна их не обрезает (окно Team, 26.12)
               if (name === 'Все блоки' && m.el !== document.scrollingElement) {
                 const cut = panel.getBoundingClientRect().bottom - Math.min(m.el.getBoundingClientRect().bottom, window.innerHeight);

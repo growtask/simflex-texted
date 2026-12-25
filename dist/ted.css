@@ -1,4 +1,4 @@
-/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 20:51 */
+/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 21:55 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1782,7 +1782,7 @@ textarea.ted-editor[data-ted-theme="dark"],
    ========================================================================== */
 .ted-ui-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--ted-ui-bar-top, 0px);   /* вплотную к верху окна с полями (toolbar.js → stick) */
   z-index: 20;
   display: flex;
   align-items: center;
@@ -2513,7 +2513,12 @@ textarea.ted-editor[data-ted-theme="dark"],
    Плитка = editor-block-tile: превью 112 (r12) + подпись 13. Редактор под панель удлиняется плавно (Popover.grow).
    ========================================================================== */
 /* строка под шапкой, за которую держатся «Все блоки»: липкая, без высоты (blockmenu.js → openPicker) */
-.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; }
+
+/* --ted-dock-hold — высота панели: шапка и панель останавливаются у низа редактора вместе, и панель не накрывает поля под ним.
+   Отступы встречные — место текста не меняется (blockmenu.js → holdPicker) */
+.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; margin: calc(-1 * var(--ted-dock-hold, 0px)) 0 var(--ted-dock-hold, 0px); }
+.ted-ui-toolbar:has(+ .ted-ui-dock) { margin-bottom: var(--ted-dock-hold, 0px); }
+.ted-ui-dock + .ted-ui-body { margin-top: calc(-1 * var(--ted-dock-hold, 0px)); }
 
 .ted-ui-picker {
   --ui-tile-bg: var(--ui-color-main-gray-lighter);

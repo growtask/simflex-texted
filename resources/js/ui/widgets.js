@@ -3,7 +3,7 @@
 // выпадающая панель (Dropdown/main) с уголком.
 
 import { ICONS } from './icons.js';
-import { expandedBox } from '../core/fullscreen.js';
+import { expandedBox, scrollParent, roomBelow } from '../core/fullscreen.js';
 import { t, i18nMark, I18N_ATTRS } from '../core/i18n.js';
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -333,12 +333,23 @@ export class Popover {
     this.place();
     // панель целиком в окне — докручиваем страницу плавно, когда редактор уже вытянулся под панель (без рывка)
     const panel = this.el;
-    setTimeout(() => {
+    const reveal = (last) => {
       if (this.el !== panel || this.fixed) return;
-      const bottom = this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop + panel.offsetHeight;
-      const overflow = bottom - document.documentElement.clientHeight;
-      if (overflow > 0) (expandedBox(this.host) || window).scrollBy({ top: overflow + 8, behavior: 'smooth' });
-    }, 120);
+      const top = () => this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop;
+      const overflow = -roomBelow(this.host, () => top() + panel.offsetHeight);
+      // верх панели важнее низа: под шапку не уводим, а открытую под ней (блок вставлен выше видимого) — показываем (26.12)
+      const bar = this.host.querySelector(':scope > .ted-ui-toolbar');
+      const free = bar ? top() - bar.getBoundingClientRect().bottom : Infinity;
+      const by = free < 0 ? (this.parent ? 0 : free - 8) : Math.min(overflow > 0 ? overflow + 8 : 0, free);
+      if (Math.abs(by) < 1) return;
+      const sc = scrollParent(this.host);
+      const page = sc || document.scrollingElement || document.documentElement;
+      const left = page.scrollHeight - page.clientHeight - page.scrollTop;
+      (sc || window).scrollBy({ top: by, behavior: 'smooth' });
+      // редактор ещё вытягивается, и докрутить до конца пока некуда — ещё раз, когда вырастет (меню последнего блока, 26.12)
+      if (by > left + 1 && !last) setTimeout(() => reveal(true), 300);
+    };
+    setTimeout(() => reveal(false), 120);
     document.addEventListener('mousedown', this._outside, true);
     document.addEventListener('keydown', this._key, true);
     window.addEventListener('resize', this._reflow);
@@ -471,7 +482,7 @@ export class Popover {
     const panels = this.host.querySelectorAll(':scope > .ted-ui-pop:not([style*="position: fixed"])');
     // «Все блоки» держатся за шапкой: места нужно столько, чтобы они помещались под ней в начале редактора
     const dock = this.host.querySelector(':scope > .ted-ui-dock > .ted-ui-picker');
-    const under = dock ? dock.parentElement.previousElementSibling.offsetHeight + dock.offsetTop + dock.offsetHeight + 16 : 0;
+    const under = dock ? (+dock.parentElement.dataset.shift || 0) + this.host.querySelector(':scope > .ted-ui-toolbar').offsetHeight + dock.offsetTop + dock.offsetHeight + 16 : 0;
     const bottom = Math.max(under, ...Array.from(panels, (panel) => panel.offsetTop + panel.offsetHeight + 16));
     if (bottom) this.host.style.setProperty('--ted-pop-min-height', `${bottom}px`);
     else this.host.style.removeProperty('--ted-pop-min-height');

@@ -59,6 +59,8 @@ export class EmbedUI {
   }
 
   sync() {
+    // признак пустого блока в историю не пишется: после отмены ставим его снова, иначе у блока не было поля ссылки (26.12)
+    for (const el of this.root.querySelectorAll('div.ted-embed:not([data-tedui-empty])')) if (!el.querySelector('.ted-embed__head')) el.setAttribute('data-tedui-empty', '');
     for (const el of this.root.querySelectorAll('div.ted-embed[data-tedui-empty]')) {
       if (!el.querySelector(':scope > .ted-ui-media__link')) el.appendChild(this.linkRow(el));
     }

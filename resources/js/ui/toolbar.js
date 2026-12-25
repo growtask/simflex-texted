@@ -130,7 +130,7 @@ export class Toolbar {
     });
     this.variant = null;
     // кнопки не помещаются → горизонтальная прокрутка с тонкой полосой
-    this.ro = new ResizeObserver(() => this.checkScroll());
+    this.ro = new ResizeObserver(() => { this.checkScroll(); this.stick(); });
     this.ro.observe(this.el);
     // колёсико мыши прокручивает панель по горизонтали, пока она не упрётся в край (дальше — страница)
     this.el.addEventListener('wheel', (e) => {
@@ -162,12 +162,25 @@ export class Toolbar {
     this.fullBtn.setAttribute('aria-label', label);
     this.fullBtn.setAttribute('data-tip', label);
     this.fullBtn.setAttribute('aria-pressed', String(on));
+    this.stick();
     if (this.pop.isOpen) this.pop.close();
     this.editor.tooltip?.hide();
     // тостеры лежат в body — из развёрнутого редактора их не видно: на это время они внутри него
     const toasts = this.editor.toaster?.stack;
     if (toasts) (on ? this.editor.ui : document.body).appendChild(toasts);
     this.editor.syncStickyTop?.();
+  }
+
+  /**
+   * Липкая шапка — вплотную к верху прокручиваемого окна. Браузер отсчитывает её место от поля окна (padding), и в этой полосе
+   * над шапкой был виден текст (окно «Новое уведомление» в Team, заказчик 26.12: «ничего торчать не должно»).
+   */
+  stick() {
+    let el = this.expander.on ? null : this.editor.ui.parentElement;
+    while (el && el !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    const pad = el && el !== document.body ? parseFloat(getComputedStyle(el).paddingTop) || 0 : 0;
+    if (pad) this.el.style.setProperty('--ted-ui-bar-top', `-${pad}px`);
+    else this.el.style.removeProperty('--ted-ui-bar-top');
   }
 
   checkScroll() {

@@ -6,6 +6,7 @@ import { h, menuItem, smallButton, icon, adminModalOpen } from './widgets.js';
 import { menuGroups, filterGroups, convertBlocks, normalizeRoot, emptyBlock, emptyStepsBlock, isEmptyBlock, blockType } from '../core/blocks.js';
 import { blockDef, registeredBlocks, inNarrowHost } from '../core/registry.js';
 import { getRange, topBlockOf, placeCaret } from '../core/selection.js';
+import { roomBelow } from '../core/fullscreen.js';
 
 // Порядок групп в плитках (макет editor-block-picker): «Файлы и таблицы» из меню «/» здесь две отдельные группы
 const PICKER_ORDER = ['Текст', 'Акцент', 'Списки', 'Медиа', 'Встраивание', 'Файлы', 'Таблицы', 'Макет', 'Интерактив', 'Действия'];
@@ -283,7 +284,8 @@ export class BlockMenu {
       // буквы, набранные сразу после «+» (пока поиск ещё не в фокусе), — в поиск, а не в текст (проверка 22.11)
       if (this.picker && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) input.focus({ preventScroll: true });
     };
-    this.pickerReflow = () => this.placePicker();
+    this.pickerRoom = Infinity;
+    this.pickerReflow = (e) => { if (e && e.type === 'resize') this.pickerRoom = Infinity; this.placePicker(); };
     document.addEventListener('mousedown', this.pickerOutside, true);
     document.addEventListener('keydown', this.pickerKeyDown, true);
     window.addEventListener('resize', this.pickerReflow);
@@ -293,7 +295,11 @@ export class BlockMenu {
     // панель держится за шапкой: строка нулевой высоты прилипает сразу под шапкой, панель стоит в ней (заказчик 26.12). Так она не
     // отстаёт при прокрутке страницы, окна и самого редактора
     this.dock = h('div', { class: 'ted-ui-dock' }, [panel]);
+    ed.toolbar.stick();   // редактор могли только что переставить в окно: наблюдатель размера сообщит об этом позже
+    // шапка могла прилипнуть ниже начала редактора: место под панель считаем от неё (Popover.grow)
+    this.pickerShift = ed.toolbar.expander.on ? 0 : Math.max(0, ed.toolbar.el.getBoundingClientRect().top - ed.ui.getBoundingClientRect().top);
     ed.toolbar.el.after(this.dock);
+    this.dock.dataset.shift = this.pickerShift;
     window.addEventListener('scroll', this.pickerReflow, true);   // стало больше места под шапкой — панель выше
     this.renderPicker('');
     this.placePicker();
@@ -306,7 +312,6 @@ export class BlockMenu {
     const p = this.picker;
     if (!p) return;
     const host = ed.ui.getBoundingClientRect();
-    const bar = ed.toolbar.el.getBoundingClientRect();
     const col = ed.column.getBoundingClientRect();
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
@@ -317,16 +322,24 @@ export class BlockMenu {
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
     // низ — у окна браузера или у прокручиваемого окна с редактором: панель держится за шапкой, и обрезанный низ не докрутить
     // (окно «Новое уведомление» в Team, 26.12)
-    let floor = window.innerHeight;
-    if (!ed.toolbar.expander?.on) {
-      for (let el = ed.ui.parentElement; el && el !== document.body; el = el.parentElement) {
-        if (/auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowY)) floor = Math.min(floor, el.getBoundingClientRect().bottom);
-      }
-    }
-    const room = floor - Math.max(bar.bottom, 0) - 8 - 16;
+    // при прокрутке панель может только убавиться: росла бы — выходила бы за низ редактора, пока он за ней вытягивается
+    this.pickerRoom = Math.min(this.pickerRoom, roomBelow(ed.ui, () => ed.toolbar.el.getBoundingClientRect().bottom) - 8 - 16);
+    const room = this.pickerRoom;
     p.scroll.style.maxHeight = `${Math.max(160, Math.min(420, room - chrome))}px`;
     this.fitPicker();
     ed.popover.grow();
+    this.holdPicker();
+  }
+
+  /**
+   * Панель не выходит за низ редактора: внизу она останавливается вместе с шапкой (заказчик 26.12: «Все блоки» накрыли поля
+   * «Дата» и «Повтор» окна Team). Ставится, когда редактор уже вырос под панель, — иначе шапка прыгнула бы вверх.
+   */
+  holdPicker() {
+    const { ui, toolbar } = this.editor;
+    const hold = 8 + this.picker.panel.offsetHeight + 16;
+    if (toolbar.expander.on) ui.style.removeProperty('--ted-dock-hold');
+    else if (ui.getBoundingClientRect().bottom - toolbar.el.getBoundingClientRect().bottom >= hold - 1) ui.style.setProperty('--ted-dock-hold', `${hold}px`);
   }
 
   closePicker() {
@@ -342,7 +355,7 @@ export class BlockMenu {
     const dock = this.dock;
     if (this.pickerRO) { this.pickerRO.disconnect(); this.pickerRO = null; }
     p.panel.classList.add('is-closing');
-    setTimeout(() => { dock.remove(); this.editor.popover.grow(); }, 120);
+    setTimeout(() => { dock.remove(); if (!this.picker) this.editor.ui.style.removeProperty('--ted-dock-hold'); this.editor.popover.grow(); }, 120);
   }
 
   renderPicker(query) {

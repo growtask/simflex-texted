@@ -40,6 +40,8 @@ export class ProductUI {
   sync() {
     for (const el of this.root.querySelectorAll('div.ted-product')) {
       const manual = !el.getAttribute('data-ted-product');
+      // признак пустого товара в историю не пишется: после отмены ставим его снова (26.12)
+      if (!el.querySelector('.ted-product__name')?.textContent.trim() && !el.querySelector('.ted-product__now')?.textContent.trim()) el.setAttribute('data-tedui-empty', '');
       el.toggleAttribute('data-tedui-inline', manual);
       if (!manual) { for (const m of el.querySelectorAll('.ted-ui-prodfield')) m.remove(); continue; }
       const box = el.querySelector(':scope > .ted-product__text');
