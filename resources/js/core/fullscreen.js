@@ -3,7 +3,8 @@
 // и overflow окна админки на него не действуют (заказчик 25.12).
 
 const TAB = 'is-fulltab';
-const WAIT = 500;   // сколько ждём ответа браузера
+const WAIT = 1500;   // сколько ждём ответа браузера
+let silent = false;   // браузер уже промолчал (встроенный в программу): дальше — сразу на всю вкладку
 
 const real = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const canReal = (ui) => !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (ui.requestFullscreen || ui.webkitRequestFullscreen));
@@ -38,12 +39,13 @@ function closeTab(ui) {
 export class Expander {
   constructor(ui, onChange) {
     this.ui = ui;
-    this.onChange = onChange;
     this.timer = 0;
+    // об одной и той же смене сообщают и событие, и ответ браузера: второй раз молчим (иначе закрывалось открытое меню)
+    let was = false;
+    this.onChange = () => { if (this.on !== was) { was = this.on; onChange(); } };
     this.onReal = () => {
-      clearTimeout(this.timer);
-      if (real() === ui) closeTab(ui);   // браузер ответил позже: полный экран вместо вкладки
-      onChange();
+      if (real() === ui) { clearTimeout(this.timer); closeTab(ui); }
+      this.onChange();
     };
     document.addEventListener('fullscreenchange', this.onReal);
     document.addEventListener('webkitfullscreenchange', this.onReal);
@@ -57,12 +59,33 @@ export class Expander {
   open() {
     if (this.on) return;
     clearTimeout(this.timer);
-    const fallback = () => { clearTimeout(this.timer); if (openTab(this.ui)) this.onChange(); };
-    if (!canReal(this.ui)) { fallback(); return; }
-    this.timer = setTimeout(fallback, WAIT);
+    if (!canReal(this.ui) || silent) { this.openTab(); return; }
+    this.request(true);
+  }
+
+  openTab() {
+    clearTimeout(this.timer);
+    if (openTab(this.ui)) this.onChange();
+  }
+
+  /**
+   * Просим полный экран. Медленный браузер отвечает, когда редактор уже на всю вкладку, и отказывает именно из-за этого
+   * (popover нельзя развернуть) — тогда вкладку сворачиваем и просим ещё раз (Team, 26.12: в iframe редактор занимал
+   * только iframe).
+   */
+  request(again) {
+    let late = false;
+    this.timer = setTimeout(() => { late = true; silent = true; this.openTab(); }, WAIT);
     const go = this.ui.requestFullscreen || this.ui.webkitRequestFullscreen;
     const p = go.call(this.ui, { navigationUI: 'hide' });
-    if (p && p.catch) p.catch(fallback);
+    if (!p || !p.then) return;
+    p.then(() => { silent = false; this.onReal(); }, () => {
+      if (!late) { this.openTab(); return; }
+      silent = false;
+      if (!again || !this.tab) return;   // автор уже свернул редактор
+      closeTab(this.ui);
+      this.request(false);
+    });
   }
 
   /** Свернуть. Возвращает Promise: полноэкранный режим браузер закрывает не сразу. */

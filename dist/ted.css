@@ -1,4 +1,4 @@
-/*! Ted 1.5.9 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 17:40 */
+/*! Ted 1.5.9 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 19:02 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -2122,6 +2122,9 @@ textarea.ted-editor[data-ted-theme="dark"],
 /* подменю открылось слева (не хватило места справа) — стрелка пункта смотрит влево (22.11) */
 .ted-ui-item.is-sub-left > svg:last-child { transform: scaleX(-1); }
 
+/* окно у блока и меню «/»: выше кнопок блока, но под шапкой (20) */
+.ted-ui-pop.is-inline { z-index: 19; }
+
 /* обёртка меню шапки, когда редактор во всплывающем окне с transform (widgets.js → portalFor): своего блока нет */
 .ted-ui.ted-ui-portal { display: contents; }
 
@@ -2509,6 +2512,9 @@ textarea.ted-editor[data-ted-theme="dark"],
    Шапка: заголовок + поиск (Inputs filled s, 40) + × (Buttons/main secondary s, 40 × 40), линия, плитки по группам.
    Плитка = editor-block-tile: превью 112 (r12) + подпись 13. Редактор под панель удлиняется плавно (Popover.grow).
    ========================================================================== */
+/* строка под шапкой, за которую держатся «Все блоки»: липкая, без высоты (blockmenu.js → openPicker) */
+.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; }
+
 .ted-ui-picker {
   --ui-tile-bg: var(--ui-color-main-gray-lighter);
   position: absolute;
@@ -4136,9 +4142,18 @@ textarea.ted-editor[data-ted-theme="dark"],
 
 .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre)::-webkit-scrollbar-thumb:active { background: var(--sb-thumb-press); }
 
+/* редактор во весь экран прокручивается сам: та же полоса, size m, как у кода (вместо системной со стрелками; 26.12) */
+.ted-ui.is-fullscreen::-webkit-scrollbar { width: 8px; height: 8px; }
+.ted-ui.is-fullscreen::-webkit-scrollbar-button { display: none; }
+.ted-ui.is-fullscreen::-webkit-scrollbar-track { border-radius: 9999px; background: var(--sb-track); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-track:hover { background: var(--sb-track-active); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb { border-radius: 9999px; background: var(--sb-thumb); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+.ted-ui.is-fullscreen::-webkit-scrollbar-thumb:active { background: var(--sb-thumb-press); }
+
 /* Firefox: только static-цвета (hover/press браузер не поддерживает) */
 @supports not selector(::-webkit-scrollbar) {
-  .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre) {
+  .ted-ui.is-fullscreen, .ted-ui :is(.ted-ui-toolbar, .ted-ui-menu__list, .ted-ui-picker__scroll, .ted-ui-pop__box, .ted-ui-editable pre) {
     scrollbar-width: thin;
     scrollbar-color: var(--sb-thumb) var(--sb-track);
   }

@@ -278,7 +278,7 @@ export class BlockMenu {
       this.closePicker();
     };
     this.pickerKeyDown = (e) => {
-      if (adminModalOpen()) return;   // клавиши — окну админки (файловый менеджер)
+      if (adminModalOpen(ed.ui)) return;   // клавиши — окну админки (файловый менеджер)
       if (e.key === 'Escape' && this.picker) { e.preventDefault(); e.stopPropagation(); const r = this.pickerReturn; this.closePicker(); ed.returnCaret(r); return; }
       // буквы, набранные сразу после «+» (пока поиск ещё не в фокусе), — в поиск, а не в текст (проверка 22.11)
       if (this.picker && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) input.focus({ preventScroll: true });
@@ -290,7 +290,11 @@ export class BlockMenu {
     this.pickerRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.pickerReflow) : null;
     if (this.pickerRO) this.pickerRO.observe(ed.ui);
 
-    ed.ui.appendChild(panel);
+    // панель держится за шапкой: строка нулевой высоты прилипает сразу под шапкой, панель стоит в ней (заказчик 26.12). Так она не
+    // отстаёт при прокрутке страницы, окна и самого редактора
+    this.dock = h('div', { class: 'ted-ui-dock' }, [panel]);
+    ed.toolbar.el.after(this.dock);
+    window.addEventListener('scroll', this.pickerReflow, true);   // стало больше места под шапкой — панель выше
     this.renderPicker('');
     this.placePicker();
     requestAnimationFrame(() => { if (this.picker) input.focus({ preventScroll: true }); });
@@ -307,8 +311,8 @@ export class BlockMenu {
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
     const width = narrow ? host.width - 16 : Math.min(col.width, host.width - 16);
-    const top = Math.max(0, bar.bottom - host.top) + 8 + ed.ui.scrollTop;   // во весь экран прокручивается сам редактор
-    Object.assign(p.panel.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
+    this.dock.style.top = `${(parseFloat(getComputedStyle(ed.toolbar.el).top) || 0) + ed.toolbar.el.offsetHeight}px`;
+    Object.assign(p.panel.style, { left: `${left}px`, top: '8px', width: `${width}px` });
     // прокручивается только список плиток; всё меню помещается в окно, чтобы страницу не уводило вниз
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
     const room = window.innerHeight - Math.max(bar.bottom, 0) - 8 - 16;
@@ -326,9 +330,11 @@ export class BlockMenu {
     document.removeEventListener('mousedown', this.pickerOutside, true);
     document.removeEventListener('keydown', this.pickerKeyDown, true);
     window.removeEventListener('resize', this.pickerReflow);
+    window.removeEventListener('scroll', this.pickerReflow, true);
+    const dock = this.dock;
     if (this.pickerRO) { this.pickerRO.disconnect(); this.pickerRO = null; }
     p.panel.classList.add('is-closing');
-    setTimeout(() => { p.panel.remove(); this.editor.popover.grow(); }, 120);
+    setTimeout(() => { dock.remove(); this.editor.popover.grow(); }, 120);
   }
 
   renderPicker(query) {

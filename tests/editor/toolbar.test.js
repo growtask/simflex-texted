@@ -351,7 +351,7 @@ group('Во весь экран (настройка fullscreen, заказчик
   }
   const esc = (el) => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); el.dispatchEvent(e); return e; };
 
-  for (const [name, answer, ms] of [['отказал', () => Promise.reject(new TypeError('нет')), 50], ['молчит', () => new Promise(() => {}), 700], ['не умеет (iPhone)', undefined, 50]]) {
+  for (const [name, answer, ms] of [['отказал', () => Promise.reject(new TypeError('нет')), 50], ['молчит', () => new Promise(() => {}), 1700], ['не умеет (iPhone)', undefined, 50]]) {
     test(`браузер ${name}: редактор разворачивается на всю вкладку, несмотря на transform окна; Esc сворачивает (заказчик 25.12)`, async () => {
       await withFullscreen(answer, async (ed, b) => {
         ok(b, 'кнопка есть');
@@ -373,6 +373,36 @@ group('Во весь экран (настройка fullscreen, заказчик
       });
     });
   }
+
+  test('медленный браузер: ответил отказом, когда редактор уже на всю вкладку, — просим ещё раз, итог — полный экран (Team, 26.12)', async () => {
+    let full = null;
+    let calls = 0;
+    const slow = function () {
+      calls++;
+      if (calls === 1) return new Promise((ok_, no) => { setTimeout(() => no(new TypeError('already open as a Popover')), 1800); });
+      if (this.matches(':popover-open')) return Promise.reject(new TypeError('already open as a Popover'));
+      full = this;
+      document.dispatchEvent(new Event('fullscreenchange'));
+      return Promise.resolve();
+    };
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => full });
+    try {
+      await withFullscreen(slow, async (ed, b) => {
+        ed.toolbar.expander.request(true);   // минуя память о молчавшем браузере из прошлых тестов
+        await wait(1650);
+        ok(ed.toolbar.expander.tab, 'пока ждём — на всю вкладку');
+        await wait(350);
+        eq(calls, 2, 'попросили ещё раз');
+        ok(!ed.toolbar.expander.tab && ed.toolbar.expander.on, 'полный экран, а не вкладка');
+        eq(b.dataset.icon, 'minimize', 'значок «свернуть»');
+        full = null;
+        document.dispatchEvent(new Event('fullscreenchange'));
+        eq(b.dataset.icon, 'maximize', 'свёрнут');
+      });
+    } finally {
+      delete document.fullscreenElement;
+    }
+  });
 
   test('развёрнутый редактор: сообщения внутри него, открытое меню Esc закрывает первым, перед файловым менеджером сворачивается', async () => {
     await withFullscreen(undefined, async (ed, b) => {
@@ -414,7 +444,8 @@ group('Во весь экран (настройка fullscreen, заказчик
       ed.popover.close();
       ed.blockMenu.openPicker(mid);
       const bar = ed.ui.querySelector('.ted-ui-toolbar').getBoundingClientRect();
-      eq(Math.round(onScreen(ed.blockMenu.picker.panel) - bar.bottom), 8, '«Все блоки» под шапкой');
+      ed.blockMenu.picker.panel.getAnimations().forEach((a) => a.finish());
+      eq(Math.round(ed.blockMenu.picker.panel.getBoundingClientRect().top - bar.bottom), 8, '«Все блоки» под шапкой');
       ed.blockMenu.closePicker();
       const y = mid.getBoundingClientRect().top;
       ed.handle.startDrag(mid, y);

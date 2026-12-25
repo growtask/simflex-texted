@@ -449,7 +449,7 @@ group('Редактор: нижнее меню блоков (плитки)', () 
   test('панель внутри редактора, 29 плиток, 10 групп', () => {
     const ed = make('<p>а</p>');
     const p = open(ed);
-    ok(p.panel.parentElement === ed.ui, 'панель внутри редактора, а не в потоке страницы');
+    ok(p.panel.parentElement.parentElement === ed.ui && p.panel.parentElement.offsetHeight === 0, 'панель внутри редактора, в строке без высоты — текст не сдвигает');
     ok(p.panel.getBoundingClientRect().top >= ed.toolbar.el.getBoundingClientRect().bottom, 'под шапкой');
     eq(p.panel.querySelectorAll('.ted-ui-tile').length, 29);
     eq(Array.from(p.panel.querySelectorAll('.ted-ui-picker__label')).map((l) => l.textContent).join('|'),
