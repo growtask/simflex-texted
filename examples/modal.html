@@ -43,7 +43,7 @@
 <script src="sample.js"></script>
 <script>
   document.getElementById('content').value = SAMPLE_HTML;
-  const [ed] = Ted.init({ selector: '#content', contentCss: ['site-theme.css'], previewMode: false });
+  const [ed] = Ted.init({ selector: '#content', contentCss: ['site-theme.css'], previewMode: false, fullscreen: true });   // во всплывающем окне — кнопка «Во весь экран»
   window.editor = ed;
 </script>
 </body>

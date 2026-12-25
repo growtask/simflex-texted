@@ -168,3 +168,8 @@ textarea.ted-editor[data-ted-theme="dark"],
 
 /* редактор в фокусе после Esc (дальше Tab — к панели): своей рамки нет, видимый фокус — у кнопок (22.11) */
 .ted-ui:focus { outline: none; }
+
+/* Во весь экран (кнопка шапки, настройка fullscreen; 25.12): редактор — полноэкранный режим браузера, прокручивается сам,
+   шапка липнет к верху экрана, текст — колонкой по центру, как в статье */
+.ted-ui.is-fullscreen { box-sizing: border-box; width: 100%; height: 100%; max-height: none; margin: 0; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: 0; background: var(--ui-page); }
+.ted-ui.is-fullscreen::backdrop { background: var(--ui-page); }

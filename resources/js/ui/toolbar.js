@@ -83,7 +83,14 @@ export class Toolbar {
     this.saveBtn = b({ name: 'save', label: 'Сохранить', iconName: 'save', keys: keysFor('save'), onClick: () => editor.save() });
     // сводка в режиме просмотра: слов, время чтения, блоков, состояние сохранения
     this.stats = h('div', { class: 'ted-ui-stats', role: 'status' });
+    // во весь экран (25.12): полноэкранный режим браузера для редактора во всплывающем окне CMS — включает настройка fullscreen
+    this.fullBtn = b({ name: 'fullscreen', label: 'Во весь экран', iconName: 'maximize', onClick: () => this.toggleFullscreen() });
+    this.fullBtn.dataset.icon = 'maximize';
     const tail = [this.helpBtn];
+    if (editor.options.fullscreen && fullscreenSupported(editor.ui)) tail.push(this.fullBtn);
+    this.onFullscreen = () => this.syncFullscreen();
+    document.addEventListener('fullscreenchange', this.onFullscreen);
+    document.addEventListener('webkitfullscreenchange', this.onFullscreen);
     // «Сохранить» есть там, где есть просмотр (документация, полный экран): сохраняет и уводит в просмотр.
     // В админке (previewMode: false) своё сохранение на странице — в шапке ни «Сохранить», ни глаза; работает Ctrl+S.
     if (editor.options.previewMode !== false) tail.push(this.saveBtn);
@@ -129,6 +136,37 @@ export class Toolbar {
 
   destroy() {
     if (this.ro) this.ro.disconnect();
+    document.removeEventListener('fullscreenchange', this.onFullscreen);
+    document.removeEventListener('webkitfullscreenchange', this.onFullscreen);
+    if (fullscreenElement() === this.editor.ui) exitFullscreen();
+  }
+
+  /** Во весь экран: редактор — в полноэкранный режим браузера; ещё раз (или Esc) — обратно. */
+  toggleFullscreen() {
+    const ui = this.editor.ui;
+    if (fullscreenElement() === ui) return exitFullscreen();
+    const go = ui.requestFullscreen || ui.webkitRequestFullscreen;
+    if (!go) return;
+    const p = go.call(ui, { navigationUI: 'hide' });
+    if (p && p.catch) p.catch(() => this.editor.toast('Браузер не дал развернуть редактор на весь экран'));
+  }
+
+  /** Режим сменился (кнопка, Esc, F11): значок и подсказка кнопки, открытые меню закрываются — они в другом слое страницы. */
+  syncFullscreen() {
+    const on = fullscreenElement() === this.editor.ui;
+    this.editor.ui.classList.toggle('is-fullscreen', on);
+    const name = on ? 'minimize' : 'maximize';
+    if (this.fullBtn.dataset.icon !== name) {
+      this.fullBtn.firstElementChild.replaceWith(icon(name));
+      this.fullBtn.dataset.icon = name;
+    }
+    const label = t(on ? 'Свернуть' : 'Во весь экран');
+    this.fullBtn.setAttribute('aria-label', label);
+    this.fullBtn.setAttribute('data-tip', label);
+    this.fullBtn.setAttribute('aria-pressed', String(on));
+    if (this.pop.isOpen) this.pop.close();
+    this.editor.tooltip?.hide();
+    this.editor.syncStickyTop?.();
   }
 
   checkScroll() {
@@ -444,3 +482,18 @@ export class Toolbar {
   }
 }
 
+
+/** Элемент в полноэкранном режиме браузера (или null). */
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function exitFullscreen() {
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (exit) exit.call(document);
+}
+
+/** Браузер умеет полноэкранный режим для элемента (на iPhone — нет): иначе кнопки нет. */
+function fullscreenSupported(el) {
+  return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen));
+}

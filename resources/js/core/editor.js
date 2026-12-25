@@ -55,6 +55,7 @@ const DEFAULTS = {
   opengraph: null,        // карточка по ссылке для «Встраивания»: async (url) => { url, title, text, image, site } — читает сервер CMS (Ted.createOpenGraph('/…'))
   toasts: true,           // показывать тостеры («Ссылка скопирована», «Блок удалён»…)
   previewMode: true,      // false — режима просмотра нет (админка): вместо кнопки режима в панели «Сохранить»
+  fullscreen: false,      // true — кнопка «Во весь экран» в шапке (полноэкранный режим браузера): для редактора во всплывающем окне CMS
   linkBlank: true,        // новые и вставленные ссылки по умолчанию открываются в новой вкладке (переключатель в окне «Ссылка»)
   markdown: true,         // Markdown-сокращения в начале абзаца: «# », «- », «1. », «> », «---» + Enter, «```» + Enter
   typograf: {},           // ✨ «Форматировать текст»: { off: ['yo'] — выключенные категории, protect: ['iPhone'] — слова-исключения, terms: [['вайфай','Wi-Fi']] — свои термины, yo: ['щётка'] — слова для ё, review: false — без панели проверки }
@@ -523,11 +524,23 @@ export class Editor {
    * оставалась у края; заказчик 27.11). Колесо или касание пользователя останавливают анимацию. «Уменьшить движение» —
    * сразу, без анимации.
    */
+  /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
+  scrollBox() {
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    const box = full && full.contains(this.ui) ? full : null;
+    return {
+      get y() { return box ? box.scrollTop : window.scrollY; },
+      get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
+      to(y) { if (box) box.scrollTop = y; else window.scrollTo(0, y); },
+    };
+  }
+
   scrollFollow(dy) {
-    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const sb = this.scrollBox();
+    const max = Math.max(0, sb.max);
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const target = Math.min(max, Math.max(0, window.scrollY + dy));   // dy посчитан от текущего положения
-    if (calm) { this.stopFollow(); window.scrollTo(0, target); return; }
+    const target = Math.min(max, Math.max(0, sb.y + dy));   // dy посчитан от текущего положения
+    if (calm) { this.stopFollow(); sb.to(target); return; }
     if (this.follow) { this.follow.target = target; return; }
     const stop = () => this.stopFollow();
     const f = this.follow = { target, raf: 0, stop };
@@ -535,13 +548,13 @@ export class Editor {
     window.addEventListener('touchstart', stop, { passive: true, once: true });
     const step = () => {
       if (this.follow !== f || this.destroyed) return;
-      const left = f.target - window.scrollY;
-      if (Math.abs(left) < 1) { window.scrollTo(0, f.target); this.stopFollow(); return; }
+      const left = f.target - sb.y;
+      if (Math.abs(left) < 1) { sb.to(f.target); this.stopFollow(); return; }
       // мягкое замедление к цели: за кадр — пятая часть остатка (≈ 250 мс), не меньше 1 px
       const move = Math.sign(left) * Math.max(1, Math.abs(left) * 0.2);
-      const before = window.scrollY;
-      window.scrollTo(0, before + move);
-      if (window.scrollY === before) { this.stopFollow(); return; }   // дальше некуда (край страницы)
+      const before = sb.y;
+      sb.to(before + move);
+      if (sb.y === before) { this.stopFollow(); return; }   // дальше некуда (край страницы)
       f.raf = requestAnimationFrame(step);
     };
     f.raf = requestAnimationFrame(step);
@@ -866,7 +879,9 @@ export class Editor {
    * и переход по якорям: полоса больше не прячется под панелью редактора.
    */
   syncStickyTop() {
-    const outer = this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
+    // во весь экран шапки сайта над редактором нет
+    const full = document.fullscreenElement || document.webkitFullscreenElement;
+    const outer = full === this.ui ? 0 : this.ui.parentElement ? parseFloat(getComputedStyle(this.ui.parentElement).getPropertyValue('--ted-sticky-top')) || 0 : 0;
     const bar = this.toolbar && this.toolbar.el.isConnected ? this.toolbar.el.offsetHeight : 0;
     this.ui.style.setProperty('--ted-sticky-top', `${outer + bar}px`);
   }
