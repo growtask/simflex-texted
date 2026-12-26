@@ -470,6 +470,7 @@ export class TableUI {
       return true;
     }
     if (!(block && block.tagName === 'P' && isEmptyBlock(block))) return false;
+    if (/\bted-table\b/.test(cd.getData('text/html'))) return false;   // своя таблица — целиком, с шапкой, подписью и формулами
     // новая таблица из вставленных данных (через ту же очистку, что и при загрузке)
     const esc = (rowsHtml) => `<table><tbody>${rowsHtml.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const frag = sanitizeNodes(templateNodes(esc(clean)));

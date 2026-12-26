@@ -7,6 +7,7 @@ import './blocks.test.js';
 import './layout.test.js';
 import './panels.test.js';
 import './in-window.test.js';
+import './transfer.test.js';
 import './import-export.test.js';
 import './files.test.js';
 import './localization.test.js';
