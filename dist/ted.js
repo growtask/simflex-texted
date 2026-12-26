@@ -1,4 +1,4 @@
-/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 21:55 */
+/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 00:00 */
 (function () {
 'use strict';
 
@@ -11157,6 +11157,13 @@ class TocUI {
       // место полосы в тексте остаётся (отступ у блока): прилипая, она уходила из потока — текст ниже прыгал на 20 px
       // при каждом Enter и первой букве (заказчик 27.11, «внизу трясётся»). Как data-ted-stuck на сайте.
       toc.toggleAttribute('data-tedui-stuck', stuck);
+      if (stuck) {
+        // внутри окна с transform (Bootstrap в старой админке) fixed считается от окна, а не от экрана: полоса уезжала вверх
+        // вместе с текстом — поправляем на разницу (26.12)
+        const r = progress.getBoundingClientRect();
+        if (Math.abs(r.top - edge) > 0.5) progress.style.top = `${edge * 2 - r.top}px`;
+        if (Math.abs(r.left - t.left) > 0.5) progress.style.left = `${t.left * 2 - r.left}px`;
+      }
     }
   }
 

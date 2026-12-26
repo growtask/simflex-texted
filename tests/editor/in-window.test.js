@@ -148,6 +148,32 @@ group('Редактор в окне: курсор, перетаскивание,
     });
   });
 
+  for (const mode of ['edit', 'view']) test(`полоска «Содержания» под шапкой в окне с transform и без — ${mode}`, async () => {
+    const toc = '<nav class="ted-toc"><p class="ted-toc__title">Содержание</p><ol><li><a href="#a">Глава</a></li></ol></nav>';
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (f) => setTimeout(f, 0);   // в браузере без окна кадры не идут
+    try { await inWindow(toc + text(80), async (ed, body) => {
+      const wrap = body.firstElementChild;
+      if (mode === 'view') { ed.setMode('view'); await wait(80); }
+      for (const css of ['', 'translate(0,0)']) {
+        wrap.style.transform = css;
+        for (const y of [500, 1100, 700]) {
+          body.scrollTop = y;
+          body.dispatchEvent(new Event('scroll'));
+          if (mode === 'edit') for (const u of ed.blockUis) u.updateProgress?.();
+          else window.dispatchEvent(new Event('resize'));
+          await wait(80);
+          const p = [...ed.ui.querySelectorAll('.ted-toc__progress')].find((x) => x.offsetWidth);
+          const r = p.getBoundingClientRect();
+          const host = p.closest('.ted-toc').getBoundingClientRect();
+          const where = `${css || 'без transform'}, прокрутка ${y}`;
+          eq(Math.round(r.top - ed.toolbar.el.getBoundingClientRect().bottom), 8, `${where}: под шапкой`);
+          ok(Math.abs(r.left - host.left) <= 1, `${where}: по ширине блока`);
+        }
+      }
+    }); } finally { window.requestAnimationFrame = raf; }
+  });
+
   test('окно блока открылось выше видимого, под шапкой — окно админки подкручивается к его началу', async () => {
     await inWindow(text(60), async (ed, body) => {
       const calls = [];
