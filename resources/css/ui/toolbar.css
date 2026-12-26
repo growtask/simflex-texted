@@ -8,7 +8,7 @@
    ========================================================================== */
 .ted-ui-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--ted-ui-bar-top, 0px);   /* вплотную к верху окна с полями (toolbar.js → stick) */
   z-index: 20;
   display: flex;
   align-items: center;
@@ -28,6 +28,27 @@
 @container ted (width < 480px) {
   .ted-ui-toolbar { padding-top: 7.5px; padding-bottom: 7.5px; }   /* editor-toolbar mobile: 7,5 + 40 + 7,5 + 1 = 56 */
   .ted-ui-toolbar.is-scroll { padding-bottom: max(0px, calc(7.5px - var(--ted-ui-sb, 4px))); }   /* 7,5 + 40 + 3,5 + полоса 4 + линия 1 = 56 */
+}
+
+/* узкий редактор: ряд листают пальцем, полосы нет; у края, за которым есть ещё кнопки, ряд растворяется (решение заказчика 26.12) */
+@container ted (width < 480px) {
+  .ted-ui .ted-ui-toolbar { scrollbar-width: none; }
+  .ted-ui .ted-ui-toolbar::-webkit-scrollbar { display: none; }
+  .ted-ui-toolbar.is-scroll::before,
+  .ted-ui-toolbar.is-scroll::after {
+    content: '';
+    position: sticky;
+    z-index: 1;
+    flex: none;
+    align-self: stretch;
+    width: 32px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ui-motion-fast) linear;
+  }
+  .ted-ui-toolbar.is-scroll::before { left: -8px; margin: 0 -34px 0 0; background: linear-gradient(to right, var(--ui-bar), transparent); }
+  .ted-ui-toolbar.is-scroll::after { right: -8px; margin: 0 0 0 -34px; background: linear-gradient(to left, var(--ui-bar), transparent); }
+  .ted-ui-toolbar.has-before::before, .ted-ui-toolbar.has-after::after { opacity: 1; }
 }
 
 /* как editor-toolbar mobile: кнопки на y = 7,5; 7,5 + 40 + 3,5 + полоса 4 + линия 1 = 56 */

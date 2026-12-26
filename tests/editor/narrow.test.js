@@ -349,3 +349,67 @@ group('Переход с таблицы на линию (замечание 17.1
     ok(Math.abs(parseFloat(ed.handle.controls.style.top) - target) < 2, `кнопки у линии: ${ed.handle.controls.style.top} / ${Math.round(target)}`);
   });
 });
+
+group('Телефон: кнопки первого блока и ряд шапки (заказчик 26.12)', () => {
+  const FIRST = {
+    текст: ['<p>Проверить корзину перед выкладкой</p>', 'p'],
+    список: ['<ul><li>пункт</li><li>второй</li></ul>', 'li'],
+    таблица: ['<table><tbody><tr><td>а</td><td>б</td></tr></tbody></table>', 'td'],
+    картинка: ['<figure class="ted-media ted-media--image"><img src="/a.webp" alt=""></figure>', null],
+    цитата: ['<blockquote><p>цитата</p></blockquote>', 'p'],
+  };
+  for (const theme of ['light', 'dark']) for (const [name, [first, sel]] of Object.entries(FIRST)) {
+    test(`первый блок — ${name}, ${theme}: кнопки ниже шапки и выше блока, видны; при прокрутке шапку не закрывают`, async () => {
+      const ed = make(first + '<p>текст</p>'.repeat(40), { previewMode: false }, { width: 343, theme });
+      const scroller = ed.ui.parentElement;
+      const was = scroller.style.cssText;
+      scroller.style.cssText += ';height:400px;overflow-y:auto';
+      try {
+        const block = ed.editable.firstElementChild;
+        if (sel) caretIn(ed, block.matches(sel) ? block : block.querySelector(sel)); else { ed.selectObject(block); ed.updateState(); }
+        await wait(30);
+        const c = ed.handle.controls;
+        c.style.transition = 'none';
+        const bar = ed.toolbar.el;
+        ok(c.classList.contains('is-visible'), 'кнопки показаны');
+        ok(rect(c).top >= rect(bar).bottom, `ниже шапки: ${rect(c).top} и ${rect(bar).bottom}`);
+        ok(rect(c).bottom <= rect(ed.handle.focused).top + 0.5, 'выше блока');
+        const grip = rect(ed.handle.ctrlGrip);
+        const hit = () => document.elementFromPoint(grip.left + grip.width / 2, grip.top + grip.height / 2);
+        ok(c.contains(hit()), 'нажимаются');
+        for (const y of [20, 40, 50, 60]) {
+          scroller.scrollTop = y;
+          const b = rect(bar);
+          const r = rect(c);
+          if (r.top < b.bottom && r.bottom > b.top) {
+            const top = document.elementFromPoint((r.left + r.right) / 2, (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2);
+            ok(bar.contains(top), `прокрутка ${y}: сверху шапка, а не кнопки блока`);
+          }
+        }
+      } finally { scroller.style.cssText = was; ed.destroy(); }
+    });
+  }
+
+  test('ряд шапки: полосы нет, растворяется у края с продолжением; на широком редакторе полоса как в макете', async () => {
+    const ed = make('<p>текст</p>', { previewMode: false }, { width: 343 });
+    try {
+      caretIn(ed, ed.editable.firstElementChild);
+      await wait(30);
+      const bar = ed.toolbar.el;
+      const edge = (side) => getComputedStyle(bar, side).opacity;
+      bar.getAnimations({ subtree: true }).forEach((a) => a.finish());
+      const see = async (x) => { bar.scrollLeft = x; bar.dispatchEvent(new Event('scroll')); await wait(0); bar.getAnimations({ subtree: true }).forEach((a) => a.finish()); return edge('::before') + edge('::after'); };
+      ok(bar.classList.contains('is-scroll'), 'ряд не помещается');
+      eq(bar.offsetHeight - bar.clientHeight, 1, 'полосы нет, только линия шапки');
+      eq(Math.round(bar.offsetHeight), 56, 'высота шапки прежняя');
+      eq(await see(0), '01', 'в начале — справа');
+      eq(await see(100), '11', 'в середине — с двух сторон');
+      eq(await see(9999), '10', 'в конце — слева');
+      const last = [...bar.children].filter((x) => x.offsetWidth).pop();
+      ok(rect(last).right <= rect(bar).right - 7, 'последняя кнопка целиком, поле 8');
+      bar.scrollLeft = 0;
+      const b = rect(bar);
+      ok(!!document.elementFromPoint(b.right - 14, b.top + 27).closest('.ted-ui-toolbar > *'), 'под растворением кнопка нажимается');
+    } finally { ed.destroy(); }
+  });
+});

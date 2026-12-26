@@ -17,6 +17,57 @@ export function expandedBox(node) {
   return (node && node.closest && node.closest(`.ted-ui.${TAB}`)) || null;
 }
 
+// рамка с overflow: hidden или clip растёт вместе с редактором и видимую часть не ограничивает — считаем только прокручиваемые окна
+const isScroller = (el) => /auto|scroll/.test(getComputedStyle(el).overflowY);
+
+/**
+ * Сколько места от from (например, низа шапки) до низа экрана или окна, когда окно выросло до предела. Окно с коротким текстом
+ * растёт вместе с редактором, поэтому его нынешний низ — не предел: примеряем высоту с запасом (кадр не рисуется).
+ */
+export function roomBelow(ui, from) {
+  const boxes = [];
+  if (!expandedBox(ui)) for (let el = ui.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) if (isScroller(el)) boxes.push(el);
+  const measure = () => boxes.reduce((low, el) => Math.min(low, el.getBoundingClientRect().bottom), window.innerHeight) - Math.max(0, from());
+  if (!boxes.length) return measure();
+  const { minHeight, transition } = ui.style;
+  ui.style.transition = 'none';
+  ui.style.minHeight = `${ui.offsetHeight + 3000}px`;
+  const room = measure();
+  ui.style.minHeight = minHeight;
+  void ui.offsetHeight;   // прежняя высота — без анимации от примерки
+  ui.style.transition = transition;
+  return room;
+}
+
+/**
+ * Что прокручивает редактор: сам он, когда развёрнут; окно админки или другой прокручиваемый предок; null — страница.
+ * Раньше предка не искали: в окне не работали прокрутка за курсором, у края при перетаскивании и к открытому меню (26.12).
+ */
+export function scrollParent(ui) {
+  const box = expandedBox(ui);
+  if (box) return box;
+  for (let el = ui.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+    if (el === document.body && getComputedStyle(document.documentElement).overflowY === 'visible') break;   // прокрутка body — это прокрутка страницы
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  return null;
+}
+
+/** Видимая по высоте часть экрана для редактора: экран, обрезанный окнами, в которых он лежит. */
+export function visibleBand(ui) {
+  let top = 0;
+  let bottom = window.innerHeight;
+  if (!expandedBox(ui)) {
+    for (let el = ui.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (!isScroller(el)) continue;
+      const r = el.getBoundingClientRect();
+      top = Math.max(top, r.top);
+      bottom = Math.min(bottom, r.bottom);
+    }
+  }
+  return { top, bottom };
+}
+
 export const expandSupported = (ui) => canReal(ui) || canTab(ui);
 
 function openTab(ui) {

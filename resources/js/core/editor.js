@@ -16,7 +16,7 @@ import { serverOptions } from './server.js';
 import { presetOf, presetNames } from './presets.js';
 import { blockDef, defOf, registeredBlocks, isObjectBlock, isObjectType, objectSelector, markdownBlock, isWrap, wrapSelector } from './registry.js';
 import { findHotkey } from './keys.js';
-import { expandedBox } from './fullscreen.js';
+import { expandedBox, scrollParent, visibleBand } from './fullscreen.js';
 import { typografBlocks, protectRegExp, diffRanges, TYPO_CATEGORIES } from './typo.js';
 import { registerYo } from './yo.js';
 import { h, button, icon, smallButton, Tooltip, Popover, Toaster, adminModalOpen } from '../ui/widgets.js';
@@ -367,9 +367,17 @@ export class Editor {
   getStats() {
     // блоки склеиваем пробелом, иначе последнее слово блока слипается с первым словом следующего
     const st = (b) => { for (const u of this.blockUis || []) { const s = u.statsOf && u.statsOf(b); if (s) return s; } return null; };   // блок с обёрткой (медиа) — сводка от него
-    const text = Array.from(this.editable.children).map((b) => (st(b) ? st(b).text : b.textContent)).join(' ').replace(/​/g, '').trim();
+    // без кнопок и полей правки: «Добавить» пустого встраивания считалось словом статьи (26.12)
+    const plain = (b) => {
+      if (b.hasAttribute('data-tedui-empty')) return '';   // пустой блок не сохраняется
+      if (!b.querySelector('[data-tedui-m]')) return b.textContent;
+      const c = this.inertDoc().importNode(b, true);
+      c.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
+      return c.textContent;
+    };
+    const text = Array.from(this.editable.children).map((b) => (st(b) ? st(b).text : plain(b))).join(' ').replace(/​/g, '').trim();
     const words = (text.match(/\S+/g) || []).length;
-    const blocks = [...this.editable.children].filter((b) => (st(b) ? st(b).filled : !isEmptyBlock(b))).length;
+    const blocks = [...this.editable.children].filter((b) => (st(b) ? st(b).filled : !isEmptyBlock(b) && !b.hasAttribute('data-tedui-empty'))).length;
     return { words, chars: text.length, minutes: words ? Math.max(1, Math.ceil(words / 200)) : 0, blocks };
   }
 
@@ -495,7 +503,9 @@ export class Editor {
     if (fresh.length === kids.length) fresh = [];   // заменено всё (отмена, повтор, загрузка) — ведём только за курсором
     if (this.destroyed || this.mode !== 'edit' || !this.isFocused()) return;
     const top = this.toolbar.el.getBoundingClientRect().bottom + 16;
-    const bottom = window.innerHeight - 72;
+    const band = visibleBand(this.ui);
+    // запас 72 — под нижние панели сайта; в невысоком окне он съел бы половину места
+    const bottom = band.bottom - Math.min(72, (band.bottom - top) / 4);
     let rect = null;
     if (fresh.length) {
       const a = fresh[0].getBoundingClientRect();
@@ -526,9 +536,9 @@ export class Editor {
    * оставалась у края; заказчик 27.11). Колесо или касание пользователя останавливают анимацию. «Уменьшить движение» —
    * сразу, без анимации.
    */
-  /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
+  /** Что прокручивается: сам редактор (во весь экран), окно, в котором он лежит, или страница. */
   scrollBox() {
-    const box = expandedBox(this.ui);
+    const box = scrollParent(this.ui);
     return {
       get y() { return box ? box.scrollTop : window.scrollY; },
       get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
@@ -2008,12 +2018,24 @@ export class Editor {
     else if (e.inputType === 'historyRedo') { e.preventDefault(); this.history.redo(); }
   }
 
+  /**
+   * Курсор между блоками — в абзац, перед которым он стоит. Firefox, выходя из списка двойным Enter, ставит его рядом с новым
+   * абзацем: первая буква попадала в отдельный абзац, а пустой оставался под ним (26.12).
+   */
+  caretIntoBlock() {
+    const r = getRange(this.editable);
+    if (!r || !r.collapsed || r.startContainer.nodeType !== 1) return;
+    const next = r.startContainer.childNodes[r.startOffset];
+    if (next && next.nodeType === 1 && /^(P|H[2-6])$/.test(next.tagName) && next.isContentEditable) placeCaret(next);
+  }
+
   onInput(e) {
     if (this.fromField(e)) return;   // поле правки внутри блока (подпись, поля карточки товара) — не текст документа
     if (this.composing) return;
     // буква в обычном абзаце или заголовке — порядок только в нём; остальное — во всей статье
     const typed = e && e.inputType === 'insertText' && e.data && !/\n/.test(e.data) && getRange(this.editable);
     if (!(typed && typed.collapsed && normalizeTyped(this.editable, topBlockOf(this.editable, typed.startContainer)))) normalizeRoot(this.editable);
+    this.caretIntoBlock();
     if (e && e.inputType === 'insertText' && e.data === ' ' && this.blockMenu.mode !== 'slash' && this.maybeMarkdown('space')) return;
     if (this.blockMenu.mode === 'slash') this.blockMenu.syncWithEditor();
     else if (e && e.inputType === 'insertText' && e.data === '/') this.maybeOpenSlash();

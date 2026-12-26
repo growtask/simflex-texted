@@ -43,6 +43,13 @@ function siteToc(root) {
       if (stuck) { progress.style.top = (Math.max(0, view.top) + sticky() + GAP) + 'px'; progress.style.left = t.left + 'px'; progress.style.width = t.width + 'px'; }
       else { progress.style.top = ''; progress.style.left = ''; progress.style.width = ''; }
       toc.toggleAttribute('data-ted-stuck', stuck);
+      if (stuck) {
+        // внутри окна с transform fixed считается от окна, а не от экрана — поправляем на разницу
+        const want = Math.max(0, view.top) + sticky() + GAP;
+        const r = progress.getBoundingClientRect();
+        if (Math.abs(r.top - want) > 0.5) progress.style.top = (want * 2 - r.top) + 'px';
+        if (Math.abs(r.left - t.left) > 0.5) progress.style.left = (t.left * 2 - r.left) + 'px';
+      }
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     (scroller || window).addEventListener('scroll', schedule, { passive: true });

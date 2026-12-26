@@ -1,4 +1,4 @@
-/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 20:51 */
+/*! Ted 1.5.12 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 09:34 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1782,7 +1782,7 @@ textarea.ted-editor[data-ted-theme="dark"],
    ========================================================================== */
 .ted-ui-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--ted-ui-bar-top, 0px);   /* вплотную к верху окна с полями (toolbar.js → stick) */
   z-index: 20;
   display: flex;
   align-items: center;
@@ -1802,6 +1802,27 @@ textarea.ted-editor[data-ted-theme="dark"],
 @container ted (width < 480px) {
   .ted-ui-toolbar { padding-top: 7.5px; padding-bottom: 7.5px; }   /* editor-toolbar mobile: 7,5 + 40 + 7,5 + 1 = 56 */
   .ted-ui-toolbar.is-scroll { padding-bottom: max(0px, calc(7.5px - var(--ted-ui-sb, 4px))); }   /* 7,5 + 40 + 3,5 + полоса 4 + линия 1 = 56 */
+}
+
+/* узкий редактор: ряд листают пальцем, полосы нет; у края, за которым есть ещё кнопки, ряд растворяется (решение заказчика 26.12) */
+@container ted (width < 480px) {
+  .ted-ui .ted-ui-toolbar { scrollbar-width: none; }
+  .ted-ui .ted-ui-toolbar::-webkit-scrollbar { display: none; }
+  .ted-ui-toolbar.is-scroll::before,
+  .ted-ui-toolbar.is-scroll::after {
+    content: '';
+    position: sticky;
+    z-index: 1;
+    flex: none;
+    align-self: stretch;
+    width: 32px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ui-motion-fast) linear;
+  }
+  .ted-ui-toolbar.is-scroll::before { left: -8px; margin: 0 -34px 0 0; background: linear-gradient(to right, var(--ui-bar), transparent); }
+  .ted-ui-toolbar.is-scroll::after { right: -8px; margin: 0 0 0 -34px; background: linear-gradient(to left, var(--ui-bar), transparent); }
+  .ted-ui-toolbar.has-before::before, .ted-ui-toolbar.has-after::after { opacity: 1; }
 }
 
 /* как editor-toolbar mobile: кнопки на y = 7,5; 7,5 + 40 + 3,5 + полоса 4 + линия 1 = 56 */
@@ -2513,7 +2534,12 @@ textarea.ted-editor[data-ted-theme="dark"],
    Плитка = editor-block-tile: превью 112 (r12) + подпись 13. Редактор под панель удлиняется плавно (Popover.grow).
    ========================================================================== */
 /* строка под шапкой, за которую держатся «Все блоки»: липкая, без высоты (blockmenu.js → openPicker) */
-.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; }
+
+/* --ted-dock-hold — высота панели: шапка и панель останавливаются у низа редактора вместе, и панель не накрывает поля под ним.
+   Отступы встречные — место текста не меняется (blockmenu.js → holdPicker) */
+.ted-ui-dock { position: sticky; z-index: 900; flex: none; height: 0; margin: calc(-1 * var(--ted-dock-hold, 0px)) 0 var(--ted-dock-hold, 0px); }
+.ted-ui-toolbar:has(+ .ted-ui-dock) { margin-bottom: var(--ted-dock-hold, 0px); }
+.ted-ui-dock + .ted-ui-body { margin-top: calc(-1 * var(--ted-dock-hold, 0px)); }
 
 .ted-ui-picker {
   --ui-tile-bg: var(--ui-color-main-gray-lighter);
@@ -2785,11 +2811,11 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"] { z-index: 21; }
 .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) :is(.ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"]) { opacity: 0; pointer-events: none; }
 
-/* узкий редактор (< 480): кнопки блока строкой над блоком справа — поверх, без отступа (блок не сдвигается),
-   выше шапки редактора; пока автор работает с шапкой, кнопки скрыты */
+/* узкий редактор (< 480): кнопки блока строкой над блоком справа, блок не сдвигается. У первого блока для них есть место под
+   шапкой (preview.css → .ted-ui-canvas 48), при прокрутке уходят под шапку: её кнопки не закрывают (решение заказчика 26.12) */
 @container ted (width < 480px) {
-  .ted-ui-controls { flex-direction: row; width: max-content; z-index: 21; }
-  .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) .ted-ui-controls { opacity: 0; pointer-events: none; }
+  .ted-ui-controls, .ted-ui-controls.is-row { flex-direction: row; width: max-content; z-index: 6; }
+  .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) .ted-ui-controls.is-row.is-visible { opacity: 1; pointer-events: auto; }
   .ted-ui-gutter { display: none; }
 }
 
@@ -2966,6 +2992,9 @@ textarea.ted-editor[data-ted-theme="dark"],
     --ted-gap-quote: 16;
   }
 }
+
+/* телефон: место под шапкой для кнопок первого блока (30 + 10 над блоком и 8 до шапки) — решение заказчика 26.12 */
+@container ted (width < 480px) { .ted-ui-canvas { padding-top: 48px; } }
 
 /* Тёмная тема контента в редакторе (цвета блоков theme=dark) */
 .ted-ui[data-ted-theme="dark"] :is(.ted-ui-editable, .ted-ui-view .ted-content) {

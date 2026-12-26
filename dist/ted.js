@@ -1,4 +1,4 @@
-/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-25 20:51 */
+/*! Ted 1.5.12 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 09:34 */
 (function () {
 'use strict';
 
@@ -2116,6 +2116,57 @@ function expandedBox(node) {
   const full = real();
   if (full && full.contains(node)) return full;
   return (node && node.closest && node.closest(`.ted-ui.${TAB}`)) || null;
+}
+
+// рамка с overflow: hidden или clip растёт вместе с редактором и видимую часть не ограничивает — считаем только прокручиваемые окна
+const isScroller = (el) => /auto|scroll/.test(getComputedStyle(el).overflowY);
+
+/**
+ * Сколько места от from (например, низа шапки) до низа экрана или окна, когда окно выросло до предела. Окно с коротким текстом
+ * растёт вместе с редактором, поэтому его нынешний низ — не предел: примеряем высоту с запасом (кадр не рисуется).
+ */
+function roomBelow(ui, from) {
+  const boxes = [];
+  if (!expandedBox(ui)) for (let el = ui.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) if (isScroller(el)) boxes.push(el);
+  const measure = () => boxes.reduce((low, el) => Math.min(low, el.getBoundingClientRect().bottom), window.innerHeight) - Math.max(0, from());
+  if (!boxes.length) return measure();
+  const { minHeight, transition } = ui.style;
+  ui.style.transition = 'none';
+  ui.style.minHeight = `${ui.offsetHeight + 3000}px`;
+  const room = measure();
+  ui.style.minHeight = minHeight;
+  void ui.offsetHeight;   // прежняя высота — без анимации от примерки
+  ui.style.transition = transition;
+  return room;
+}
+
+/**
+ * Что прокручивает редактор: сам он, когда развёрнут; окно админки или другой прокручиваемый предок; null — страница.
+ * Раньше предка не искали: в окне не работали прокрутка за курсором, у края при перетаскивании и к открытому меню (26.12).
+ */
+function scrollParent(ui) {
+  const box = expandedBox(ui);
+  if (box) return box;
+  for (let el = ui.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+    if (el === document.body && getComputedStyle(document.documentElement).overflowY === 'visible') break;   // прокрутка body — это прокрутка страницы
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  return null;
+}
+
+/** Видимая по высоте часть экрана для редактора: экран, обрезанный окнами, в которых он лежит. */
+function visibleBand(ui) {
+  let top = 0;
+  let bottom = window.innerHeight;
+  if (!expandedBox(ui)) {
+    for (let el = ui.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (!isScroller(el)) continue;
+      const r = el.getBoundingClientRect();
+      top = Math.max(top, r.top);
+      bottom = Math.min(bottom, r.bottom);
+    }
+  }
+  return { top, bottom };
 }
 
 const expandSupported = (ui) => canReal(ui) || canTab(ui);
@@ -6794,6 +6845,8 @@ class IframeUI {
 
   sync() {
     for (const fig of this.root.querySelectorAll('figure.ted-iframe')) {
+      // признак пустого блока в историю не пишется: после отмены ставим его снова, иначе у блока не было поля адреса (26.12)
+      if (!fig.querySelector(':scope > iframe')) fig.setAttribute('data-tedui-empty', '');
       const row = fig.querySelector(':scope > .ted-ui-media__link');
       const capInput = fig.querySelector(':scope > .ted-ui-media__caption');
       if (fig.hasAttribute('data-tedui-empty')) { if (!row) fig.appendChild(this.linkRow(fig)); capInput?.remove(); }
@@ -7175,6 +7228,8 @@ class EmbedUI {
   }
 
   sync() {
+    // признак пустого блока в историю не пишется: после отмены ставим его снова, иначе у блока не было поля ссылки (26.12)
+    for (const el of this.root.querySelectorAll('div.ted-embed:not([data-tedui-empty])')) if (!el.querySelector('.ted-embed__head')) el.setAttribute('data-tedui-empty', '');
     for (const el of this.root.querySelectorAll('div.ted-embed[data-tedui-empty]')) {
       if (!el.querySelector(':scope > .ted-ui-media__link')) el.appendChild(this.linkRow(el));
     }
@@ -7556,6 +7611,8 @@ class ProductUI {
   sync() {
     for (const el of this.root.querySelectorAll('div.ted-product')) {
       const manual = !el.getAttribute('data-ted-product');
+      // признак пустого товара в историю не пишется: после отмены ставим его снова (26.12)
+      if (!el.querySelector('.ted-product__name')?.textContent.trim() && !el.querySelector('.ted-product__now')?.textContent.trim()) el.setAttribute('data-tedui-empty', '');
       el.toggleAttribute('data-tedui-inline', manual);
       if (!manual) { for (const m of el.querySelectorAll('.ted-ui-prodfield')) m.remove(); continue; }
       const box = el.querySelector(':scope > .ted-product__text');
@@ -11100,6 +11157,13 @@ class TocUI {
       // место полосы в тексте остаётся (отступ у блока): прилипая, она уходила из потока — текст ниже прыгал на 20 px
       // при каждом Enter и первой букве (заказчик 27.11, «внизу трясётся»). Как data-ted-stuck на сайте.
       toc.toggleAttribute('data-tedui-stuck', stuck);
+      if (stuck) {
+        // внутри окна с transform (Bootstrap в старой админке) fixed считается от окна, а не от экрана: полоса уезжала вверх
+        // вместе с текстом — поправляем на разницу (26.12)
+        const r = progress.getBoundingClientRect();
+        if (Math.abs(r.top - edge) > 0.5) progress.style.top = `${edge * 2 - r.top}px`;
+        if (Math.abs(r.left - t.left) > 0.5) progress.style.left = `${t.left * 2 - r.left}px`;
+      }
     }
   }
 
@@ -11989,12 +12053,23 @@ class Popover {
     this.place();
     // панель целиком в окне — докручиваем страницу плавно, когда редактор уже вытянулся под панель (без рывка)
     const panel = this.el;
-    setTimeout(() => {
+    const reveal = (last) => {
       if (this.el !== panel || this.fixed) return;
-      const bottom = this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop + panel.offsetHeight;
-      const overflow = bottom - document.documentElement.clientHeight;
-      if (overflow > 0) (expandedBox(this.host) || window).scrollBy({ top: overflow + 8, behavior: 'smooth' });
-    }, 120);
+      const top = () => this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop;
+      const overflow = -roomBelow(this.host, () => top() + panel.offsetHeight);
+      // верх панели важнее низа: под шапку не уводим, а открытую под ней (блок вставлен выше видимого) — показываем (26.12)
+      const bar = this.host.querySelector(':scope > .ted-ui-toolbar');
+      const free = bar ? top() - bar.getBoundingClientRect().bottom : Infinity;
+      const by = free < 0 ? (this.parent ? 0 : free - 8) : Math.min(overflow > 0 ? overflow + 8 : 0, free);
+      if (Math.abs(by) < 1) return;
+      const sc = scrollParent(this.host);
+      const page = sc || document.scrollingElement || document.documentElement;
+      const left = page.scrollHeight - page.clientHeight - page.scrollTop;
+      (sc || window).scrollBy({ top: by, behavior: 'smooth' });
+      // редактор ещё вытягивается, и докрутить до конца пока некуда — ещё раз, когда вырастет (меню последнего блока, 26.12)
+      if (by > left + 1 && !last) setTimeout(() => reveal(true), 300);
+    };
+    setTimeout(() => reveal(false), 120);
     document.addEventListener('mousedown', this._outside, true);
     document.addEventListener('keydown', this._key, true);
     window.addEventListener('resize', this._reflow);
@@ -12127,7 +12202,7 @@ class Popover {
     const panels = this.host.querySelectorAll(':scope > .ted-ui-pop:not([style*="position: fixed"])');
     // «Все блоки» держатся за шапкой: места нужно столько, чтобы они помещались под ней в начале редактора
     const dock = this.host.querySelector(':scope > .ted-ui-dock > .ted-ui-picker');
-    const under = dock ? dock.parentElement.previousElementSibling.offsetHeight + dock.offsetTop + dock.offsetHeight + 16 : 0;
+    const under = dock ? (+dock.parentElement.dataset.shift || 0) + this.host.querySelector(':scope > .ted-ui-toolbar').offsetHeight + dock.offsetTop + dock.offsetHeight + 16 : 0;
     const bottom = Math.max(under, ...Array.from(panels, (panel) => panel.offsetTop + panel.offsetHeight + 16));
     if (bottom) this.host.style.setProperty('--ted-pop-min-height', `${bottom}px`);
     else this.host.style.removeProperty('--ted-pop-min-height');
@@ -12742,8 +12817,9 @@ class Toolbar {
     });
     this.variant = null;
     // кнопки не помещаются → горизонтальная прокрутка с тонкой полосой
-    this.ro = new ResizeObserver(() => this.checkScroll());
+    this.ro = new ResizeObserver(() => { this.checkScroll(); this.stick(); });
     this.ro.observe(this.el);
+    this.el.addEventListener('scroll', () => this.syncEdges(), { passive: true });
     // колёсико мыши прокручивает панель по горизонтали, пока она не упрётся в край (дальше — страница)
     this.el.addEventListener('wheel', (e) => {
       const max = this.el.scrollWidth - this.el.clientWidth;
@@ -12774,12 +12850,33 @@ class Toolbar {
     this.fullBtn.setAttribute('aria-label', label);
     this.fullBtn.setAttribute('data-tip', label);
     this.fullBtn.setAttribute('aria-pressed', String(on));
+    this.stick();
     if (this.pop.isOpen) this.pop.close();
     this.editor.tooltip?.hide();
     // тостеры лежат в body — из развёрнутого редактора их не видно: на это время они внутри него
     const toasts = this.editor.toaster?.stack;
     if (toasts) (on ? this.editor.ui : document.body).appendChild(toasts);
     this.editor.syncStickyTop?.();
+  }
+
+  /**
+   * Липкая шапка — вплотную к верху прокручиваемого окна. Браузер отсчитывает её место от поля окна (padding), и в этой полосе
+   * над шапкой был виден текст (окно «Новое уведомление» в Team, заказчик 26.12: «ничего торчать не должно»).
+   */
+  stick() {
+    let el = this.expander.on ? null : this.editor.ui.parentElement;
+    while (el && el !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    const pad = el && el !== document.body ? parseFloat(getComputedStyle(el).paddingTop) || 0 : 0;
+    if (pad) this.el.style.setProperty('--ted-ui-bar-top', `-${pad}px`);
+    else this.el.style.removeProperty('--ted-ui-bar-top');
+  }
+
+  /** С какой стороны ряда есть ещё кнопки: там он растворяется (узкий редактор, toolbar.css). */
+  syncEdges() {
+    const { scrollLeft, scrollWidth, clientWidth } = this.el;
+    const on = this.el.classList.contains('is-scroll');
+    this.el.classList.toggle('has-before', on && scrollLeft > 1);
+    this.el.classList.toggle('has-after', on && scrollLeft < scrollWidth - clientWidth - 1);
   }
 
   checkScroll() {
@@ -12794,6 +12891,7 @@ class Toolbar {
       const sb = this.el.offsetHeight - this.el.clientHeight - (parseFloat(cs.borderTopWidth) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
       this.el.style.setProperty('--ted-ui-sb', Math.max(0, Math.min(8, Math.round(sb))) + 'px');
     }
+    this.syncEdges();
   }
 
   setVariant(name) {
@@ -13103,6 +13201,7 @@ class Toolbar {
 //    (на мобильном — в строку справа сверху);
 //  • клик по ⠿ — блок выделяется (selected) и открывается меню блока;
 //  • нажать и тянуть ⠿ — перетаскивание (dragging): рамка 2 px и линия места.
+
 
 
 
@@ -14055,6 +14154,12 @@ class BlockHandle {
   }
 
   /** Автопрокрутка у края экрана: страница или редактор во весь экран. */
+  /** Курсор у верхнего или нижнего края видимой части — шаг прокрутки (в окне край — край окна). */
+  edgeStep(y) {
+    const { top, bottom } = visibleBand(this.editor.ui);
+    return y < top + 60 ? -12 : y > bottom - 60 ? 12 : 0;
+  }
+
   scrollEdge(dy) {
     const sb = this.editor.scrollBox();
     sb.to(sb.y + dy);
@@ -14093,7 +14198,7 @@ class BlockHandle {
         const dy = d.cells[p].y - d.cells[j].y;
         b.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
       });
-      const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
+      const edge = this.edgeStep(e.clientY);
       if (edge) {
         this.scrollEdge(edge);
         requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
@@ -14114,7 +14219,7 @@ class BlockHandle {
         for (const c of d.carry) { c.el.style.transition = 'none'; c.el.style.transform = `${c.transform} translate(${dx}px, ${dyFree}px)`.trim(); }
         if (this.hovered === d.block) this.gutter.style.transform = `translate(${dx}px, ${dyFree}px)`;
         this.showLine(cross);
-        const edgeX = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
+        const edgeX = this.edgeStep(e.clientY);
         if (edgeX) { this.scrollEdge(edgeX); requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); }); }
         return;
       }
@@ -14163,7 +14268,7 @@ class BlockHandle {
     }
 
     // автопрокрутка у краёв окна (продолжается, пока курсор у края)
-    const edge = e.clientY < 60 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
+    const edge = this.edgeStep(e.clientY);
     if (edge) {
       this.scrollEdge(edge);
       requestAnimationFrame(() => { if (this.drag === d) this.onDrag(d.lastEvent); });
@@ -14229,6 +14334,7 @@ function itemOwner(ed, li) {
 // Меню блоков (макет editor-menu): открывается по «/», кнопкой «+» у строки,
 // строкой «Добавить блок» под последним блоком и кнопкой «Все блоки» в панели.
 // Поиск, группы библиотеки, стрелки ↑↓, Enter / Tab — вставить, Esc — закрыть.
+
 
 
 
@@ -14508,7 +14614,8 @@ class BlockMenu {
       // буквы, набранные сразу после «+» (пока поиск ещё не в фокусе), — в поиск, а не в текст (проверка 22.11)
       if (this.picker && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) input.focus({ preventScroll: true });
     };
-    this.pickerReflow = () => this.placePicker();
+    this.pickerRoom = Infinity;
+    this.pickerReflow = (e) => { if (e && e.type === 'resize') this.pickerRoom = Infinity; this.placePicker(); };
     document.addEventListener('mousedown', this.pickerOutside, true);
     document.addEventListener('keydown', this.pickerKeyDown, true);
     window.addEventListener('resize', this.pickerReflow);
@@ -14518,7 +14625,11 @@ class BlockMenu {
     // панель держится за шапкой: строка нулевой высоты прилипает сразу под шапкой, панель стоит в ней (заказчик 26.12). Так она не
     // отстаёт при прокрутке страницы, окна и самого редактора
     this.dock = h('div', { class: 'ted-ui-dock' }, [panel]);
+    ed.toolbar.stick();   // редактор могли только что переставить в окно: наблюдатель размера сообщит об этом позже
+    // шапка могла прилипнуть ниже начала редактора: место под панель считаем от неё (Popover.grow)
+    this.pickerShift = ed.toolbar.expander.on ? 0 : Math.max(0, ed.toolbar.el.getBoundingClientRect().top - ed.ui.getBoundingClientRect().top);
     ed.toolbar.el.after(this.dock);
+    this.dock.dataset.shift = this.pickerShift;
     window.addEventListener('scroll', this.pickerReflow, true);   // стало больше места под шапкой — панель выше
     this.renderPicker('');
     this.placePicker();
@@ -14531,7 +14642,6 @@ class BlockMenu {
     const p = this.picker;
     if (!p) return;
     const host = ed.ui.getBoundingClientRect();
-    const bar = ed.toolbar.el.getBoundingClientRect();
     const col = ed.column.getBoundingClientRect();
     const narrow = ed.ui.clientWidth < 480;
     const left = narrow ? 8 : Math.max(8, col.left - host.left);
@@ -14542,16 +14652,24 @@ class BlockMenu {
     const chrome = p.panel.offsetHeight - p.scroll.offsetHeight;
     // низ — у окна браузера или у прокручиваемого окна с редактором: панель держится за шапкой, и обрезанный низ не докрутить
     // (окно «Новое уведомление» в Team, 26.12)
-    let floor = window.innerHeight;
-    if (!ed.toolbar.expander?.on) {
-      for (let el = ed.ui.parentElement; el && el !== document.body; el = el.parentElement) {
-        if (/auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowY)) floor = Math.min(floor, el.getBoundingClientRect().bottom);
-      }
-    }
-    const room = floor - Math.max(bar.bottom, 0) - 8 - 16;
+    // при прокрутке панель может только убавиться: росла бы — выходила бы за низ редактора, пока он за ней вытягивается
+    this.pickerRoom = Math.min(this.pickerRoom, roomBelow(ed.ui, () => ed.toolbar.el.getBoundingClientRect().bottom) - 8 - 16);
+    const room = this.pickerRoom;
     p.scroll.style.maxHeight = `${Math.max(160, Math.min(420, room - chrome))}px`;
     this.fitPicker();
     ed.popover.grow();
+    this.holdPicker();
+  }
+
+  /**
+   * Панель не выходит за низ редактора: внизу она останавливается вместе с шапкой (заказчик 26.12: «Все блоки» накрыли поля
+   * «Дата» и «Повтор» окна Team). Ставится, когда редактор уже вырос под панель, — иначе шапка прыгнула бы вверх.
+   */
+  holdPicker() {
+    const { ui, toolbar } = this.editor;
+    const hold = 8 + this.picker.panel.offsetHeight + 16;
+    if (toolbar.expander.on) ui.style.removeProperty('--ted-dock-hold');
+    else if (ui.getBoundingClientRect().bottom - toolbar.el.getBoundingClientRect().bottom >= hold - 1) ui.style.setProperty('--ted-dock-hold', `${hold}px`);
   }
 
   closePicker() {
@@ -14567,7 +14685,7 @@ class BlockMenu {
     const dock = this.dock;
     if (this.pickerRO) { this.pickerRO.disconnect(); this.pickerRO = null; }
     p.panel.classList.add('is-closing');
-    setTimeout(() => { dock.remove(); this.editor.popover.grow(); }, 120);
+    setTimeout(() => { dock.remove(); if (!this.picker) this.editor.ui.style.removeProperty('--ted-dock-hold'); this.editor.popover.grow(); }, 120);
   }
 
   renderPicker(query) {
@@ -15673,9 +15791,17 @@ class Editor {
   getStats() {
     // блоки склеиваем пробелом, иначе последнее слово блока слипается с первым словом следующего
     const st = (b) => { for (const u of this.blockUis || []) { const s = u.statsOf && u.statsOf(b); if (s) return s; } return null; };   // блок с обёрткой (медиа) — сводка от него
-    const text = Array.from(this.editable.children).map((b) => (st(b) ? st(b).text : b.textContent)).join(' ').replace(/​/g, '').trim();
+    // без кнопок и полей правки: «Добавить» пустого встраивания считалось словом статьи (26.12)
+    const plain = (b) => {
+      if (b.hasAttribute('data-tedui-empty')) return '';   // пустой блок не сохраняется
+      if (!b.querySelector('[data-tedui-m]')) return b.textContent;
+      const c = this.inertDoc().importNode(b, true);
+      c.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
+      return c.textContent;
+    };
+    const text = Array.from(this.editable.children).map((b) => (st(b) ? st(b).text : plain(b))).join(' ').replace(/​/g, '').trim();
     const words = (text.match(/\S+/g) || []).length;
-    const blocks = [...this.editable.children].filter((b) => (st(b) ? st(b).filled : !isEmptyBlock(b))).length;
+    const blocks = [...this.editable.children].filter((b) => (st(b) ? st(b).filled : !isEmptyBlock(b) && !b.hasAttribute('data-tedui-empty'))).length;
     return { words, chars: text.length, minutes: words ? Math.max(1, Math.ceil(words / 200)) : 0, blocks };
   }
 
@@ -15801,7 +15927,9 @@ class Editor {
     if (fresh.length === kids.length) fresh = [];   // заменено всё (отмена, повтор, загрузка) — ведём только за курсором
     if (this.destroyed || this.mode !== 'edit' || !this.isFocused()) return;
     const top = this.toolbar.el.getBoundingClientRect().bottom + 16;
-    const bottom = window.innerHeight - 72;
+    const band = visibleBand(this.ui);
+    // запас 72 — под нижние панели сайта; в невысоком окне он съел бы половину места
+    const bottom = band.bottom - Math.min(72, (band.bottom - top) / 4);
     let rect = null;
     if (fresh.length) {
       const a = fresh[0].getBoundingClientRect();
@@ -15832,9 +15960,9 @@ class Editor {
    * оставалась у края; заказчик 27.11). Колесо или касание пользователя останавливают анимацию. «Уменьшить движение» —
    * сразу, без анимации.
    */
-  /** Что прокручивается: редактор во весь экран прокручивается сам, иначе — страница. */
+  /** Что прокручивается: сам редактор (во весь экран), окно, в котором он лежит, или страница. */
   scrollBox() {
-    const box = expandedBox(this.ui);
+    const box = scrollParent(this.ui);
     return {
       get y() { return box ? box.scrollTop : window.scrollY; },
       get max() { return box ? box.scrollHeight - box.clientHeight : document.documentElement.scrollHeight - window.innerHeight; },
@@ -17314,12 +17442,24 @@ class Editor {
     else if (e.inputType === 'historyRedo') { e.preventDefault(); this.history.redo(); }
   }
 
+  /**
+   * Курсор между блоками — в абзац, перед которым он стоит. Firefox, выходя из списка двойным Enter, ставит его рядом с новым
+   * абзацем: первая буква попадала в отдельный абзац, а пустой оставался под ним (26.12).
+   */
+  caretIntoBlock() {
+    const r = getRange(this.editable);
+    if (!r || !r.collapsed || r.startContainer.nodeType !== 1) return;
+    const next = r.startContainer.childNodes[r.startOffset];
+    if (next && next.nodeType === 1 && /^(P|H[2-6])$/.test(next.tagName) && next.isContentEditable) placeCaret(next);
+  }
+
   onInput(e) {
     if (this.fromField(e)) return;   // поле правки внутри блока (подпись, поля карточки товара) — не текст документа
     if (this.composing) return;
     // буква в обычном абзаце или заголовке — порядок только в нём; остальное — во всей статье
     const typed = e && e.inputType === 'insertText' && e.data && !/\n/.test(e.data) && getRange(this.editable);
     if (!(typed && typed.collapsed && normalizeTyped(this.editable, topBlockOf(this.editable, typed.startContainer)))) normalizeRoot(this.editable);
+    this.caretIntoBlock();
     if (e && e.inputType === 'insertText' && e.data === ' ' && this.blockMenu.mode !== 'slash' && this.maybeMarkdown('space')) return;
     if (this.blockMenu.mode === 'slash') this.blockMenu.syncWithEditor();
     else if (e && e.inputType === 'insertText' && e.data === '/') this.maybeOpenSlash();
@@ -18579,7 +18719,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.11';
+const VERSION = '1.5.12';
 
 const Ted = {
   version: VERSION,
