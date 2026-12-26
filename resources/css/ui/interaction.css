@@ -64,11 +64,11 @@
 .ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"] { z-index: 21; }
 .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) :is(.ted-ui-controls.is-row, .ted-ui-itemctl[data-place="card"]) { opacity: 0; pointer-events: none; }
 
-/* узкий редактор (< 480): кнопки блока строкой над блоком справа — поверх, без отступа (блок не сдвигается),
-   выше шапки редактора; пока автор работает с шапкой, кнопки скрыты */
+/* узкий редактор (< 480): кнопки блока строкой над блоком справа, блок не сдвигается. У первого блока для них есть место под
+   шапкой (preview.css → .ted-ui-canvas 48), при прокрутке уходят под шапку: её кнопки не закрывают (решение заказчика 26.12) */
 @container ted (width < 480px) {
-  .ted-ui-controls { flex-direction: row; width: max-content; z-index: 21; }
-  .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) .ted-ui-controls { opacity: 0; pointer-events: none; }
+  .ted-ui-controls, .ted-ui-controls.is-row { flex-direction: row; width: max-content; z-index: 6; }
+  .ted-ui:has(.ted-ui-toolbar:hover, .ted-ui-toolbar [aria-expanded="true"]) .ted-ui-controls.is-row.is-visible { opacity: 1; pointer-events: auto; }
   .ted-ui-gutter { display: none; }
 }
 

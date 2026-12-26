@@ -105,7 +105,7 @@ group('Слой взаимодействия: кнопки блока', () => {
     eq(problems.join('\n'), '');
   });
 
-  test('364: строка ⠿ 🗑 над рамкой справа, поверх, без отступа (блок не сдвигается), выше панели', async () => {
+  test('364: строка ⠿ 🗑 над рамкой справа, поверх, без отступа (блок не сдвигается), под шапкой (решение заказчика 26.12)', async () => {
     const problems = [];
     for (const html of await blockSamples()) {
       const ed = make('<p>до</p>' + html + '<p>после</p>', {}, { width: NARROW });
@@ -124,11 +124,9 @@ group('Слой взаимодействия: кнопки блока', () => {
     eq(problems.join('\n'), '');
     const ed = make('<p>Текст</p>', {}, { width: NARROW });
     focusBlock(ed, ed.editable.firstElementChild);
-    ok(parseInt(getComputedStyle(ed.handle.controls).zIndex, 10) > parseInt(getComputedStyle(ed.ui.querySelector('.ted-ui-toolbar')).zIndex, 10), 'кнопки выше панели');
-    const btn = ed.ui.querySelector('.ted-ui-toolbar button');
-    btn.setAttribute('aria-expanded', 'true');
-    eq(getComputedStyle(ed.handle.controls).pointerEvents, 'none', 'открыто меню панели — кнопки блока скрыты');
-    btn.removeAttribute('aria-expanded');
+    const bar = ed.ui.querySelector('.ted-ui-toolbar');
+    ok(parseInt(getComputedStyle(ed.handle.controls).zIndex, 10) < parseInt(getComputedStyle(bar).zIndex, 10), 'при прокрутке уходят под шапку, а не на её кнопки');
+    ok(rect(ed.handle.controls).top >= rect(bar).bottom, 'у первого блока — ниже шапки');
     ed.destroy();
   });
 });

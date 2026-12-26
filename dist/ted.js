@@ -1,4 +1,4 @@
-/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 00:00 */
+/*! Ted 1.5.11 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 08:34 */
 (function () {
 'use strict';
 
@@ -12819,6 +12819,7 @@ class Toolbar {
     // кнопки не помещаются → горизонтальная прокрутка с тонкой полосой
     this.ro = new ResizeObserver(() => { this.checkScroll(); this.stick(); });
     this.ro.observe(this.el);
+    this.el.addEventListener('scroll', () => this.syncEdges(), { passive: true });
     // колёсико мыши прокручивает панель по горизонтали, пока она не упрётся в край (дальше — страница)
     this.el.addEventListener('wheel', (e) => {
       const max = this.el.scrollWidth - this.el.clientWidth;
@@ -12870,6 +12871,14 @@ class Toolbar {
     else this.el.style.removeProperty('--ted-ui-bar-top');
   }
 
+  /** С какой стороны ряда есть ещё кнопки: там он растворяется (узкий редактор, toolbar.css). */
+  syncEdges() {
+    const { scrollLeft, scrollWidth, clientWidth } = this.el;
+    const on = this.el.classList.contains('is-scroll');
+    this.el.classList.toggle('has-before', on && scrollLeft > 1);
+    this.el.classList.toggle('has-after', on && scrollLeft < scrollWidth - clientWidth - 1);
+  }
+
   checkScroll() {
     // ширина кнопок без анимации: при смене набора кнопки плавно переезжают (FLIP) и scrollWidth на время переезда больше
     const cs = getComputedStyle(this.el);
@@ -12882,6 +12891,7 @@ class Toolbar {
       const sb = this.el.offsetHeight - this.el.clientHeight - (parseFloat(cs.borderTopWidth) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
       this.el.style.setProperty('--ted-ui-sb', Math.max(0, Math.min(8, Math.round(sb))) + 'px');
     }
+    this.syncEdges();
   }
 
   setVariant(name) {

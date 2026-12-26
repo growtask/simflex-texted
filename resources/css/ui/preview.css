@@ -24,6 +24,9 @@
   }
 }
 
+/* телефон: место под шапкой для кнопок первого блока (30 + 10 над блоком и 8 до шапки) — решение заказчика 26.12 */
+@container ted (width < 480px) { .ted-ui-canvas { padding-top: 48px; } }
+
 /* Тёмная тема контента в редакторе (цвета блоков theme=dark) */
 .ted-ui[data-ted-theme="dark"] :is(.ted-ui-editable, .ted-ui-view .ted-content) {
   --ted-c-text: var(--ui-color-text-icon-gray-lighter);
