@@ -243,11 +243,12 @@ export class BlockMenu {
    */
   openPicker(target) {
     const ed = this.editor;
-    if (this.picker) return this.closePicker();
+    if (this.picker) return this.dismissPicker();
     this.close();
     ed.popover.close();
     this.pickerTarget = target || ed.lastBlock();
     const sel0 = document.getSelection();
+    this.pickerInText = document.activeElement === ed.editable;
     this.pickerReturn = sel0.rangeCount ? sel0.getRangeAt(0).cloneRange() : null;   // Esc — курсор обратно (проверка 22.11)
     this.pickerBuilding = true;   // плитки собираются для этой цели (в ответе аккордеона — без фона и контейнеров)
     this.pickerIndex = 0;
@@ -258,7 +259,7 @@ export class BlockMenu {
     // Buttons/main secondary size s (иконка по центру, 40 × 40)
     const closeBtn = h('button', { type: 'button', class: 'ted-ui-action ted-ui-action--gray ted-ui-action--icon ted-ui-action--s', 'aria-label': 'Закрыть', 'data-tip': 'Закрыть' }, [icon('close')]);
     closeBtn.addEventListener('mousedown', (e) => e.preventDefault());
-    closeBtn.addEventListener('click', () => this.closePicker());
+    closeBtn.addEventListener('click', () => this.dismissPicker());
     const panel = h('section', { class: 'ted-ui-picker', role: 'dialog', 'aria-label': 'Добавить блок' }, [
       h('div', { class: 'ted-ui-picker__head' }, [
         h('p', { class: 'ted-ui-picker__title', text: 'Добавить блок' }),
@@ -295,7 +296,7 @@ export class BlockMenu {
     if (this.pickerRO) this.pickerRO.observe(ed.ui);
 
     // телефон — лист снизу, как остальные окна (заказчик 27.12)
-    this.pickerSheet = isPhone() ? openSheet(ed.ui, panel, () => this.closePicker()) : null;
+    this.pickerSheet = isPhone() ? openSheet(ed.ui, panel, () => this.dismissPicker()) : null;
     if (this.pickerSheet) {
       panel.classList.add('is-sheet');
       closeBtn.removeAttribute('data-tip');
@@ -352,6 +353,13 @@ export class BlockMenu {
     const hold = 8 + this.picker.panel.offsetHeight + 16;
     if (toolbar.expander.on) ui.style.removeProperty('--ted-dock-hold');
     else if (ui.getBoundingClientRect().bottom - toolbar.el.getBoundingClientRect().bottom >= hold - 1) ui.style.setProperty('--ted-dock-hold', `${hold}px`);
+  }
+
+  /** Закрыли без выбора (крестик, нажатие мимо листа, снова «Все блоки») — курсор обратно в текст, если он там был (Team 27.12). */
+  dismissPicker() {
+    const r = this.pickerInText ? this.pickerReturn : null;
+    this.closePicker();
+    if (r && r.startContainer.isConnected) this.editor.returnCaret(r);
   }
 
   closePicker() {

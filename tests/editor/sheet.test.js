@@ -79,6 +79,39 @@ group('Телефон: листы снизу', () => {
     eq(getSelection().anchorOffset, 2);
   }));
 
+  test('закрыли лист без выбора — курсор там же, где был (Team 27.12)', () => onPhone('<p>Первый абзац</p>', {}, async (ed) => {
+    const p = () => ed.editable.querySelector('p');
+    const shade = (s) => s.querySelector('.ted-ui-sheet__shade').click();
+    const cancel = (s) => [...s.querySelectorAll('button')].find((b) => b.textContent === 'Отмена').click();
+    const cases = [
+      ['Все блоки, мимо', () => ed.toolbar.allBlocksBtn.click(), shade],
+      ['Все блоки, крестик', () => ed.toolbar.allBlocksBtn.click(), (s) => closeOf(s).click()],
+      ['Ссылка, мимо', () => ed.openLink(), shade],
+      ['Ссылка, крестик', () => ed.openLink(), (s) => closeOf(s).click()],
+      ['Ссылка, «Отмена»', () => ed.openLink(), cancel],
+      ['Якорь, мимо', () => ed.openAnchor(), shade],
+      ['Меню блока, мимо', () => ed.handle.openMenu(p(), ed.ui), shade],
+    ];
+    for (const [name, open, shut] of cases) {
+      select(ed, 3, 6);
+      open();
+      await wait(60);   // поле листа забирает фокус
+      shut(sheet());
+      await wait(30);
+      eq(document.activeElement, ed.editable, `${name}: фокус в тексте`);
+      eq([getSelection().anchorOffset, getSelection().focusOffset].join(), '3,6', name);
+      ok(p().contains(getSelection().anchorNode), name);
+    }
+    // курсора в тексте не было — лист его не ставит: иначе на телефоне выскочит клавиатура
+    getSelection().removeAllRanges();
+    ed.editable.blur();
+    ed.toolbar.allBlocksBtn.click();
+    await wait(60);
+    shade(sheet());
+    await wait(30);
+    ok(document.activeElement !== ed.editable, 'фокус не ставится сам');
+  }));
+
   test('«Превратить в…» — в том же листе, с возвратом назад', () => onPhone('<p>Первый абзац</p>', {}, async (ed) => {
     ed.handle.openMenu(ed.editable.querySelector('p'), ed.ui);
     sheet().querySelector('[data-value="convert"]').click();
