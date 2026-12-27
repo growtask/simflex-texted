@@ -4,6 +4,7 @@
 
 import { ICONS } from './icons.js';
 import { expandedBox, scrollParent, roomBelow } from '../core/fullscreen.js';
+import { fixedTrap, portalFor, isPhone, openSheet } from './sheet.js';
 import { t, i18nMark, I18N_ATTRS } from '../core/i18n.js';
 
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -206,41 +207,6 @@ function focusables(root) {
     .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
 }
 
-/**
- * Предок, из-за которого position: fixed считается не от экрана (transform, filter, perspective, contain, will-change),
- * — самый внешний такой, или null. Так бывает, когда редактор во всплывающем окне админки: у Bootstrap-диалога transform
- * (заказчик 18.12: меню шапки в окне открывались не там и отставали при прокрутке окна).
- */
-function fixedTrap(node) {
-  // редактор во весь экран: виден только он сам, и fixed внутри него считается от экрана — обёртка не нужна (и не была бы видна)
-  if (expandedBox(node)) return null;
-  let trap = null;
-  for (let el = node && node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
-    const cs = getComputedStyle(el);
-    if (cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none'
-      || (cs.backdropFilter && cs.backdropFilter !== 'none')
-      || /paint|layout|strict|content/.test(cs.contain || '') || /transform|perspective|filter/.test(cs.willChange || '')
-      || (cs.containerType && cs.containerType !== 'normal')) trap = el;
-  }
-  return trap;
-}
-
-/** Обёртка для меню вне такого предка: тот же класс и тема редактора (стили и цвета), сама без блока (display: contents). */
-function portalFor(host, trap) {
-  let p = host.tedPortal;
-  if (!p || !p.isConnected || p.parentElement !== trap.parentElement) {
-    if (p) p.remove();
-    p = document.createElement('div');
-    trap.after(p);
-    host.tedPortal = p;
-  }
-  p.className = `${host.className} ted-ui-portal`;
-  for (const a of ['data-ted-theme', 'lang', 'dir']) {
-    if (host.hasAttribute(a)) p.setAttribute(a, host.getAttribute(a)); else p.removeAttribute(a);
-  }
-  return p;
-}
-
 export class Popover {
   constructor(host) {
     this.host = host;
@@ -293,7 +259,7 @@ export class Popover {
    * anchor — элемент или DOMRect. Уголок встаёт над точкой anchorX
    * (по умолчанию — центр иконки кнопки: left + 20).
    */
-  open(content, anchor, { cls = '', onClose = null, focus = null, anchorX = null, keyHandler = null, side = null, align = 'start' } = {}) {
+  open(content, anchor, { cls = '', onClose = null, focus = null, anchorX = null, keyHandler = null, side = null, align = 'start', title = null } = {}) {
     this.close();
     this.side = side;
     this.align = align;   // 'end': окно раскрывается влево от кнопки (уголок у правого края), чтобы не уходить за край
@@ -314,27 +280,37 @@ export class Popover {
     this.el = h('div', { class: `ted-ui-pop ${cls} is-opening`.trim() }, [h('div', { class: 'ted-ui-pop__corner' }), this.box]);
     // окно у блока или строки едет вместе с текстом — под шапку, а не поверх неё (заказчик 26.12)
     if (!this.fixed) this.el.classList.add('is-inline');
+    // телефон: лист снизу. Подсказки под полем листа (статьи, товары, якоря) — списком внутри него же, поле остаётся видно
+    const inset = !!(this.parent?.sheet && anchor && anchor.closest && this.parent.el.contains(anchor));
+    this.inset = inset;
+    this.sheet = !inset && isPhone() && !cls.includes('ted-ui-pop--anchors') ? openSheet(this.host, this.el, () => this.close()) : null;
+    if (this.sheet) this.dressSheet(title || (anchor && anchor.getAttribute && anchor.getAttribute('aria-label')) || 'Меню');
     const opening = this.el;
     setTimeout(() => opening.classList.remove('is-opening'), 480);   // каскад пунктов — только при открытии, не при фильтре
     // меню шапки в окне с transform — в обёртке выше этого окна: fixed от экрана, меню стоит под шапкой без отставания
-    const trap = this.fixed ? fixedTrap(this.host) : null;
-    (trap ? portalFor(this.host, trap) : this.host).appendChild(this.el);
+    if (inset) {
+      this.el.classList.add('is-inset');
+      (anchor.closest('.ted-ui-field') || anchor).after(this.el);
+    } else if (!this.sheet) {
+      const trap = this.fixed ? fixedTrap(this.host) : null;
+      (trap ? portalFor(this.host, trap) : this.host).appendChild(this.el);
+    }
     this.resizeObserver.observe(this.el);
     if (anchor && anchor.setAttribute) anchor.setAttribute('aria-expanded', 'true');
     // окно с заголовком (ссылка, якорь, медиа, iFrame, товар, «Заменить статью?»…) — диалог с этим названием (29.11)
-    const title = this.el.querySelector('.ted-ui-form__title');
+    const heading = this.box.querySelector('.ted-ui-form__title') || (this.formSheet && this.el.querySelector('.ted-ui-form__title'));
     this.el.id = `ted-pop-${++popSeq}`;
-    if (title) {
-      title.id = `${this.el.id}-title`;
+    if (heading) {
+      heading.id = `${this.el.id}-title`;
       this.el.setAttribute('role', 'dialog');
-      this.el.setAttribute('aria-labelledby', title.id);
+      this.el.setAttribute('aria-labelledby', heading.id);
     }
     if (anchor && anchor.setAttribute) anchor.setAttribute('aria-controls', this.el.id);
     this.place();
     // панель целиком в окне — докручиваем страницу плавно, когда редактор уже вытянулся под панель (без рывка)
     const panel = this.el;
     const reveal = (last) => {
-      if (this.el !== panel || this.fixed) return;
+      if (this.el !== panel || this.fixed || this.sheet || this.inset) return;
       const top = () => this.host.getBoundingClientRect().top - this.host.scrollTop + panel.offsetTop;
       const overflow = -roomBelow(this.host, () => top() + panel.offsetHeight);
       // верх панели важнее низа: под шапку не уводим, а открытую под ней (блок вставлен выше видимого) — показываем (26.12)
@@ -363,6 +339,27 @@ export class Popover {
     return this.el;
   }
 
+  /** Шапка листа: своя шапка окна (название и крестик) или название меню и крестик; у выбранного пункта — галочка. */
+  dressSheet(title) {
+    this.el.classList.add('is-sheet');
+    let head = this.box.firstElementChild;
+    this.formSheet = !!head && head.matches('.ted-ui-form__head');
+    if (!this.formSheet) head = h('div', { class: 'ted-ui-form__head' }, [h('p', { class: 'ted-ui-form__title', text: title })]);
+    let close = head.querySelector('button');
+    if (!close) { close = button({ name: 'close', label: 'Закрыть', iconName: 'close', onClick: () => this.close() }); head.append(close); }
+    close.className = 'ted-ui-action ted-ui-action--gray ted-ui-action--icon ted-ui-sheet__close';
+    close.replaceChildren(icon('close'));
+    close.removeAttribute('data-tip');   // под пальцем подсказка закрывала бы первую строку
+    head.addEventListener('mousedown', (e) => e.preventDefault());
+    this.el.prepend(head);
+    this.markActive();
+  }
+
+  /** Лист: у выбранного пункта — галочка справа. */
+  markActive() {
+    if (this.sheet) for (const item of this.box.querySelectorAll('.ted-ui-item.is-active')) item.append(icon('check'));
+  }
+
   /**
    * Окно настроек блока (решение 22.11): под блоком, левым краем по левому краю блока; уголок касается подложки
    * выбранного блока (8 px вокруг). Якорь живой — окно идёт за блоком, когда он меняет высоту.
@@ -386,6 +383,7 @@ export class Popover {
    */
   place() {
     if (!this.el || !this.anchor) return;
+    if (this.sheet || this.inset) { if (this.child?.isOpen) this.child.place(); return; }
     if (this.fixed) { this.placeFixed(); return; }
     // место меню — от начала содержимого редактора: во весь экран он прокручивается сам (заказчик 25.12: меню блока вставало выше
     // своего блока на величину прокрутки)
@@ -478,7 +476,7 @@ export class Popover {
 
   /** Основное меню и подменю делят один запас высоты редактора. */
   grow() {
-    if (this.fixed) return;
+    if (this.fixed || this.sheet || this.inset) return;
     const panels = this.host.querySelectorAll(':scope > .ted-ui-pop:not([style*="position: fixed"])');
     // «Все блоки» держатся за шапкой: места нужно столько, чтобы они помещались под ней в начале редактора
     const dock = this.host.querySelector(':scope > .ted-ui-dock > .ted-ui-picker');
@@ -497,6 +495,9 @@ export class Popover {
     if (this.activeHolder) { this.activeHolder.removeAttribute('aria-activedescendant'); this.activeHolder = null; }
     this.owner = null;
     this.el = null;
+    const { sheet } = this;
+    this.sheet = null;
+    this.inset = false;
     this.anchor = null;
     this.onClose = null;
     this.keyHandler = null;
@@ -504,17 +505,20 @@ export class Popover {
     document.removeEventListener('keydown', this._key, true);
     window.removeEventListener('resize', this._reflow);
     window.removeEventListener('scroll', this._reflow, true);
-    el.classList.add('is-closing');
-    setTimeout(() => {
-      el.remove();
-      (this.parent || this).grow();
-    }, 100);
+    if (sheet) sheet.remove();
+    else {
+      el.classList.add('is-closing');
+      setTimeout(() => {
+        el.remove();
+        (this.parent || this).grow();
+      }, 100);
+    }
     if (cb) cb(byKeyboard);
     if (byKeyboard && this.afterKeyboardClose) this.afterKeyboardClose(this.returnRange);
   }
 
   /** Простое меню из пунктов. items: [{value,label,icon,soon}] или '-' (линия). */
-  menu(items, anchor, { cls = '', active = null, onSelect, onClose } = {}) {
+  menu(items, anchor, { cls = '', active = null, onSelect, onClose, title = null } = {}) {
     // { heading: 'Текст' } — подпись раздела меню (text/t4, gray/medium; макет editor-dropdown style=color)
     const isActive = (v) => (Array.isArray(active) ? active.includes(v) : v === active);
     const nodes = items.map((it) => (it === '-'
@@ -536,7 +540,7 @@ export class Popover {
           onSelect(v);
         },
       })));
-    const el = this.open(nodes, anchor, { cls, onClose });
+    const el = this.open(nodes, anchor, { cls, onClose, title });
     el.setAttribute('role', 'menu');
     return el;
   }

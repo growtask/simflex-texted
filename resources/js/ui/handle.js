@@ -472,7 +472,7 @@ export class BlockHandle {
       h('div', { class: 'ted-ui-pop__field' }, [input]),
     ];
     const anchor = { getBoundingClientRect() { const r = pre.getBoundingClientRect(); return { left: r.left + 16, right: r.left + 16, top: r.top, bottom: r.top + 36, width: 0 }; } };
-    ed.popover.open(items, anchor, { cls: 'ted-ui-pop--text' });
+    ed.popover.open(items, anchor, { cls: 'ted-ui-pop--text', title: 'Язык кода' });
   }
 
   // ---------- Автор цитаты: кнопка под цитатой ----------
@@ -508,7 +508,7 @@ export class BlockHandle {
       h('div', { class: 'ted-ui-pop__line' }),
       menuItem({ value: 'manual', label: 'Ввести вручную', iconName: 'edit', onSelect: () => { ed.popover.close(); ed.addAuthor(quote); } }),
     ];
-    ed.popover.open(items, anchorEl || this.authorBtn, { cls: 'ted-ui-pop--text' });
+    ed.popover.open(items, anchorEl || this.authorBtn, { cls: 'ted-ui-pop--text', title: 'Автор цитаты' });
   }
 
   // ---------- Выделение и меню блока ----------
@@ -526,7 +526,7 @@ export class BlockHandle {
     const items = owner && owner.itemMenu ? owner.itemMenu(li, () => ed.popover.close()) : null;
     if (!items || !items.length) return;
     ed.tooltip.hide();
-    ed.popover.open(items, anchorBtn, { cls: 'ted-ui-pop--block', keyHandler: (e) => ed.popover.menuKeys(e) });
+    ed.popover.open(items, anchorBtn, { cls: 'ted-ui-pop--block', title: li.tagName === 'LI' ? 'Меню пункта' : 'Меню', keyHandler: (e) => ed.popover.menuKeys(e) });
     ed.popover.el.setAttribute('role', 'menu');
   }
 
@@ -564,6 +564,7 @@ export class BlockHandle {
     };
     ed.popover.open(items, anchor, {
       cls: 'ted-ui-pop--block',
+      title: 'Меню блока',
       anchorX: (rect) => rect.left + 28,
       keyHandler: (e) => {
         if (e.key === 'Delete') {
@@ -655,12 +656,12 @@ export class BlockHandle {
   /** Подменю: справа от пункта (широкий редактор) или с заменой меню и кнопкой «назад» (узкий). */
   openSub(title, makeItems, itemEl) {
     const ed = this.editor;
-    if (ed.ui.clientWidth >= 640 && ed.subPopover) {
+    const pop = ed.popover;
+    if (ed.ui.clientWidth >= 640 && ed.subPopover && !pop.sheet) {
       ed.subPopover.open(makeItems(), itemEl, { cls: 'ted-ui-pop--text ted-ui-pop--side', side: 'right' });
       return;
     }
 
-    const pop = ed.popover;
     const box = pop.box;
     const el = pop.el;
     const saved = Array.from(box.childNodes);
@@ -676,6 +677,8 @@ export class BlockHandle {
     box.replaceChildren(head, h('div', { class: 'ted-ui-pop__line' }), ...makeItems());
     el.classList.replace('ted-ui-pop--block', 'ted-ui-pop--text');
     this.drill = { back };
+    box.scrollTop = 0;
+    pop.markActive();
     pop.place();
   }
 
