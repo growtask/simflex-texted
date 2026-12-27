@@ -376,6 +376,11 @@ export function parseClipboardTable(html, text, doc = document) {
     tpl.innerHTML = html;
     const table = tpl.content.querySelector('table');
     if (table) {
+      // рядом с таблицей есть текст или другие блоки — это не «данные для таблицы», а часть статьи: вставляется всё
+      const rest = tpl.content.cloneNode(true);
+      rest.querySelectorAll('style, script, title, meta, link, figcaption').forEach((x) => x.remove());
+      rest.querySelector('table').remove();
+      if (rest.textContent.trim() || rest.querySelector('img, video, audio, iframe, figure:not(.ted-table), table, hr')) return null;
       const rows = [...table.rows].map((tr) => [...tr.cells].map((c) => c.innerHTML));
       if (rows.length && rows.some((r) => r.length)) return rows;
     }

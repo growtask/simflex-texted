@@ -1,4 +1,4 @@
-/*! Ted 1.5.12 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-26 09:34 */
+/*! Ted 1.5.13 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-27 06:06 */
 (function () {
 'use strict';
 
@@ -2096,6 +2096,111 @@ function copyText(text) {
   const api = window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText;
   if (!api) return Promise.resolve(legacyCopy(text));
   return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
+}
+
+// ---- resources/js/core/transfer.js ----
+// Перенос блоков через буфер: блок не должен оказаться там, где он не сохраняется (в строке, пункте списка, ячейке).
+
+
+/** Строчные места: сюда блоки не ставят, а сами они стоят в пункте или цитате законно (вложенный список). */
+const TEXT_TAG = /^(P|H[1-6]|UL|OL|BLOCKQUOTE)$/;
+
+const standaloneSelector = () => ['.ted-ui-raw', wrapSelector(), ...registeredBlocks().map((d) => d.selector).filter(Boolean)].join(', ');
+
+/** Блок-объект: живёт только сам по себе — в статье или теле контейнера, не внутри абзаца, пункта или ячейки. */
+function isStandalone(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (isWrap(el) || el.classList.contains('ted-ui-raw')) return true;
+  const def = defOf(el);
+  return !!def && (!def.text || !TEXT_TAG.test(el.tagName));
+}
+
+/** Блок статьи или тела контейнера, в котором лежит узел. */
+function ownBlockOf(root, node) {
+  let n = node;
+  while (n && n !== root && n.parentNode !== root && !(n.parentNode && n.parentNode.nodeType === 1 && n.parentNode.classList.contains(HOST_CLASS))) n = n.parentNode;
+  return n && n !== root && root.contains(n) ? n : null;
+}
+
+/** Вынести блоки из абзацев, списков, цитат и ячеек: абзац режется на месте блока, из остальных блок встаёт следом. */
+function liftBlocks(root) {
+  if (!registeredBlocks().length) return false;
+  let changed = false;
+  const last = new Map();
+  for (const el of Array.from(root.querySelectorAll(standaloneSelector()))) {
+    if (!isStandalone(el)) continue;
+    const top = ownBlockOf(root, el);
+    if (!top || top === el) continue;
+    // часть другого блока (фото галереи, таблица в своей обёртке) — не трогаем; блок в ячейке — выносим
+    let inside = false;
+    for (let p = el.parentNode; p && p !== top.parentNode; p = p.parentNode) {
+      if (p.nodeName === 'TD' || p.nodeName === 'TH') break;
+      if (isStandalone(p)) { inside = true; break; }
+    }
+    if (inside) continue;
+    changed = true;
+    if (/^(P|H[1-6])$/.test(top.nodeName)) {
+      const rest = top.ownerDocument.createRange();
+      rest.setStartAfter(el);
+      rest.setEnd(top, top.childNodes.length);
+      const tail = top.cloneNode(false);
+      tail.removeAttribute('id');
+      tail.append(rest.extractContents());
+      top.after(el);
+      if (hasContent(tail)) el.after(tail);
+      if (!hasContent(top)) top.remove();
+    } else {
+      (last.get(top) || top).after(el);
+      last.set(top, el);
+    }
+  }
+  return changed;
+}
+
+const hasContent = (el) => !!el.textContent.trim() || !!el.querySelector('img') || hasStandalone(el);
+
+/** Место курсора в конце блока; у блока-объекта — он сам. */
+function endOf(block) {
+  if (isStandalone(block)) return { node: block };
+  const node = /^(UL|OL)$/.test(block.nodeName) && block.lastElementChild ? block.lastElementChild : block;
+  return { node, offset: node.childNodes.length };
+}
+
+const hasStandalone = (root) => Array.from(root.querySelectorAll(standaloneSelector())).some(isStandalone);
+
+/**
+ * Вставить блоки на место курсора: абзац режется, его начало и конец сливаются с крайними абзацами вставленного; из списка,
+ * таблицы, цитаты и другого блока — следом за ним. Возвращает место курсора: { node, offset } (node — сам блок, если он последний).
+ */
+function insertBlocks(root, range, nodes) {
+  const own = ownBlockOf(root, range.startContainer);
+  const isText = (n) => n && n.nodeName === 'P' && !n.className;
+  let end = null;
+  if (!own) {
+    range.deleteContents();
+    const all = root.ownerDocument.createDocumentFragment();
+    all.append(...nodes);
+    range.insertNode(all);
+  } else if (/^(P|H[1-6])$/.test(own.nodeName)) {
+    const rest = root.ownerDocument.createRange();
+    rest.setStart(range.startContainer, range.startOffset);
+    rest.setEnd(own, own.childNodes.length);
+    const tail = own.cloneNode(false);
+    tail.removeAttribute('id');
+    tail.append(rest.extractContents());
+    if (isText(nodes[0]) && nodes.length > 1 && hasContent(own)) own.append(...nodes.shift().childNodes);
+    const last = nodes.at(-1);
+    if (hasContent(tail)) {
+      if (isText(last)) {
+        end = { node: last, offset: last.childNodes.length };
+        last.append(...tail.childNodes);
+      } else nodes.push(tail);
+    }
+    own.after(...nodes);
+    if (!hasContent(own)) own.remove();
+    return end || endOf(last);
+  } else own.after(...nodes);
+  return endOf(nodes.at(-1));
 }
 
 // ---- resources/js/core/fullscreen.js ----
@@ -9336,6 +9441,11 @@ function parseClipboardTable(html, text, doc = document) {
     tpl.innerHTML = html;
     const table = tpl.content.querySelector('table');
     if (table) {
+      // рядом с таблицей есть текст или другие блоки — это не «данные для таблицы», а часть статьи: вставляется всё
+      const rest = tpl.content.cloneNode(true);
+      rest.querySelectorAll('style, script, title, meta, link, figcaption').forEach((x) => x.remove());
+      rest.querySelector('table').remove();
+      if (rest.textContent.trim() || rest.querySelector('img, video, audio, iframe, figure:not(.ted-table), table, hr')) return null;
       const rows = [...table.rows].map((tr) => [...tr.cells].map((c) => c.innerHTML));
       if (rows.length && rows.some((r) => r.length)) return rows;
     }
@@ -9895,6 +10005,7 @@ class TableUI {
       return true;
     }
     if (!(block && block.tagName === 'P' && isEmptyBlock(block))) return false;
+    if (/\bted-table\b/.test(cd.getData('text/html'))) return false;   // своя таблица — целиком, с шапкой, подписью и формулами
     // новая таблица из вставленных данных (через ту же очистку, что и при загрузке)
     const esc = (rowsHtml) => `<table><tbody>${rowsHtml.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const frag = sanitizeNodes(templateNodes(esc(clean)));
@@ -15446,6 +15557,7 @@ function caretText(cell, r, side) {
 
 
 
+
 const smallButtonEl = (name, label, iconName, onClick) => smallButton({ name, label, iconName, onClick });
 
 
@@ -15634,6 +15746,8 @@ class Editor {
     this.listen(ed, 'keydown', (e) => this.onKeyDown(e));
     this.listen(ed, 'beforeinput', (e) => this.onBeforeInput(e));
     this.listen(ed, 'input', (e) => this.onInput(e));
+    this.listen(ed, 'copy', (e) => this.onCopy(e));
+    this.listen(ed, 'cut', (e) => this.onCut(e));
     this.listen(ed, 'paste', (e) => this.onPaste(e));
     this.listen(ed, 'mousedown', (e) => this.onChecklistDown(e));
     this.listen(ed, 'mousedown', (e) => this.onCodeHeadDown(e));
@@ -15815,11 +15929,15 @@ class Editor {
   }
 
   /** Чистый HTML блоков без обёртки. */
-  getInnerHTML() {
+  getInnerHTML() { return this.htmlOf(this.editable); }
+
+  /** Чистый HTML узла правки (вся статья, выделенная часть): без кнопок и полей редактора. */
+  htmlOf(root) {
     // копия правки — в отдельном рабочем документе: в Safari каждое изменение документа пересчитывает все «живые» диапазоны
     // подсветки кода (тысячи у длинного кода), и сборка HTML кода на 2000 строк шла 17 с (проверка 22.11)
     const doc = this.inertDoc();
-    const clone = doc.importNode(this.editable, true);
+    const clone = doc.importNode(root, true);
+    liftBlocks(clone);   // блок, попавший в абзац, пункт или ячейку, сохраняется рядом, а не пропадает молча
     clone.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
     // ячейка, в которой правится формула: сохраняется результат, а не текст формулы
     clone.querySelectorAll('[data-tedui-fedit]').forEach((c) => { c.textContent = c.getAttribute('data-tedui-fval') || ''; });
@@ -18533,6 +18651,43 @@ class Editor {
     });
   }
 
+  /**
+   * Копирование с блоками (медиа, кнопка, карточка, товар): браузер кладёт их в буфер пустыми — выделение в них запрещено,
+   * поэтому HTML выделенного собираем сами, как при сохранении. Обычный текст копирует браузер.
+   */
+  onCopy(e) {
+    const r = getRange(this.editable);
+    if (this.fromField(e) || !e.clipboardData || !r || r.collapsed) return false;
+    const range = r.cloneRange();
+    const from = ownBlockOf(this.editable, r.startContainer);
+    const to = ownBlockOf(this.editable, r.endContainer);
+    const locked = (b) => b && isStandalone(b) && (b.matches('[contenteditable="false"]') || b.querySelector('[contenteditable="false"]')) && !b.querySelector('.ted-ui-host, td, th');
+    if (locked(from)) range.setStartBefore(from);
+    if (locked(to)) range.setEndAfter(to);
+    const part = range.cloneContents();
+    if (!part.querySelector('[contenteditable="false"]') && !hasStandalone(part)) return false;
+    const html = this.htmlOf(part);
+    if (!html) return false;
+    e.preventDefault();
+    e.clipboardData.setData('text/html', html);
+    const text = document.createElement('template');
+    text.innerHTML = html;
+    e.clipboardData.setData('text/plain', Array.from(text.content.children, (b) => b.textContent.trim()).filter(Boolean).join('\n\n'));
+    return true;
+  }
+
+  onCut(e) {
+    if (!this.onCopy(e)) return;
+    const r = getRange(this.editable);
+    const whole = r.startContainer === r.endContainer && r.endOffset === r.startOffset + 1 ? r.startContainer.childNodes[r.startOffset] : null;
+    if (isStandalone(whole)) { this.handle.remove(whole); return; }
+    if (this.clearIfAllSelected(e)) return;
+    this.history.commit();
+    document.execCommand('delete');
+    normalizeRoot(this.editable);
+    this.afterChange({ immediate: true });
+  }
+
   onPaste(e) {
     // вставка в поле внутри блока (ссылка на видео или картинку, подпись, поля товара) — обычной вставкой браузера в это поле;
     // раньше редактор забирал её себе и клал текст рядом с полем, а поле оставалось пустым (Team, 30.11)
@@ -18624,7 +18779,26 @@ class Editor {
     if (kids.length === 1 && kids[0].tagName === 'P') clean = kids[0].innerHTML;
 
     const mediaBefore = new Set(this.editable.querySelectorAll(`${wrapSelector()}, .ted-ui-raw`));
-    if (!document.execCommand('insertHTML', false, clean)) throw new Error('insertHTML');
+    // блоки (видео, таблица, карточка, аккордеон) ставим сами: команда браузера разбирает их на части, а в пункте списка и ячейке
+    // блок был виден, но не сохранялся
+    if (Array.from(kids).some(isStandalone)) {
+      if (!r.collapsed) document.execCommand('delete');
+      const nodes = Array.from(document.importNode(withoutTokens(() => sanitizeHTML(clean)), true).childNodes);
+      const end = insertBlocks(this.editable, getRange(this.editable) || r, nodes);
+      if (isStandalone(end.node)) {
+        // курсор — после блока: следующая вставка встаёт за ним, а не вместо него
+        let next = end.node.nextElementSibling;
+        if (!next || isStandalone(next)) { next = emptyBlock(document); end.node.after(next); }
+        placeCaret(next);
+      } else {
+        const at = document.createRange();
+        at.setStart(end.node, end.offset);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(at);
+      }
+    } else if (!document.execCommand('insertHTML', false, clean)) throw new Error('insertHTML');
+    liftBlocks(this.editable);
     // вставленные изображения, галереи и прочие медиа — обычные блоки медиа (раньше становились нередактируемым HTML)
     for (const raw of this.editable.querySelectorAll(':scope > .ted-ui-raw, .ted-ui-host > .ted-ui-raw')) {
       const rd = raw.firstElementChild ? defOf(raw.firstElementChild) : null;   // блок с обёрткой правки (медиа) — обычным блоком
@@ -18719,7 +18893,7 @@ function escapeHTML(s) {
 
 
 
-const VERSION = '1.5.12';
+const VERSION = '1.5.13';
 
 const Ted = {
   version: VERSION,

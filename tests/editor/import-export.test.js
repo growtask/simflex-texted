@@ -131,6 +131,8 @@ group("Печать и независимость экземпляров", () =>
       x.presence.channel = { postMessage: (m) => setTimeout(() => y.presence && y.presence.receive({ ...m, page })), close() {} };
     }
   };
+  /** Ответ «вкладки» идёт через таймеры: ждём событие, а не постоянную паузу (на нагруженной машине 30 мс мало). */
+  const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await wait(20); };
   test('правит одна вкладка (29.11): вторая — просмотр с надписью и «Править здесь»; по кнопке правки переходят туда, первая — в просмотр без сохранения; закрыли — снова «Редактировать»', async () => {
     let saves = 0;
     const onSave = () => { saves++; return Promise.resolve(); };
@@ -140,14 +142,14 @@ group("Печать и независимость экземпляров", () =>
       linkTabs(A, B);
       A.presence.since = 1; B.presence.since = 2;
       B.presence.send('hello');
-      await wait(30);
+      await until(() => B.tabLocked);
       eq(A.mode, 'edit', 'первая правит');
       ok(B.tabLocked && B.mode === 'view', 'вторая — просмотр');
       eq(B.toolbar.stats.textContent, 'Статьёй правят в другой вкладке');
       eq(B.toolbar.modeBtn.getAttribute('aria-label'), 'Править здесь');
       A.setHTML('<p>несохранённое в первой</p>');
       B.toolbar.modeBtn.click();
-      await wait(60);
+      await until(() => B.mode === 'edit' && A.tabLocked);
       eq(B.mode, 'edit', 'вторая правит');
       ok(/несохранённое в первой/.test(B.getInnerHTML()), 'правки первой переданы');
       ok(B.lastHTML !== B.savedHTML, 'переданное остаётся несохранённым');
@@ -156,7 +158,7 @@ group("Печать и независимость экземпляров", () =>
       eq(A.toolbar.modeBtn.getAttribute('aria-label'), 'Править здесь');
       B.presence.destroy();
       B.presence = null;
-      await wait(30);
+      await until(() => !A.tabLocked);
       ok(!A.tabLocked, 'вторую закрыли — первая свободна');
       eq(A.toolbar.modeBtn.getAttribute('aria-label'), 'Редактировать');
       A.setMode('edit');
@@ -170,10 +172,10 @@ group("Печать и независимость экземпляров", () =>
       linkTabs(A, B);
       A.presence.since = 1; B.presence.since = 2;
       B.presence.send('hello');
-      await wait(30);
+      await until(() => B.tabLocked);
       ok(B.mode === 'view' && B.tabLocked, 'вторая — просмотр');
       B.setMode('edit');   // двойной клик и Ctrl+Shift+P идут сюда же
-      await wait(60);
+      await until(() => B.mode === 'edit' && A.tabLocked);
       ok(B.mode === 'edit' && A.mode === 'view' && A.tabLocked, 'правка перешла во вторую');
     } finally { A.destroy(); B.destroy(); }
   });

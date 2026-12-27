@@ -5,6 +5,7 @@ import { applyEditorHighlight, detectCodeLang, releaseEditorHighlight } from './
 import { markdownToHtml, looksLikeMarkdown } from './markdown.js';
 import { Presence } from './presence.js';
 import { t, tf, setLang, getLang, relabel } from './i18n.js';
+import { isStandalone, ownBlockOf, liftBlocks, insertBlocks, hasStandalone } from './transfer.js';
 import { getRange, topBlockOf, selectedBlocks, isAtStart, isAtEnd, placeCaret } from './selection.js';
 import { History } from './history.js';
 import { chooseMedia, mediaPagePath } from './upload.js';
@@ -210,6 +211,8 @@ export class Editor {
     this.listen(ed, 'keydown', (e) => this.onKeyDown(e));
     this.listen(ed, 'beforeinput', (e) => this.onBeforeInput(e));
     this.listen(ed, 'input', (e) => this.onInput(e));
+    this.listen(ed, 'copy', (e) => this.onCopy(e));
+    this.listen(ed, 'cut', (e) => this.onCut(e));
     this.listen(ed, 'paste', (e) => this.onPaste(e));
     this.listen(ed, 'mousedown', (e) => this.onChecklistDown(e));
     this.listen(ed, 'mousedown', (e) => this.onCodeHeadDown(e));
@@ -391,11 +394,15 @@ export class Editor {
   }
 
   /** Чистый HTML блоков без обёртки. */
-  getInnerHTML() {
+  getInnerHTML() { return this.htmlOf(this.editable); }
+
+  /** Чистый HTML узла правки (вся статья, выделенная часть): без кнопок и полей редактора. */
+  htmlOf(root) {
     // копия правки — в отдельном рабочем документе: в Safari каждое изменение документа пересчитывает все «живые» диапазоны
     // подсветки кода (тысячи у длинного кода), и сборка HTML кода на 2000 строк шла 17 с (проверка 22.11)
     const doc = this.inertDoc();
-    const clone = doc.importNode(this.editable, true);
+    const clone = doc.importNode(root, true);
+    liftBlocks(clone);   // блок, попавший в абзац, пункт или ячейку, сохраняется рядом, а не пропадает молча
     clone.querySelectorAll('[data-tedui-m]').forEach((m) => m.remove());
     // ячейка, в которой правится формула: сохраняется результат, а не текст формулы
     clone.querySelectorAll('[data-tedui-fedit]').forEach((c) => { c.textContent = c.getAttribute('data-tedui-fval') || ''; });
@@ -3109,6 +3116,43 @@ export class Editor {
     });
   }
 
+  /**
+   * Копирование с блоками (медиа, кнопка, карточка, товар): браузер кладёт их в буфер пустыми — выделение в них запрещено,
+   * поэтому HTML выделенного собираем сами, как при сохранении. Обычный текст копирует браузер.
+   */
+  onCopy(e) {
+    const r = getRange(this.editable);
+    if (this.fromField(e) || !e.clipboardData || !r || r.collapsed) return false;
+    const range = r.cloneRange();
+    const from = ownBlockOf(this.editable, r.startContainer);
+    const to = ownBlockOf(this.editable, r.endContainer);
+    const locked = (b) => b && isStandalone(b) && (b.matches('[contenteditable="false"]') || b.querySelector('[contenteditable="false"]')) && !b.querySelector('.ted-ui-host, td, th');
+    if (locked(from)) range.setStartBefore(from);
+    if (locked(to)) range.setEndAfter(to);
+    const part = range.cloneContents();
+    if (!part.querySelector('[contenteditable="false"]') && !hasStandalone(part)) return false;
+    const html = this.htmlOf(part);
+    if (!html) return false;
+    e.preventDefault();
+    e.clipboardData.setData('text/html', html);
+    const text = document.createElement('template');
+    text.innerHTML = html;
+    e.clipboardData.setData('text/plain', Array.from(text.content.children, (b) => b.textContent.trim()).filter(Boolean).join('\n\n'));
+    return true;
+  }
+
+  onCut(e) {
+    if (!this.onCopy(e)) return;
+    const r = getRange(this.editable);
+    const whole = r.startContainer === r.endContainer && r.endOffset === r.startOffset + 1 ? r.startContainer.childNodes[r.startOffset] : null;
+    if (isStandalone(whole)) { this.handle.remove(whole); return; }
+    if (this.clearIfAllSelected(e)) return;
+    this.history.commit();
+    document.execCommand('delete');
+    normalizeRoot(this.editable);
+    this.afterChange({ immediate: true });
+  }
+
   onPaste(e) {
     // вставка в поле внутри блока (ссылка на видео или картинку, подпись, поля товара) — обычной вставкой браузера в это поле;
     // раньше редактор забирал её себе и клал текст рядом с полем, а поле оставалось пустым (Team, 30.11)
@@ -3200,7 +3244,26 @@ export class Editor {
     if (kids.length === 1 && kids[0].tagName === 'P') clean = kids[0].innerHTML;
 
     const mediaBefore = new Set(this.editable.querySelectorAll(`${wrapSelector()}, .ted-ui-raw`));
-    if (!document.execCommand('insertHTML', false, clean)) throw new Error('insertHTML');
+    // блоки (видео, таблица, карточка, аккордеон) ставим сами: команда браузера разбирает их на части, а в пункте списка и ячейке
+    // блок был виден, но не сохранялся
+    if (Array.from(kids).some(isStandalone)) {
+      if (!r.collapsed) document.execCommand('delete');
+      const nodes = Array.from(document.importNode(withoutTokens(() => sanitizeHTML(clean)), true).childNodes);
+      const end = insertBlocks(this.editable, getRange(this.editable) || r, nodes);
+      if (isStandalone(end.node)) {
+        // курсор — после блока: следующая вставка встаёт за ним, а не вместо него
+        let next = end.node.nextElementSibling;
+        if (!next || isStandalone(next)) { next = emptyBlock(document); end.node.after(next); }
+        placeCaret(next);
+      } else {
+        const at = document.createRange();
+        at.setStart(end.node, end.offset);
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(at);
+      }
+    } else if (!document.execCommand('insertHTML', false, clean)) throw new Error('insertHTML');
+    liftBlocks(this.editable);
     // вставленные изображения, галереи и прочие медиа — обычные блоки медиа (раньше становились нередактируемым HTML)
     for (const raw of this.editable.querySelectorAll(':scope > .ted-ui-raw, .ted-ui-host > .ted-ui-raw')) {
       const rd = raw.firstElementChild ? defOf(raw.firstElementChild) : null;   // блок с обёрткой правки (медиа) — обычным блоком
