@@ -2,6 +2,7 @@
 // строкой «Добавить блок» под последним блоком и кнопкой «Все блоки» в панели.
 // Поиск, группы библиотеки, стрелки ↑↓, Enter / Tab — вставить, Esc — закрыть.
 
+import { isPhone, openSheet } from './sheet.js';
 import { h, menuItem, smallButton, icon, adminModalOpen } from './widgets.js';
 import { menuGroups, filterGroups, convertBlocks, normalizeRoot, emptyBlock, emptyStepsBlock, isEmptyBlock, blockType } from '../core/blocks.js';
 import { blockDef, registeredBlocks, inNarrowHost } from '../core/registry.js';
@@ -99,6 +100,7 @@ export class BlockMenu {
     this.input.addEventListener('keydown', (e) => this.onKey(e));
     ed.popover.open(content, anchor, {
       cls: 'ted-ui-pop--menu',
+      title: 'Добавить блок',
       anchorX,
       keyHandler: (e) => this.onKey(e),
       onClose: () => {
@@ -292,6 +294,15 @@ export class BlockMenu {
     this.pickerRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(this.pickerReflow) : null;
     if (this.pickerRO) this.pickerRO.observe(ed.ui);
 
+    // телефон — лист снизу, как остальные окна (заказчик 27.12)
+    this.pickerSheet = isPhone() ? openSheet(ed.ui, panel, () => this.closePicker()) : null;
+    if (this.pickerSheet) {
+      panel.classList.add('is-sheet');
+      closeBtn.removeAttribute('data-tip');
+      this.renderPicker('');
+      requestAnimationFrame(() => { if (this.picker) input.focus({ preventScroll: true }); });
+      return;
+    }
     // панель держится за шапкой: строка нулевой высоты прилипает сразу под шапкой, панель стоит в ней (заказчик 26.12). Так она не
     // отстаёт при прокрутке страницы, окна и самого редактора
     this.dock = h('div', { class: 'ted-ui-dock' }, [panel]);
@@ -311,6 +322,7 @@ export class BlockMenu {
     const ed = this.editor;
     const p = this.picker;
     if (!p) return;
+    if (this.pickerSheet) { this.fitPicker(); return; }
     const host = ed.ui.getBoundingClientRect();
     const col = ed.column.getBoundingClientRect();
     const narrow = ed.ui.clientWidth < 480;
@@ -354,6 +366,7 @@ export class BlockMenu {
     window.removeEventListener('scroll', this.pickerReflow, true);
     const dock = this.dock;
     if (this.pickerRO) { this.pickerRO.disconnect(); this.pickerRO = null; }
+    if (this.pickerSheet) { this.pickerSheet.remove(); this.pickerSheet = null; return; }
     p.panel.classList.add('is-closing');
     setTimeout(() => { dock.remove(); if (!this.picker) this.editor.ui.style.removeProperty('--ted-dock-hold'); this.editor.popover.grow(); }, 120);
   }

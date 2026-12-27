@@ -1,4 +1,4 @@
-/*! Ted 1.5.13 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-27 06:06 */
+/*! Ted 1.5.13 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-27 06:29 */
 
 /* ---- resources/css/fonts.css ---- */
 /* ==========================================================================
@@ -1479,6 +1479,7 @@
   --ui-color-states-disabled-dark: var(--color-states-disabled-dark, #616466);
   --ui-color-states-disabled-medium: var(--color-states-disabled-medium, #c1c7cc);
   --ui-color-states-disabled-light: var(--color-states-disabled-light, #dfe4eb);
+  --ui-shade: rgba(13, 13, 13, 0.6);   /* затемнение под листом: main/gray/black 60 % */
   --ui-radius-xsmall: var(--radius-ui-xsmall, 4px);
   --ui-radius-small: var(--radius-ui-small, 8px);
   --ui-radius-medium: var(--radius-ui-medium, 12px);
@@ -2743,6 +2744,133 @@ textarea.ted-editor[data-ted-theme="dark"],
 .ted-ui[data-ted-theme="dark"] .ted-ui-tile[data-type="button"] .is-image { background-image: url(tiles/button-dark.webp); }
 
 .ted-ui[data-ted-theme="dark"] .ted-ui-tile[data-type="product"] .is-image { background-image: url(tiles/product-dark.webp); }
+
+/* ---- resources/css/ui/sheet.css ---- */
+/* ==========================================================================
+   Лист снизу: все меню и окна редактора на телефоне (экран до 600 px, sheet.js; заказчик 27.12)
+   Как окна Team — UI-kit Modal, modal_view_mobile (5116:15354): во всю ширину без скруглений, шапка 64 с линией 2,
+   название 20 / 700, крестик 48, поля 20 / 16 / 70, строки и кнопки 48, затемнение gray/black 60 %, выезжает за 600 мс.
+   Поля и шапка растут с экраном, как в Team: размер макета × 100vw / 414, но не крупнее макета.
+   ========================================================================== */
+.ted-ui-sheet {
+  --v: min(100vw / 414, 1px);
+  position: fixed;
+  z-index: 901;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: var(--sheet-bottom, 0px);
+  overflow: hidden;
+}
+
+.ted-ui-sheet__shade { position: absolute; inset: 0; background: var(--ui-shade); animation: ted-ui-fade 0.3s ease; }
+.ted-ui-sheet.is-closing .ted-ui-sheet__shade { opacity: 0; transition: opacity 0.6s ease; }
+
+.ted-ui .ted-ui-sheet > :is(.ted-ui-pop, .ted-ui-picker) {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  max-height: calc(var(--sheet-height, 100vh) - 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ui-pop);
+  box-shadow: none;
+  filter: none;
+  animation: ted-ui-sheet-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ted-ui-sheet.is-closing > :is(.ted-ui-pop, .ted-ui-picker) { transform: translateY(100%); transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes ted-ui-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+
+.ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-pop__corner { display: none; }
+
+/* шапка: название слева, крестик справа, линия под ней */
+.ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-form__head,
+.ted-ui-sheet .ted-ui-picker__head {
+  position: relative;
+  flex: none;
+  gap: 12px;
+  width: 100%;
+  min-height: calc(66 * var(--v));
+  margin: 0;
+  padding: calc(8 * var(--v)) calc(8 * var(--v)) calc(10 * var(--v)) calc(16 * var(--v));
+}
+.ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-form__head::after {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 2px;
+  background: var(--ui-field);
+  content: "";
+}
+.ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-form__head > .ted-ui-form__title,
+.ted-ui .ted-ui-sheet .ted-ui-picker__title { overflow: hidden; font: 700 calc(20 * var(--v))/1.2 var(--ui-font); text-overflow: ellipsis; white-space: nowrap; }
+.ted-ui .ted-ui-sheet :is(.ted-ui-sheet__close, .ted-ui-picker__head > .ted-ui-action) { flex: none; width: 48px; height: calc(48 * var(--v)); border-radius: var(--ui-radius-medium); }
+.ted-ui .ted-ui-sheet :is(.ted-ui-sheet__close, .ted-ui-picker__head > .ted-ui-action) svg { width: 24px; height: 24px; }
+
+/* содержимое прокручивается под шапкой */
+.ted-ui .ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-pop__box {
+  flex: 0 1 auto;
+  gap: 4px;
+  min-height: 0;
+  max-height: none;
+  padding: calc(20 * var(--v)) calc(16 * var(--v)) calc(70 * var(--v));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.ted-ui .ted-ui-sheet .ted-ui-pop.is-sheet:is(.ted-ui-pop--link, .ted-ui-pop--format, .ted-ui-pop--help) > .ted-ui-pop__box { gap: 16px; }
+
+.ted-ui .ted-ui-sheet .ted-ui-pop.is-sheet > .ted-ui-pop__box > * { flex-shrink: 0; }
+
+/* строки меню 48, выбранная — с галочкой справа */
+.ted-ui-sheet .ted-ui-item { align-items: center; min-height: 48px; padding: 0 12px; }
+.ted-ui-sheet .ted-ui-item__label { font-size: 16px; }
+.ted-ui-sheet .ted-ui-item > svg { flex: none; }
+.ted-ui-sheet .ted-ui-pop__line { margin: 4px 0; }
+
+/* поля и кнопки 48; текст поля 16 — мельче iPhone увеличивает страницу при вводе */
+.ted-ui-sheet .ted-ui-field { min-width: 0; }
+.ted-ui-sheet .ted-ui-field__label { color: var(--ui-muted); font-size: 11px; font-weight: 400; }
+.ted-ui .ted-ui-sheet .ted-ui-input { height: 48px; padding: 0 14px; border-color: transparent; border-radius: var(--ui-radius-medium); background: var(--ui-field); font-size: 16px; }
+.ted-ui .ted-ui-sheet textarea.ted-ui-input { height: auto; padding-block: 12px; }
+.ted-ui .ted-ui-sheet .ted-ui-input:focus { border-color: var(--ui-accent); }
+.ted-ui .ted-ui-sheet .ted-ui-action:not(.ted-ui-sheet__close, .ted-ui-picker__head > *) { height: 48px; border-radius: var(--ui-radius-medium); font-size: 16px; }
+.ted-ui .ted-ui-sheet .ted-ui-action--icon:not(.ted-ui-sheet__close, .ted-ui-picker__head > *) { width: 48px; }
+.ted-ui-sheet .ted-ui-search { height: 48px; padding: 0 12px; }
+.ted-ui-sheet .ted-ui-search input { font-size: 16px; }
+
+/* меню «/»: список прокручивается вместе с листом */
+.ted-ui-sheet .ted-ui-menu__scroll, .ted-ui-sheet .ted-ui-menu__list { max-height: none; overflow: visible; }
+
+/* подсказки под полем (статьи, товары, якоря) — списком внутри листа */
+.ted-ui .ted-ui-pop.is-inset { position: static; flex: none; width: 100%; max-width: none; filter: none; animation: none; }
+.ted-ui .ted-ui-pop.is-inset > .ted-ui-pop__corner { display: none; }
+.ted-ui .ted-ui-pop.is-inset > .ted-ui-pop__box { gap: 4px; max-height: none; padding: 0; border-radius: 0; box-shadow: none; }
+
+/* тёмная тема: рамка и подложка всплывающего меню листу не нужны */
+.ted-ui[data-ted-theme="dark"] .ted-ui-sheet > :is(.ted-ui-pop, .ted-ui-picker) { border: 0; }
+
+/* «Все блоки»: поиск второй строкой, плитки в два столбца */
+.ted-ui-sheet .ted-ui-picker__head { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: calc(28 * var(--v)); padding-right: 8px; }
+.ted-ui-sheet .ted-ui-picker__head .ted-ui-search { grid-row: 2; grid-column: 1 / -1; width: auto; height: 48px; margin-right: 8px; }
+.ted-ui-sheet .ted-ui-picker__headline { position: absolute; top: calc(64 * var(--v)); right: 8px; left: 8px; height: 2px; background: var(--ui-field); }
+.ted-ui .ted-ui-sheet .ted-ui-picker__scroll { flex: 0 1 auto; min-height: 0; max-height: none; margin: 0; padding: 12px calc(16 * var(--v)) calc(70 * var(--v)); overscroll-behavior: contain; }
+.ted-ui-sheet .ted-ui-picker__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* ---- resources/css/ui/interaction.css ---- */
 /* ==========================================================================
