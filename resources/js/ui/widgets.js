@@ -280,10 +280,15 @@ export class Popover {
     this.el = h('div', { class: `ted-ui-pop ${cls} is-opening`.trim() }, [h('div', { class: 'ted-ui-pop__corner' }), this.box]);
     // окно у блока или строки едет вместе с текстом — под шапку, а не поверх неё (заказчик 26.12)
     if (!this.fixed) this.el.classList.add('is-inline');
+    // закрыли без выбора (нажатие мимо листа, крестик, «Отмена») — курсор обратно в текст, если до окна он там был (Team 27.12)
+    const caret = document.activeElement && document.activeElement.isContentEditable ? this.returnRange : null;
+    const giveBack = () => { if (caret && caret.startContainer.isConnected && this.afterKeyboardClose) this.afterKeyboardClose(caret); };
+    const own = this.el;
+    own.addEventListener('click', (e) => { if (this.el !== own && e.target.closest('.ted-ui-form__head, .ted-ui-form__footer')) giveBack(); });
     // телефон: лист снизу. Подсказки под полем листа (статьи, товары, якоря) — списком внутри него же, поле остаётся видно
     const inset = !!(this.parent?.sheet && anchor && anchor.closest && this.parent.el.contains(anchor));
     this.inset = inset;
-    this.sheet = !inset && isPhone() && !cls.includes('ted-ui-pop--anchors') ? openSheet(this.host, this.el, () => this.close()) : null;
+    this.sheet = !inset && isPhone() && !cls.includes('ted-ui-pop--anchors') ? openSheet(this.host, this.el, () => { this.close(); giveBack(); }) : null;
     if (this.sheet) this.dressSheet(title || (anchor && anchor.getAttribute && anchor.getAttribute('aria-label')) || 'Меню');
     const opening = this.el;
     setTimeout(() => opening.classList.remove('is-opening'), 480);   // каскад пунктов — только при открытии, не при фильтре
