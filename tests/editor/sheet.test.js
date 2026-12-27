@@ -112,6 +112,21 @@ group('Телефон: листы снизу', () => {
     ok(document.activeElement !== ed.editable, 'фокус не ставится сам');
   }));
 
+  test('вышли из режима «на весь экран» — лист закрыт, курсор в тексте', () => onPhone('<p>Первый абзац</p>', {}, async (ed) => {
+    ed.toolbar.expander.openTab();
+    for (const open of [() => ed.toolbar.allBlocksBtn.click(), () => ed.toolbar.styleBtn.click()]) {
+      if (!ed.toolbar.expander.on) ed.toolbar.expander.openTab();
+      select(ed, 3);
+      open();
+      await wait(60);
+      ok(sheet(), 'лист открыт');
+      ed.toolbar.expander.close();
+      await wait(30);
+      ok(!sheet(), 'лист закрыт');
+      eq(getSelection().anchorOffset, 3);
+    }
+  }));
+
   test('«Превратить в…» — в том же листе, с возвратом назад', () => onPhone('<p>Первый абзац</p>', {}, async (ed) => {
     ed.handle.openMenu(ed.editable.querySelector('p'), ed.ui);
     sheet().querySelector('[data-value="convert"]').click();

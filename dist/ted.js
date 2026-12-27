@@ -1,4 +1,4 @@
-/*! Ted 1.5.15 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-27 13:21 */
+/*! Ted 1.5.15 — блочный редактор SimflexCMS, лицензия MIT. Собрано 2026-12-27 16:26 */
 (function () {
 'use strict';
 
@@ -13068,6 +13068,8 @@ class Toolbar {
     this.fullBtn.setAttribute('aria-pressed', String(on));
     this.stick();
     if (this.pop.isOpen) this.pop.close();
+    // лист «Все блоки» — тоже: вышли из режима кнопкой «Назад» телефона, и он оставался внутри окна админки, а не на весь экран (27.12)
+    if (this.editor.blockMenu?.pickerSheet) this.editor.blockMenu.dismissPicker();
     this.editor.tooltip?.hide();
     // тостеры лежат в body — из развёрнутого редактора их не видно: на это время они внутри него
     const toasts = this.editor.toaster?.stack;
